@@ -1447,7 +1447,9 @@ rule AParaThatWrapsBreaksALineTooWideForItsRoom {
 -- unless told not to. So a caret worked out by the screen sits where that
 -- screen draws the text, the end of an emoji included, and a line may break
 -- in a different place on a phone than on a desktop. The carried fonts
--- measure only where they are also what draws. The screen still has to be
+-- measure only where they are also what draws. Bold made from the regular
+-- letters keeps the regular letters' places, though Java2D would draw it some
+-- 5% wider, so the text after it does not run into it. The screen still has to be
 -- there -- measuring is part of drawing, and a screen with no display refuses
 -- it as it refuses SHOW: not present.
 rule TextIsMeasuredByTheScreen {

@@ -5,6 +5,7 @@ import dev.jebol.application.Bounds;
 import dev.jebol.application.Interpreter;
 import dev.jebol.domain.host.HostService;
 import dev.jebol.domain.host.OutputPort;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.parallel.Execution;
@@ -36,6 +37,22 @@ class TextMeasuredAsDrawnOnTheDesktopEndToEndTest {
             to integer! caret/x - inked
             """;
 
+    private static final String HOW_FAR_BOLD_INK_PASSES_PLAIN_INK = """
+            ink-end: func [text /local picture inked seen] [
+                picture: to image! make gob! compose/only [size: 600x40 text: (text)]
+                inked: 0
+                repeat across picture/size/x [
+                    repeat down picture/size/y [
+                        seen: pick picture as-pair across down
+                        if 230 > min min seen/1 seen/2 seen/3 [inked: across]
+                    ]
+                ]
+                inked
+            ]
+            spaced: make system/standard/font [size: 14 space: as-pair %s 0]
+            (ink-end reduce ['font spaced 'bold "%s"]) - ink-end reduce ['font spaced "%s"]
+            """;
+
     private int answer(String source) {
         Interpreter interpreter = Interpreter.createOn(
                 AnInterpreter.standardPorts().withScreen(DesktopScreen.onThisMachine(new ClasspathFiles())),
@@ -54,5 +71,14 @@ class TextMeasuredAsDrawnOnTheDesktopEndToEndTest {
             "😀😃😄"})
     void theCaretAfterTheTextIsWhereItsInkEnds(String shown) {
         assertThat(answer(CARET_AFTER_THE_TEXT_AND_WHERE_ITS_INK_ENDS.formatted(shown))).isBetween(-1, 2);
+    }
+
+    @ParameterizedTest(name = "letters {0} apart")
+    @ValueSource(strings = {"0", "0.25", "3"})
+    @DisplayName("bold text takes the room measured for it, which is the plain text's")
+    void boldTextTakesTheRoomMeasuredForIt(String spacing) {
+        String shown = "The quick brown fox jumps over the lazy dog";
+
+        assertThat(answer(HOW_FAR_BOLD_INK_PASSES_PLAIN_INK.formatted(spacing, shown, shown))).isBetween(0, 1);
     }
 }

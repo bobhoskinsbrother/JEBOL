@@ -9,6 +9,7 @@ import dev.jebol.domain.value.ObjectValue;
 import dev.jebol.domain.value.PairValue;
 
 import java.awt.*;
+import java.awt.font.GlyphVector;
 import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
@@ -208,10 +209,30 @@ public final class Java2DSurface implements Surface {
     private void writeAll(Graphics2D onto, List<PlacedText.PlacedPiece> pieces) {
         onto.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         for (PlacedText.PlacedPiece piece : pieces) {
-            onto.setFont(convertToAwtFont(piece.font()));
             onto.setColor(convertToAwtColour(piece.font().colour()));
-            onto.drawString(piece.text(), (float) piece.across(), (float) piece.baseline());
+            if (piece.font().bold()) {
+                onto.drawGlyphVector(placeBoldAsRegular(onto, piece),
+                        (float) piece.across(), (float) piece.baseline());
+            } else {
+                onto.setFont(convertToAwtFont(piece.font()));
+                onto.drawString(piece.text(), (float) piece.across(), (float) piece.baseline());
+            }
         }
+    }
+
+    private GlyphVector placeBoldAsRegular(Graphics2D onto, PlacedText.PlacedPiece piece) {
+        TextRun run = piece.font();
+        String text = piece.text();
+        Font regular = faces.faceFor(run.family()).deriveFont(run.italic() ? ITALIC : PLAIN, (float) run.size());
+        GlyphVector places = regular.createGlyphVector(onto.getFontRenderContext(), text);
+        GlyphVector letters = regular.deriveFont(regular.getStyle() | BOLD)
+                .createGlyphVector(onto.getFontRenderContext(), text);
+        for (int at = 0; at < letters.getNumGlyphs(); at++) {
+            Point2D place = places.getGlyphPosition(at);
+            double spaced = run.spacingAfterEach(text.substring(0, letters.getGlyphCharIndex(at)));
+            letters.setGlyphPosition(at, new Point2D.Double(place.getX() + spaced, place.getY()));
+        }
+        return letters;
     }
 
     private void fillBetween(
@@ -222,8 +243,7 @@ public final class Java2DSurface implements Surface {
 
     private  Font convertToAwtFont(TextRun text) {
         Font sized = faces.faceFor(text.family()).deriveFont(
-                (text.bold() ? BOLD : PLAIN) | (text.italic() ? ITALIC : PLAIN),
-                (float) text.size());
+                text.italic() ? ITALIC : PLAIN, (float) text.size());
         if (text.spacing() == 0 || text.size() <= 0) {
             return sized;
         }
