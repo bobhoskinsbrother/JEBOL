@@ -144,11 +144,9 @@ The path to the rest:
 
 Where the two addresses stand, 2026-12-26:
 
-- **The guide's.** The domain's address records point at GitHub, and
-  `docs/CNAME` names it. GitHub learns it when a commit that has the file reaches
-  it, after a green run, and then issues the certificate, which can take a day; until
-  then a browser says the connection is not private. Then check that
-  https://jebol.dev/ opens and that Pages enforces HTTPS.
+- **The guide's.** https://jebol.dev/ serves the guide, with a certificate GitHub
+  issued and renews. Left to do: turn on "Enforce HTTPS" in the repository's Pages
+  settings. Until then http://jebol.dev/ answers too, without going to https.
 - **Central's.** Sonatype has verified the namespace `dev.jebol`, which covers every
   group below it. Its key stays as a TXT record on the domain, host `@`: Sonatype does
   not say what happens if it goes.
