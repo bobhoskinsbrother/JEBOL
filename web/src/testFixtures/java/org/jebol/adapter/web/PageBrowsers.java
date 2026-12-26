@@ -12,6 +12,7 @@ import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
 import org.openqa.selenium.firefox.FirefoxProfile;
 import org.openqa.selenium.firefox.GeckoDriverService;
+import org.openqa.selenium.logging.LogType;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -35,6 +36,8 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
             Map.of("default", "ignore", "beforeUnload", "ignore");
 
     private static final String BIDI = "webSocketUrl";
+
+    private static final String CHROMES_LOGS = "goog:loggingPrefs";
 
     private static final String FIREFOX_NAMED_BY_MACHINE = "JEBOL_FIREFOX";
 
@@ -172,6 +175,7 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
                 "--use-fake-device-for-media-stream",
                 "--use-file-for-fake-video-capture=" + ChromesFakeCamera.writeBarsVideo());
         asked.setExperimentalOption("prefs", Map.of("download.prompt_for_download", false));
+        asked.setCapability(CHROMES_LOGS, Map.of(LogType.BROWSER, "ALL"));
         speakBidi(asked, wanted);
         ChromeDriverService.Builder service = new ChromeDriverService.Builder();
         here.ifPresent(found -> {

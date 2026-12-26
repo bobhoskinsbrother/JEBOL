@@ -10,8 +10,12 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 final class ShippedRunner implements AutoCloseable {
 
@@ -19,6 +23,9 @@ final class ShippedRunner implements AutoCloseable {
 
     private final Path webBuild;
     private final Map<String, HttpHandler> routes = new ConcurrentHashMap<>();
+    private final List<String> requests = new CopyOnWriteArrayList<>();
+    private final Map<HttpExchange, String> unanswered = new ConcurrentHashMap<>();
+    private final ExecutorService answering = Executors.newCachedThreadPool();
     private final HttpServer serving;
     private final String runnerPage;
     private volatile String entryScript = "";
@@ -31,8 +38,13 @@ final class ShippedRunner implements AutoCloseable {
         this.webBuild = webBuild;
         runnerPage = Files.readString(Path.of("web/site/runner.html"));
         serving = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        serving.createContext("/", this::answer);
+        serving.createContext("/", this::answerNoting);
+        serving.setExecutor(answering);
         serving.start();
+    }
+
+    String describeRequests() {
+        return requests + ", still waiting for an answer: " + unanswered.values();
     }
 
     String origin() {
@@ -56,6 +68,7 @@ final class ShippedRunner implements AutoCloseable {
     @Override
     public void close() {
         serving.stop(0);
+        answering.shutdownNow();
     }
 
     void respond(HttpExchange exchange, byte[] body, String contentType, int status) throws IOException {
@@ -64,6 +77,17 @@ final class ShippedRunner implements AutoCloseable {
         exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
         try (OutputStream response = exchange.getResponseBody()) {
             response.write(body);
+        }
+    }
+
+    private void answerNoting(HttpExchange exchange) throws IOException {
+        String asked = exchange.getRequestURI().toString();
+        requests.add(asked);
+        unanswered.put(exchange, asked);
+        try {
+            answer(exchange);
+        } finally {
+            unanswered.remove(exchange);
         }
     }
 

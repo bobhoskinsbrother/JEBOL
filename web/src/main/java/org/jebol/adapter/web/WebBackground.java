@@ -69,7 +69,20 @@ public final class WebBackground implements BackgroundPort {
 
     @Override
     public Optional<Fired> takeFired() {
-        return Optional.ofNullable(fired.poll());
+        Fired next = fired.poll();
+        while (next != null && !isStillToRun(next)) {
+            next = fired.poll();
+        }
+        return Optional.ofNullable(next);
+    }
+
+    @Override
+    public void finish(Fired done) {
+        page.ask(new PageAsk("finish-job", false).with("name", done.name()));
+    }
+
+    private boolean isStillToRun(Fired heard) {
+        return heard.startedTheApp() || page.ask(new PageAsk("take-job", false).with("name", heard.name())).isGiven();
     }
 
     private static void requireNotRefused(PageAnswer answer) {

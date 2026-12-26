@@ -14,6 +14,8 @@ class JebolAsks {
     this.cameraStreamsOpened = 0;
     this.prompt = null;
     this.typing = null;
+    this.jobs = [];
+    this.appHasEnded = false;
   }
 
   take(ask) {
@@ -109,6 +111,46 @@ class JebolAsks {
   async answerListScheduled(ask) {
     const sync = await this.periodicSync();
     this.give(ask, { scheduled: (await this.scheduledTags(sync)).map(each => each.scheduled) });
+  }
+
+  holdJob(offered, offerer) {
+    if (this.appHasEnded) {
+      offerer.postMessage('refused');
+      return;
+    }
+    this.jobs.push({ name: offered.name, takeBefore: offered.takeBefore, taken: false, offerer: offerer });
+    this.page.tell({ type: 'fired', kind: 'job', name: offered.name });
+  }
+
+  handJobsBack() {
+    this.jobs.forEach(job => job.offerer.postMessage('refused'));
+    this.jobs = [];
+  }
+
+  endApp() {
+    this.appHasEnded = true;
+    this.handJobsBack();
+  }
+
+  answerTakeJob(ask) {
+    this.jobs = this.jobs.filter(job => job.taken || Date.now() < job.takeBefore);
+    const job = this.jobs.find(each => each.name === ask.name && !each.taken);
+    if (!job) {
+      this.decline(ask);
+      return;
+    }
+    job.taken = true;
+    job.offerer.postMessage('taken');
+    this.give(ask);
+  }
+
+  answerFinishJob(ask) {
+    const job = this.jobs.find(each => each.name === ask.name && each.taken);
+    if (job) {
+      job.offerer.postMessage('finished');
+      this.jobs = this.jobs.filter(each => each !== job);
+    }
+    this.give(ask);
   }
 
   answerColour(ask) {

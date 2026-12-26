@@ -240,8 +240,12 @@ public class WaitNative extends PortWakingNative {
         if (fired.startedTheApp()) {
             return;
         }
-        evaluator.ports().background().scriptOf(fired)
-                .ifPresent(script -> evaluator.evaluateSource("do " + FileValue.of(script).mold()));
+        try {
+            evaluator.ports().background().scriptOf(fired)
+                    .ifPresent(script -> evaluator.evaluateSource("do " + FileValue.of(script).mold()));
+        } finally {
+            evaluator.ports().background().finish(fired);
+        }
     }
 
     private EventValue makeFiringEventFor(Fired fired) {

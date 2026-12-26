@@ -19,6 +19,8 @@ import org.openqa.selenium.bidi.module.BrowsingContextInspector;
 import org.openqa.selenium.bidi.module.Script;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.logging.LogEntry;
+import org.openqa.selenium.logging.LogType;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -91,6 +93,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private String userContext;
     private WebDriver browser;
     private Path downloads;
+    private Supplier<String> describesRequests = () -> "not known here";
 
     public AnOperatorAtThePage(PageBrowsers browsers, String browserName, String address) {
         this.browsers = browsers;
@@ -100,6 +103,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     AnOperatorAtThePage(PageBrowsers browsers, String browserName, ShippedRunner runner) {
         this(browsers, browserName, runner.origin());
+        describesRequests = runner::describeRequests;
     }
 
     public AnOperatorAtThePage whoseBrowserBlocksEveryPopup() {
@@ -185,7 +189,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         browser.switchTo().window((String) created.get("targetId"));
         browsersPosition.ifPresent(position ->
                 chrome.executeCdpCommand("Emulation.setGeolocationOverride", position));
-        browser.get(origin + "/" + hash);
+        chrome.executeScript("location.replace(arguments[0]);", origin + "/" + hash);
     }
 
     private void settleChromesDownloadsAndPermissions() {
@@ -270,6 +274,10 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     public void leavesTheOrigin() {
         browser.get("about:blank");
+    }
+
+    public void opens(String path) {
+        browser.get(origin + path);
     }
 
     public void returnsToThePage() {
@@ -367,6 +375,11 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     public List<String> readTheServiceWorkersConsole() {
         return List.copyOf(serviceWorkerSaid);
+    }
+
+    public String describeServiceWorker() {
+        return "the service worker said " + readTheServiceWorkersConsole()
+                + "; the server was asked for: " + describesRequests.get();
     }
 
     public void waitUntilTheAddressIs(String hash) {
@@ -586,7 +599,8 @@ public final class AnOperatorAtThePage implements AutoCloseable {
             new PageWait(browser, PATIENCE).until(anything -> hasGivenUp() || condition.get());
         } catch (TimeoutException late) {
             throw new AssertionError("in " + browserName + " " + hoped + " never happened; the page said: "
-                    + readOutput() + " and complained: " + readErrorOutput() + "; " + describePage(), late);
+                    + readOutput() + " and complained: " + readErrorOutput() + "; " + describePage()
+                    + "; the server was asked for: " + describesRequests.get(), late);
         }
         if (hasGivenUp()) {
             throw new AssertionError("in " + browserName + " the worker gave up before " + hoped
@@ -596,10 +610,16 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     private String describePage() {
         try {
-            return String.valueOf(((JavascriptExecutor) browser).executeScript(DESCRIBE_THE_PAGE));
+            return ((JavascriptExecutor) browser).executeScript(DESCRIBE_THE_PAGE)
+                    + "; the browser's console said: " + readBrowsersConsole();
         } catch (WebDriverException unanswered) {
             return "the page does not answer: " + unanswered.getRawMessage();
         }
+    }
+
+    private List<String> readBrowsersConsole() {
+        return isFirefox() ? List.of("Firefox gives no console to read")
+                : browser.manage().logs().get(LogType.BROWSER).getAll().stream().map(LogEntry::toString).toList();
     }
 
     private boolean hasGivenUp() {
