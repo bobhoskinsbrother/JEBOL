@@ -144,9 +144,8 @@ The path to the rest:
 
 Where the two addresses stand, 2026-12-26:
 
-- **The guide's.** https://jebol.dev/ serves the guide, with a certificate GitHub
-  issued and renews. Left to do: turn on "Enforce HTTPS" in the repository's Pages
-  settings. Until then http://jebol.dev/ answers too, without going to https.
+- **The guide's.** Done: https://jebol.dev/ serves the guide, with a certificate GitHub
+  issued and renews, and Pages enforces HTTPS.
 - **Central's.** Sonatype has verified the namespace `dev.jebol`, which covers every
   group below it. Its key stays as a TXT record on the domain, host `@`: Sonatype does
   not say what happens if it goes.
