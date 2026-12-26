@@ -4,8 +4,14 @@ import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 final class ShapeSubDialect {
+
+    private static final String CLOCKWISE = "sweep";
+    private static final String LONG_WAY = "large";
+    private static final Set<String> OPTIONS_OF_AN_ARC = Set.of(CLOCKWISE, LONG_WAY);
 
     List<PathStep> readPathFrom(AnyBlockValue steps) {
         WhereRelativeStepIsMeasuredFrom walk =
@@ -28,10 +34,14 @@ final class ShapeSubDialect {
 
     private int nextCommandStart(List<Value> written, int from) {
         int ahead = from;
-        while (ahead < written.size() && !(written.get(ahead) instanceof AnyWordValue)) {
+        while (ahead < written.size() && !isCommand(written.get(ahead))) {
             ahead++;
         }
         return ahead;
+    }
+
+    private static boolean isCommand(Value value) {
+        return value instanceof AnyWordValue word && !OPTIONS_OF_AN_ARC.contains(word.canonical());
     }
 
     private static final class WhereRelativeStepIsMeasuredFrom {
@@ -49,32 +59,43 @@ final class ShapeSubDialect {
 
         void obey(String command, boolean relative, List<Value> arguments) {
             List<PairValue> points = read.collectEveryPairIn(arguments);
+            List<Double> numbers = read.collectEveryNumberIn(arguments);
             switch (command) {
-                case "move" -> moveTo(points, relative);
+                case "move" -> moveThrough(points, relative);
                 case "line" -> lineThrough(points, relative);
-                case "hline" -> lineTo(read.findNumberIn(arguments, relative ? across : 0)
-                        + (relative ? across : 0), down);
-                case "vline" -> lineTo(across,
-                        read.findNumberIn(arguments, relative ? down : 0)
-                                + (relative ? down : 0));
-                case "curve" -> drawCubicThrough(points, relative);
-                case "curv" -> drawCubicThrough(points, relative);
-                case "qcurve" -> drawQuadraticThrough(points, relative);
-                case "qcurv" -> drawQuadraticThrough(points, relative);
-                case "arc" -> drawArcThrough(points, arguments, relative);
+                case "hline" -> numbers.stream().findFirst()
+                        .ifPresent(to -> lineTo(relative ? across + to : to, down));
+                case "vline" -> numbers.stream().findFirst()
+                        .ifPresent(to -> lineTo(across, relative ? down + to : to));
+                case "curve" -> drawCubicsThrough(points, relative);
+                case "curv" -> drawSmoothCubicsThrough(points, relative);
+                case "qcurve" -> drawQuadraticsThrough(points, relative);
+                case "qcurv" -> points.stream().findFirst().ifPresent(to -> drawSmoothQuadratic(to, relative));
+                case "arc" -> drawArc(points, numbers, relative,
+                        hasOption(arguments, LONG_WAY), hasOption(arguments, CLOCKWISE));
                 case "close" -> close();
                 default -> {
                 }
             }
         }
 
-        private void moveTo(List<PairValue> points, boolean relative) {
-            if (points.isEmpty()) {
-                return;
+        private static boolean hasOption(List<Value> arguments, String option) {
+            return arguments.stream()
+                    .anyMatch(each -> each instanceof AnyWordValue word && word.canonical().equals(option));
+        }
+
+        private void moveThrough(List<PairValue> points, boolean relative) {
+            for (int at = 0; at < points.size(); at++) {
+                if (at > 0) {
+                    lineThrough(List.of(points.get(at)), relative);
+                }
+                moveTo(points.get(at), relative);
             }
-            PairValue to = Lists.first(points);
-            across = relative ? across + to.x() : to.x();
-            down = relative ? down + to.y() : to.y();
+        }
+
+        private void moveTo(PairValue to, boolean relative) {
+            across = pointAcross(to, relative);
+            down = pointDown(to, relative);
             startedAcross = across;
             startedDown = down;
             path.add(new PathStep.MoveTo(across, down));
@@ -82,8 +103,7 @@ final class ShapeSubDialect {
 
         private void lineThrough(List<PairValue> points, boolean relative) {
             for (PairValue to : points) {
-                lineTo(relative ? across + to.x() : to.x(),
-                        relative ? down + to.y() : to.y());
+                lineTo(pointAcross(to, relative), pointDown(to, relative));
             }
         }
 
@@ -93,44 +113,78 @@ final class ShapeSubDialect {
             path.add(new PathStep.LineTo(across, down));
         }
 
-        private void drawQuadraticThrough(List<PairValue> points, boolean relative) {
-            if (points.size() < 2) {
-                return;
+        private void drawQuadraticsThrough(List<PairValue> points, boolean relative) {
+            for (int at = 0; at + 1 < points.size(); at += 2) {
+                drawQuadratic(pointAcross(points.get(at), relative), pointDown(points.get(at), relative),
+                        points.get(at + 1), relative);
             }
-            double controlAcross = pointAcross(points.get(0), relative);
-            double controlDown = pointDown(points.get(0), relative);
-            across = pointAcross(points.get(1), relative);
-            down = pointDown(points.get(1), relative);
-            path.add(new PathStep.QuadraticTo(
-                    controlAcross, controlDown, across, down));
         }
 
-        private void drawCubicThrough(List<PairValue> points, boolean relative) {
-            if (points.size() < 3) {
-                drawQuadraticThrough(points, relative);
-                return;
-            }
-            double firstAcross = pointAcross(points.get(0), relative);
-            double firstDown = pointDown(points.get(0), relative);
-            double secondAcross = pointAcross(points.get(1), relative);
-            double secondDown = pointDown(points.get(1), relative);
-            across = pointAcross(points.get(2), relative);
-            down = pointDown(points.get(2), relative);
-            path.add(new PathStep.CubicTo(
-                    firstAcross, firstDown, secondAcross, secondDown, across, down));
+        private void drawSmoothQuadratic(PairValue to, boolean relative) {
+            drawQuadratic(reflectedAcross(), reflectedDown(), to, relative);
         }
 
-        private void drawArcThrough(
-                List<PairValue> points, List<Value> arguments, boolean relative) {
+        private void drawQuadratic(double controlAcross, double controlDown, PairValue to, boolean relative) {
+            across = pointAcross(to, relative);
+            down = pointDown(to, relative);
+            path.add(new PathStep.QuadraticTo(controlAcross, controlDown, across, down));
+        }
 
-            if (points.size() < 2) {
+        private void drawCubicsThrough(List<PairValue> points, boolean relative) {
+            for (int at = 0; at + 2 < points.size(); at += 3) {
+                drawCubic(pointAcross(points.get(at), relative), pointDown(points.get(at), relative),
+                        points.get(at + 1), points.get(at + 2), relative);
+            }
+        }
+
+        private void drawSmoothCubicsThrough(List<PairValue> points, boolean relative) {
+            for (int at = 0; at + 1 < points.size(); at += 2) {
+                drawCubic(reflectedAcross(), reflectedDown(), points.get(at), points.get(at + 1), relative);
+            }
+        }
+
+        private void drawCubic(double firstAcross, double firstDown, PairValue second, PairValue to,
+                               boolean relative) {
+            double secondAcross = pointAcross(second, relative);
+            double secondDown = pointDown(second, relative);
+            across = pointAcross(to, relative);
+            down = pointDown(to, relative);
+            path.add(new PathStep.CubicTo(firstAcross, firstDown, secondAcross, secondDown, across, down));
+        }
+
+        private double reflectedAcross() {
+            return switch (findStepBefore()) {
+                case PathStep.CubicTo before -> 2 * across - before.secondControlAcross();
+                case PathStep.QuadraticTo before -> 2 * across - before.controlAcross();
+                default -> across;
+            };
+        }
+
+        private double reflectedDown() {
+            return switch (findStepBefore()) {
+                case PathStep.CubicTo before -> 2 * down - before.secondControlDown();
+                case PathStep.QuadraticTo before -> 2 * down - before.controlDown();
+                default -> down;
+            };
+        }
+
+        private PathStep findStepBefore() {
+            return path.isEmpty() ? new PathStep.Close() : path.get(path.size() - 1);
+        }
+
+        private void drawArc(List<PairValue> points, List<Double> numbers, boolean relative,
+                             boolean isLarge, boolean sweepsClockwise) {
+            Optional<PairValue> end = points.stream().findFirst();
+            if (end.isEmpty()) {
                 return;
             }
-            double toAcross = pointAcross(points.get(0), relative);
-            double toDown = pointDown(points.get(0), relative);
-            PairValue radius = points.get(1);
-            path.add(new PathStep.ArcTo(toAcross, toDown,
-                    radius.x(), radius.y(), 0, 90, false));
+            PairValue to = end.get();
+            double radius = numbers.isEmpty() ? (Math.abs(to.x()) + Math.abs(to.y())) / 2 : numbers.get(0);
+            double toAcross = pointAcross(to, relative);
+            double toDown = pointDown(to, relative);
+            path.addAll(new ArcBetweenPoints(across, down, toAcross, toDown,
+                    radius, numbers.size() > 1 ? numbers.get(1) : radius,
+                    numbers.size() > 2 ? numbers.get(2) : 0, isLarge, sweepsClockwise).drawAsCurves());
             across = toAcross;
             down = toDown;
         }

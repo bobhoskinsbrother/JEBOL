@@ -52,18 +52,6 @@ final class DrawArguments {
                 : Optional.empty();
     }
 
-    double findNumberIn(List<Value> arguments, double whenAbsent) {
-        for (Value each : arguments) {
-            if (each instanceof AnyDecimalValue fraction) {
-                return fraction.quantity();
-            }
-            if (each instanceof IntegerValue(long magnitude)) {
-                return magnitude;
-            }
-        }
-        return whenAbsent;
-    }
-
     List<Double> collectEveryNumberIn(List<Value> arguments) {
         return arguments.stream()
                 .filter(one -> one instanceof AnyDecimalValue || one instanceof IntegerValue)

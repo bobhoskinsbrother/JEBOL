@@ -328,6 +328,102 @@ class DrawDialectFromTheSourceTest {
                             new PathStep.MoveTo(0, 0),
                             new PathStep.QuadraticTo(50, 100, 100, 0));
         }
+
+        @Test
+        @DisplayName("a curve goes on through every set of points it is given, and points too few for one draw nothing")
+        void arunOfPointsIsArunOfCurves() {
+            assertThat(onlyDrawing("shape [move 0x0 curve 0x10 10x10 10x0 10x-10 20x-10 20x0 30x30]").path())
+                    .containsExactly(
+                            new PathStep.MoveTo(0, 0),
+                            new PathStep.CubicTo(0, 10, 10, 10, 10, 0),
+                            new PathStep.CubicTo(10, -10, 20, -10, 20, 0));
+            assertThat(onlyDrawing("shape [move 5x5 'qcurve 5x5 10x0 5x5 10x0]").path())
+                    .containsExactly(
+                            new PathStep.MoveTo(5, 5),
+                            new PathStep.QuadraticTo(10, 10, 15, 5),
+                            new PathStep.QuadraticTo(20, 10, 25, 5));
+        }
+
+        @Test
+        @DisplayName("CURV and QCURV leave the curve before them the way it arrived")
+        void asmoothCurveReflectsTheOneBefore() {
+            assertThat(onlyDrawing("shape [move 0x0 curve 0x10 10x10 10x0 curv 20x-10 20x0]").path())
+                    .endsWith(new PathStep.CubicTo(10, -10, 20, -10, 20, 0));
+            assertThat(onlyDrawing("shape [move 0x0 qcurve 5x10 10x0 qcurv 20x0 qcurv 30x0]").path())
+                    .endsWith(
+                            new PathStep.QuadraticTo(15, -10, 20, 0),
+                            new PathStep.QuadraticTo(25, 10, 30, 0));
+        }
+
+        @Test
+        @DisplayName("and with no curve before them they leave from where the path stands")
+        void asmoothCurveAfterAlineStartsStraight() {
+            assertThat(onlyDrawing("shape [move 0x0 line 10x0 curv 20x10 20x20]").path())
+                    .endsWith(new PathStep.CubicTo(10, 0, 20, 10, 20, 20));
+            assertThat(onlyDrawing("shape [move 10x0 'qcurv 10x10]").path())
+                    .endsWith(new PathStep.QuadraticTo(10, 0, 20, 10));
+        }
+
+        @Test
+        @DisplayName("ARC goes from where the path stands to its point, on the side SWEEP says")
+        void anArcEndsAtItsPoint() {
+            assertThat(cornersOf("shape [move 0x0 arc 100x0 50 50 sweep]")).containsExactly("0x0", "50x-50", "100x0");
+            assertThat(cornersOf("shape [move 0x0 arc 100x0 50 50]")).containsExactly("0x0", "50x50", "100x0");
+            assertThat(cornersOf("shape [move 20x20 'arc 100x0 50 sweep]"))
+                    .containsExactly("20x20", "70x-30", "120x20");
+        }
+
+        @Test
+        @DisplayName("LARGE takes the long way round, in either order with SWEEP")
+        void alargeArcGoesTheLongWay() {
+            assertThat(cornersOf("shape [move 50x0 arc 0x50 50 50]")).containsExactly("50x0", "0x50");
+            assertThat(cornersOf("shape [move 50x0 arc 0x50 50 50 sweep large]"))
+                    .containsExactly("50x0", "100x50", "50x100", "0x50")
+                    .isEqualTo(cornersOf("shape [move 50x0 arc 0x50 50 50 large sweep]"));
+        }
+
+        @Test
+        @DisplayName("an arc's radii are its ellipse's, turned by its angle, and grow when they cannot reach")
+        void anArcHasTwoRadiiAndAnAngle() {
+            assertThat(cornersOf("shape [move 0x0 arc 100x0 50 20 sweep]")).containsExactly("0x0", "50x-20", "100x0");
+            assertThat(cornersOf("shape [move 0x0 arc 100x0 20 50 90 sweep]"))
+                    .containsExactly("0x0", "50x-20", "100x0");
+            assertThat(cornersOf("shape [move 0x0 arc 100x0 25 25 sweep]")).containsExactly("0x0", "50x-50", "100x0");
+            assertThat(cornersOf("shape [move 0x0 arc 100x0 sweep]")).containsExactly("0x0", "50x-50", "100x0");
+        }
+
+        @Test
+        @DisplayName("an arc whose radii are nothing, or far too short, is a line, and one that goes nowhere is nothing")
+        void anImpossibleArcIsAline() {
+            assertThat(onlyDrawing("shape [move 0x0 arc 100x0 0 0]").path())
+                    .endsWith(new PathStep.LineTo(100, 0));
+            assertThat(onlyDrawing("shape [move 0x0 arc 100x0 5 5]").path())
+                    .endsWith(new PathStep.LineTo(100, 0));
+            assertThat(onlyDrawing("shape [move 9x9 arc 9x9 5 5 line 20x20]").path())
+                    .containsExactly(new PathStep.MoveTo(9, 9), new PathStep.LineTo(20, 20));
+        }
+
+        @Test
+        @DisplayName("HLINE and VLINE without a number draw nothing, and are measured from the path when relative")
+        void alineToNowhereIsNotDrawn() {
+            assertThat(onlyDrawing("shape [move 10x20 'hline 60 'vline 70 hline vline 'hline]").path())
+                    .containsExactly(
+                            new PathStep.MoveTo(10, 20),
+                            new PathStep.LineTo(70, 20),
+                            new PathStep.LineTo(70, 90));
+        }
+
+        private List<String> cornersOf(String drawing) {
+            return onlyDrawing(drawing).path().stream().map(step -> switch (step) {
+                case PathStep.MoveTo to -> roundedPoint(to.across(), to.down());
+                case PathStep.CubicTo to -> roundedPoint(to.across(), to.down());
+                default -> step.toString();
+            }).toList();
+        }
+
+        private String roundedPoint(double across, double down) {
+            return Math.round(across) + "x" + Math.round(down);
+        }
     }
 
     @Nested
