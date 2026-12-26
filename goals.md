@@ -21,20 +21,24 @@ The next new one is number 36.
 
 ### 35. Three tests of the page that failed once each
 
-One is explained. All three waited for something in Chrome, and got silence and no error.
+Two are explained. All three waited for something in Chrome, and got silence and no error.
 
 | | Run 173, Windows | Run 174, the Mac | Run 178, the Mac |
 | --- | --- | --- | --- |
 | Test | `TheSqliteExtensionInTheBrowserEndToEndTest.isAbsentWithoutIt` | `AScheduledJobOnAPageEndToEndTest.aFiringWithNoPageRunsInTheServiceWorker` | `AScheduledJobOnAPageEndToEndTest.aJobCutOffWithItsPageRunsAgain` |
 | What happened | the page printed nothing in 60 s | the job's script had not run after 120 s, and the service worker said nothing | the job was fired with its page open and had not begun in 60 s, in the page or in the service worker |
 | What it usually takes | 1 to 4 s | about 1 s | about 1 s |
-| Repeated on that machine | 394 alone, 116 with every processor busy, 62 after the tests that run before it: none failed | 449, 131 and 73: none failed | not yet |
-| Cause | not known | the Mac's Wi-Fi was down from 12:07:43 to 12:07:51, and the job was fired in that time | not known: the Mac logged no such drop |
+| Repeated on that machine | 394 alone, 116 with every processor busy, 62 after the tests that run before it: none failed | 449, 131 and 73: none failed | it failed the same way in run 179 |
+| Cause | not known | the Mac's Wi-Fi was down from 12:07:43 to 12:07:51, and the job was fired in that time | the test put the job's script on its server after it opened the page, which had by then asked for it |
 
 - **Run 174's cause.** Chrome drops a periodic sync asked for through its DevTools when
   it takes the machine to be offline, and says nothing. The test now waits for
   Chrome's word that it delivered the event, and fires again only when it did not. A job
   lost after that is JEBOL's fault.
+- **Run 178's cause.** A page fetches its app's files once, as it starts. Run 179's
+  message showed the job begun and `cannot read sync.reb`, and serving the script late on
+  purpose gives the same output every time. Four tests of the class did it, and now
+  serve the script before they open the page.
 - **Ruled out for run 173:** a busy machine alone; the Android emulators, which started
   five minutes after it.
 - **Fixed on the way, and not shown to be the cause of any:** a scheduled job was lost
@@ -45,7 +49,7 @@ One is explained. All three waited for something in Chrome, and got silence and 
 - **If one comes back,** its message now says what the page showed, what Chrome's
   console said, and which requests the server had and never answered. Read that first.
 
-This goal is done when runs 173 and 178 are explained and fixed, or the owner closes it.
+This goal is done when run 173 is explained and fixed, or the owner closes it.
 
 ### 34. Publishing JEBOL
 
