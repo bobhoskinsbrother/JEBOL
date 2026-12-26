@@ -36,7 +36,7 @@ final class UrlFetching {
         asking.register("answer");
         AnyBlockValue reading = evaluator.read(READING).values().orElseThrow();
         List<Value> answer = ((AnyBlockValue) evaluator.evaluateOrRaise(
-                Binder.bindAndDefine(reading, asking), asking)).remaining();
+                Binder.bindAndDefine(reading, asking, library), asking)).remaining();
         long status = ((IntegerValue) answer.get(0)).magnitude();
         if (STATUSES_OF_NO_SUCH_FILE.contains(status)) {
             return Optional.empty();

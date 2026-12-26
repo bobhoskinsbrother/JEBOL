@@ -204,32 +204,31 @@ public final class Binder {
         return holder == null ? word : word.bindTo(holder);
     }
 
-    public static AnyBlockValue bindAndDefine(AnyBlockValue block, Context context) {
-        for (Value item : block.remaining()) {
-            defineWordsIn(item, context);
-        }
+    public static AnyBlockValue bindAndDefine(AnyBlockValue block, Context context, Context library) {
+        defineWords(block.remaining(), context, library);
         return bind(block, context);
     }
 
-    private static void defineWordsIn(Value value, Context context) {
-        switch (value) {
-            case AnyWordValue word -> {
-                if (!context.contains(word.canonical())) {
-                    context.register(word.spelling());
+    public static void defineWords(List<Value> code, Context context, Context library) {
+        for (Value value : code) {
+            switch (value) {
+                case AnyWordValue word -> {
+                    if (!context.answersAlreadyTo(word.canonical())) {
+                        context.register(word.spelling(), findInheritedValue(word.canonical(), context, library));
+                    }
                 }
-            }
-            case AnyBlockValue nested -> {
-                for (Value item : nested.remaining()) {
-                    defineWordsIn(item, context);
+                case AnyBlockValue nested -> defineWords(nested.remaining(), context, library);
+                case MapValue map -> defineWords(map.flatten(), context, library);
+                default -> {
                 }
-            }
-            case MapValue map -> {
-                for (Value stored : map.values()) {
-                    defineWordsIn(stored, context);
-                }
-            }
-            default -> {
             }
         }
+    }
+
+    private static Value findInheritedValue(String canonical, Context context, Context library) {
+        if (context.contains(canonical)) {
+            return context.findSlotFor(canonical).value();
+        }
+        return library.contains(canonical) ? library.findSlotFor(canonical).value() : UnsetValue.unset();
     }
 }

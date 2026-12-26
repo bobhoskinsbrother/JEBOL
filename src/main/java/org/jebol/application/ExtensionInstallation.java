@@ -229,7 +229,8 @@ final class ExtensionInstallation {
     }
 
     private Value evaluateOrRaise(TranscodeResult read, Context context) {
-        return evaluator.evaluateOrRaise(Binder.bindAndDefine(read.values().orElseThrow(), context), context);
+        return evaluator.evaluateOrRaise(Binder.bindAndDefine(read.values().orElseThrow(), context,
+                evaluator.systemContext()), context);
     }
 
     private String writeRebolSource(Extension extension) {

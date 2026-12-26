@@ -276,19 +276,6 @@ public final class Interpreter implements AutoCloseable {
         }
     }
 
-    private void giveItUserSlotHoldingWhatLibHolds(AnyWordValue word, Context context) {
-        context.register(word.spelling(), libValueFromContext(word, context));
-    }
-
-    private Value libValueFromContext(AnyWordValue word, Context context) {
-        if (context.contains(word.canonical())) {
-            return context.findSlotFor(word.canonical()).value();
-        }
-        return systemContext.contains(word.canonical())
-                ? systemContext.findSlotFor(word.canonical()).value()
-                : UnsetValue.unset();
-    }
-
     private ScriptOutcome concludeWithinBounds(Supplier<Outcome> evaluating) {
         return runUnlessClosed(() -> concludeRun(evaluating), this::concludeAsClosed);
     }
@@ -548,22 +535,7 @@ public final class Interpreter implements AutoCloseable {
     }
 
     private void defineWordsIn(AnyBlockValue block) {
-        defineWordsIn(block, userContext);
-    }
-
-    private void defineWordsIn(AnyBlockValue block, Context into) {
-        for (Value item : block.remaining()) {
-            switch (item) {
-                case AnyWordValue word -> {
-                    if (!into.answersAlreadyTo(word.canonical())) {
-                        giveItUserSlotHoldingWhatLibHolds(word, into);
-                    }
-                }
-                case AnyBlockValue nested -> defineWordsIn(nested, into);
-                default -> {
-                }
-            }
-        }
+        Binder.defineWords(block.remaining(), userContext, systemContext);
     }
 
     public void define(String name, Object supplied) {
