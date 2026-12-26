@@ -153,9 +153,6 @@ fun Test.runsTheTestsIn(
     inputs.files(REPOSITORY_FILES_TESTS_READ_BY_PATH.map { root.fileTree(it) { exclude("**/build/**", "**/.gradle/**") } })
         .withPropertyName("repositoryFilesTestsReadByPath")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(root.layout.projectDirectory.file("README.md"))
-        .withPropertyName("readme")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging {
         events("failed")
         showStackTraces = true

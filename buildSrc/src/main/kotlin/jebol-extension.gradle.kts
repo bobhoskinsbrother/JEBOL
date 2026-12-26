@@ -153,9 +153,7 @@ fun Test.runsTheTestsIn(suite: SourceSet, resultsName: Provider<String>) {
     systemProperty("java.awt.headless", "true")
     val jqwikDatabase = layout.buildDirectory.file("jqwik-database")
     jvmArgumentProviders.add(PlacesOnThisMachine(jqwikDatabase.map { listOf("-Djqwik.database=${it.asFile.path}") }))
-    inputs.file(core.layout.projectDirectory.file("README.md"))
-        .withPropertyName("readme")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    readsAlsoFrom("the extension's own readme", layout.projectDirectory.file("README.md"))
     reports.junitXml.outputLocation = resultsName.flatMap { gateResults.map { results -> results.dir(it) } }
     testLogging {
         events("failed")
