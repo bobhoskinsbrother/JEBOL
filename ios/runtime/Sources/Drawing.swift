@@ -161,21 +161,15 @@ struct Caret: Decodable {
     var rectangle: CGRect { CGRect(x: across, y: top, width: wide, height: high) }
 }
 
-struct Shadow: Decodable {
-    let across: Double
-    let down: Double
-    let colour: DrawingColour
-}
-
 struct PlacedText: Decodable {
     let selectionColour: DrawingColour
     let lines: [TextLine]
     let selection: [Patch]
     let caret: Caret?
-    let shadow: Shadow?
+    let shadows: [TextPiece]
 
     private enum Keys: String, CodingKey {
-        case selectionColour = "selection-colour", lines, selection, caret, shadow
+        case selectionColour = "selection-colour", lines, selection, caret, shadows
     }
 
     init(from decoder: Decoder) throws {
@@ -184,7 +178,7 @@ struct PlacedText: Decodable {
         lines = try fields.decode([TextLine].self, forKey: .lines)
         selection = try fields.decode([Patch].self, forKey: .selection)
         caret = try fields.decodeIfPresent(Caret.self, forKey: .caret)
-        shadow = try fields.decodeIfPresent(Shadow.self, forKey: .shadow)
+        shadows = try fields.decode([TextPiece].self, forKey: .shadows)
     }
 }
 

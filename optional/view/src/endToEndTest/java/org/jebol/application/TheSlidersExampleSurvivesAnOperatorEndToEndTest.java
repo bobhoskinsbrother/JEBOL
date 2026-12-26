@@ -11,6 +11,7 @@ import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.render.PaintInstruction;
 import org.jebol.domain.render.PaintList;
 import org.jebol.domain.render.TextAlignment;
+import org.jebol.domain.render.TextShadow;
 import org.jebol.domain.render.TextVerticalAlignment;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.ObjectValue;
@@ -368,8 +369,8 @@ class TheSlidersExampleSurvivesAnOperatorEndToEndTest {
         assertThat(labels).allSatisfy(label -> {
             assertThat(label.layout().align()).isEqualTo(TextAlignment.CENTRE);
             assertThat(label.layout().valign()).isEqualTo(TextVerticalAlignment.MIDDLE);
-            assertThat(label.layout().shadowAcross()).isEqualTo(2);
-            assertThat(label.layout().shadowDown()).isEqualTo(2);
+            assertThat(label.runs().getFirst().shadow()).get()
+                    .extracting(TextShadow::across, TextShadow::down).containsExactly(2, 2);
             assertThat(label.runs().getFirst().bold()).isTrue();
         });
     }

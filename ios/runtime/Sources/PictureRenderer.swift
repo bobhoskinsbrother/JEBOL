@@ -110,33 +110,30 @@ struct PictureRenderer {
             context.setFillColor(text.selectionColour.cgColor)
             context.fill(text.selection.map(\.rectangle))
         }
-        if let shadow = text.shadow {
-            write(text.lines, movedBy: CGPoint(x: shadow.across, y: shadow.down), colour: shadow.colour, in: context)
-        }
-        write(text.lines, movedBy: .zero, colour: nil, in: context)
+        write(text.shadows, in: context)
+        write(text.lines.flatMap(\.pieces), in: context)
         if let caret = text.caret {
             context.setFillColor(caret.colour.cgColor)
             context.fill(caret.rectangle)
         }
     }
 
-    private func write(_ lines: [TextLine], movedBy moved: CGPoint, colour: DrawingColour?, in context: CGContext) {
-        for piece in lines.flatMap(\.pieces) {
-            let shown = colour ?? piece.colour
+    private func write(_ pieces: [TextPiece], in context: CGContext) {
+        for piece in pieces {
             let written = piece.fixedWidth ? CarriedFont.fixedWidth : font
             var attributes: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): written.face(size: piece.size, italic: piece.italic),
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): shown.cgColor,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): piece.colour.cgColor,
                 NSAttributedString.Key(kCTKernAttributeName as String): piece.spacing,
             ]
             if piece.bold {
                 attributes[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = Self.boldStrokePercent
-                attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = shown.cgColor
+                attributes[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = piece.colour.cgColor
             }
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: piece.text, attributes: attributes))
             context.saveGState()
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-            context.textPosition = CGPoint(x: piece.across + moved.x, y: piece.baseline + moved.y)
+            context.textPosition = CGPoint(x: piece.across, y: piece.baseline)
             CTLineDraw(line, context)
             context.restoreGState()
         }
