@@ -7,6 +7,7 @@ import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.WindowType;
 import org.openqa.selenium.bidi.browsingcontext.BrowsingContext;
@@ -75,6 +76,15 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private static final String READ_THE_CONSOLE = """
             return (window.jebolConsoleRecord || [])
                 .filter(each => each.method === arguments[0]).map(each => each.text);""";
+
+    private static final String DESCRIBE_THE_PAGE = """
+            const loading = document.getElementById('loading');
+            return 'the page at ' + location.href + ' is ' + document.readyState
+                + (window.jebolConsoleRecord ? '' : ', its console is not recorded')
+                + (loading ? ', and it still shows: ' + loading.innerText.trim() : '')
+                + '; it fetched ' + performance.getEntriesByType('resource')
+                    .map(each => each.name.split('/').pop() + ' ' + each.responseStatus).join(', ');""";
+
     private boolean everyPopupBlocked;
     private boolean leavingWatched;
     private PageBrowsers.AStartedBrowser started;
@@ -170,13 +180,12 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private void openChromeTabAt(String hash) {
         ChromeDriver chrome = (ChromeDriver) browser;
         Map<String, Object> created = chrome.executeCdpCommand("Target.createTarget", Map.of(
-                "url", browsersPosition.isPresent() ? "about:blank" : origin + "/" + hash,
+                "url", "about:blank",
                 "browserContextId", userContext));
         browser.switchTo().window((String) created.get("targetId"));
-        if (browsersPosition.isPresent()) {
-            chrome.executeCdpCommand("Emulation.setGeolocationOverride", browsersPosition.get());
-            browser.get(origin + "/" + hash);
-        }
+        browsersPosition.ifPresent(position ->
+                chrome.executeCdpCommand("Emulation.setGeolocationOverride", position));
+        browser.get(origin + "/" + hash);
     }
 
     private void settleChromesDownloadsAndPermissions() {
@@ -577,11 +586,19 @@ public final class AnOperatorAtThePage implements AutoCloseable {
             new PageWait(browser, PATIENCE).until(anything -> hasGivenUp() || condition.get());
         } catch (TimeoutException late) {
             throw new AssertionError("in " + browserName + " " + hoped + " never happened; the page said: "
-                    + readOutput() + " and complained: " + readErrorOutput(), late);
+                    + readOutput() + " and complained: " + readErrorOutput() + "; " + describePage(), late);
         }
         if (hasGivenUp()) {
             throw new AssertionError("in " + browserName + " the worker gave up before " + hoped
                     + "; the page complained: " + readErrorOutput());
+        }
+    }
+
+    private String describePage() {
+        try {
+            return String.valueOf(((JavascriptExecutor) browser).executeScript(DESCRIBE_THE_PAGE));
+        } catch (WebDriverException unanswered) {
+            return "the page does not answer: " + unanswered.getRawMessage();
         }
     }
 
