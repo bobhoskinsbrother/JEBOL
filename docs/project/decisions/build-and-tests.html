@@ -95,9 +95,13 @@ different machines, and a property would hide which assertions a green build
 did not run. The list is data beside the Rebol files it is about, so it moves
 with them and is read by both gates.</p>
 
-<p><strong>What the vendored suite still measures.</strong> Everything else runs on every
-build, against local servers or in-process stand-ins. The two files keep their
-network assertions, unmodified, in the gate that can honestly run them.</p>
+<p><strong>The three sites are answered by this machine (2026-12-26).</strong> The run failed
+twice in seven on CI because <code>httpbin.org</code> or github did not answer in time, which
+fails R3 the same way and says nothing about JEBOL. <code>SitesTheSuiteReads</code> now
+answers for them: github's redirect, its files compressed, and httpbin's statuses,
+over a certificate <code>scripts/make-suite-site-certificates.sh</code> makes. The files are
+the suite's own copies, and Rebol's test files are unmodified. A name the suite does not
+read is unknown, so the run needs no internet at all.</p>
 
 <h2 id="decision-54">54. The wasm compiler runs in the Gradle daemon, not a JVM of its own</h2>
 

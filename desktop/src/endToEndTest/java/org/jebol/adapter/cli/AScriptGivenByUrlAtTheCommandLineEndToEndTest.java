@@ -28,6 +28,12 @@ class AScriptGivenByUrlAtTheCommandLineEndToEndTest {
     private record Ran(int exitStatus, String printed, String reported) {
     }
 
+    private static final String PRINTS_ITS_ARGUMENTS = """
+            Rebol []
+            probe system/options/args
+            probe system/script/args
+            """;
+
     private Identity theLocalhostIdentity() {
         return new Identity(fixtures.chain("localhost-rsa", "test-intermediate"),
                 fixtures.readTheKey("localhost-rsa-key", "RSA"));
@@ -73,7 +79,7 @@ class AScriptGivenByUrlAtTheCommandLineEndToEndTest {
                     probe system/options/args
                     print system/script/title
                     """;
-            case "/plain.reb" -> "Rebol []\nprobe system/options/args\n";
+            case "/plain.reb" -> PRINTS_ITS_ARGUMENTS;
             case "/with-needs.reb" -> """
                     Rebol [needs: https://localhost:%d/needed.reb]
                     print needed-value
@@ -112,7 +118,7 @@ class AScriptGivenByUrlAtTheCommandLineEndToEndTest {
     void runsTheSameFromAFileAndAUrl(@TempDir Path directory) throws Exception {
         writeTheAuthority(directory);
         Path local = directory.resolve("plain.reb");
-        Files.writeString(local, "Rebol []\nprobe system/options/args\n");
+        Files.writeString(local, PRINTS_ITS_ARGUMENTS);
         AtomicInteger port = new AtomicInteger();
         try (LocalTlsServer server = serveTheScripts(port)) {
             port.set(server.port());
@@ -121,7 +127,10 @@ class AScriptGivenByUrlAtTheCommandLineEndToEndTest {
             Ran fromUrl = run(directory,
                     "https://localhost:" + port.get() + "/plain.reb", "a", "b");
 
-            assertThat(fromFile.printed()).isEqualTo("[\"a\" \"b\"]\n");
+            assertThat(fromFile.printed()).isEqualTo("""
+                    ["a" "b"]
+                    ["a" "b"]
+                    """);
             assertThat(fromUrl.printed()).isEqualTo(fromFile.printed());
             assertThat(fromUrl.exitStatus()).isEqualTo(fromFile.exitStatus()).isZero();
         }

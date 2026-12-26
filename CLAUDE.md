@@ -414,10 +414,11 @@ branch on the system (`File.separatorChar ==`, `os.name`, `Build.HARDWARE`) in
 a test, or a list in a file: `WhereATestRunsIsSaidOneWayTest` fails on any of
 them. A check of the repository itself runs on `DESKTOP_LINUX` alone.
 
-A fourth source set, `src/networkTest`, holds the one gate that reaches out:
-`./gradlew networkTests` runs the twelve suite assertions named in
-`needs-the-network.txt` against the hosts they name. It is not part of
-`allTests`, because a build that needs the network cannot run everywhere. The
+A fourth source set, `src/networkTest`, holds the assertions that name sites on
+the internet: `./gradlew networkTests` runs the twelve in
+`needs-the-network.txt` against `SitesTheSuiteReads`, a server on this machine
+that answers for those sites. No test asks a real site. It is not part of
+`allTests`. The
 default suite does not run those steps at all rather than skipping the
 assertions conditionally.
 
@@ -515,7 +516,7 @@ change to the core, to `PaintList`, to either renderer, to the page, to
 Two files name hosts on the internet: `thru-cache-test.r3` (github and httpbin)
 and `module-test.r3` (one github import). Their twelve assertions run in
 `./gradlew networkTests`, not in `allTests`; `needs-the-network.txt` lists them
-and decision 46 says why. They pass: the command line trusts the machine's
+and decision 46 says why. The command line trusts the machine's
 authorities, and the borrowed DER/CRT codecs decode the GeneralizedTime
 validity certificates a TLS inspector presents. `--cafile file.pem` adds
 authorities to the machine's. A script may be given by https url and runs
