@@ -12,8 +12,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -60,7 +62,7 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
             assertThat(written).hasSize(1);
             assertThat(Lists.first(written).layout()).isEqualTo(TextLayout.STANDARD);
             assertThat(TextLayout.STANDARD).isEqualTo(new TextLayout(
-                    2, 2, 2, 2, TextAlignment.LEFT, TextVerticalAlignment.TOP, 0, 0));
+                    2, 2, 2, 2, TextAlignment.LEFT, TextVerticalAlignment.TOP));
         }
 
         @Test
@@ -83,7 +85,7 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         void centresTheButtonsLine() {
             assertThat(readTheLayoutUnder("origin: 0x0 margin: 0x0 align: 'center valign: 'middle"))
                     .isEqualTo(new TextLayout(0, 0, 0, 0,
-                            TextAlignment.CENTRE, TextVerticalAlignment.MIDDLE, 0, 0));
+                            TextAlignment.CENTRE, TextVerticalAlignment.MIDDLE));
         }
 
         @Test
@@ -101,7 +103,7 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         void keepsTheStandardForAMissingField() {
             assertThat(readTheLayoutUnder("align: 'right"))
                     .isEqualTo(new TextLayout(2, 2, 2, 2,
-                            TextAlignment.RIGHT, TextVerticalAlignment.TOP, 0, 0));
+                            TextAlignment.RIGHT, TextVerticalAlignment.TOP));
         }
 
         @ParameterizedTest(name = "wrap?: {0} wraps: {1}")
@@ -221,43 +223,40 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         @Test
         @DisplayName("the 2010 GUI's button font has a shadow 2 across and 2 down")
         void fallsTwoAcrossAndTwoDownUnderTheButton() {
-            TextLayout laidOut = findTheOnlyLineOf("""
+            assertThat(findTheShadowIn("""
                     font (make object! [color: 255.250.250 style: 'bold size: 14 shadow: 2x2])
                     "Set 0%"
-                    """).layout();
+                    """)).contains(new TextShadow(2, 2, Colour.BLACK));
+        }
 
-            assertThat(laidOut.shadowAcross()).isEqualTo(2);
-            assertThat(laidOut.shadowDown()).isEqualTo(2);
-            assertThat(laidOut.castsShadow()).isTrue();
+        private Optional<TextShadow> findTheShadowIn(String richText) {
+            return Lists.first(findTheOnlyLineOf(richText).runs()).shadow();
         }
 
         @ParameterizedTest(name = "shadow {0} casts {1} across and {2} down")
         @CsvSource({
-                "none,              0,  0",
-                "0x0,               0,  0",
-                "-1x3,              -1, 3",
-                "[2x1 255.0.0 3],   2,  1",
-                "{2x2},             0,  0",
-                "5,                 0,  0",
+                "-1x3,                      -1, 3",
+                "quote [2x1 255.0.0 3],     2,  1",
+                "quote [255.0.0 2x1],       2,  1",
         })
-        @DisplayName("a shadow is a pair, or a block whose first value is one, and anything else casts none")
-        void isAPairOrABlockStartingWithOne(String said, int across, int down) {
-            TextLayout laidOut = findTheOnlyLineOf(String.format("""
-                    font (make object! [shadow: (%s)])
-                    "label"
-                    """, said.startsWith("[") ? "quote " + said : said)).layout();
-
-            assertThat(laidOut.shadowAcross()).isEqualTo(across);
-            assertThat(laidOut.shadowDown()).isEqualTo(down);
+        @DisplayName("a shadow is a pair, or a block that holds one")
+        void isAPairOrABlockHoldingOne(String said, int across, int down) {
+            assertThat(findTheShadowOfAFontWith(said).orElseThrow())
+                    .extracting(TextShadow::across, TextShadow::down).containsExactly(across, down);
         }
 
-        @Test
-        @DisplayName("a shadow of 0x0 casts nothing, as it would land under the text")
-        void castsNothingAtNoOffset() {
-            assertThat(findTheOnlyLineOf("""
-                    font (make object! [shadow: 0x0])
+        @ParameterizedTest(name = "shadow {0} casts none")
+        @ValueSource(strings = {"none", "0x0", "{2x2}", "5", "quote [255.0.0]"})
+        @DisplayName("anything else casts none, and 0x0 does not, as it would land under the text")
+        void castsNone(String said) {
+            assertThat(findTheShadowOfAFontWith(said)).isEmpty();
+        }
+
+        private Optional<TextShadow> findTheShadowOfAFontWith(String shadow) {
+            return findTheShadowIn("""
+                    font (make object! [shadow: (%s)])
                     "label"
-                    """).layout().castsShadow()).isFalse();
+                    """.formatted(shadow));
         }
     }
 

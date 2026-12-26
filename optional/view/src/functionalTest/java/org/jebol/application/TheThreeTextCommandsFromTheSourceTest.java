@@ -155,6 +155,22 @@ class TheThreeTextCommandsFromTheSourceTest {
                     .isEqualTo(String.format("[3 %d #(true)]", character));
         }
 
+        @ParameterizedTest(name = "{0} finds the caret in string {1} before character {2}")
+        @CsvSource({
+                "500x5,  1, 4",
+                "0x20,   3, 1",
+                "500x20, 3, 3",
+        })
+        @DisplayName("answers the string beside the word newline, never the word")
+        void answersTheStringBesideNewline(String point, int place, int character) {
+            assertThat(answerTo("""
+                    g: make gob! [size: 200x100]
+                    g/text: ["abc" newline "de"]
+                    found: offset-to-caret g %s
+                    reduce [index? found  index? first found]""".formatted(point)))
+                    .isEqualTo("[%d %d]".formatted(place, character));
+        }
+
         @Test
         @DisplayName("answers a copy of the block, so moving it leaves the gob's text where it was")
         void answersACopyOfTheBlock() {

@@ -20,7 +20,7 @@ class TextLinesFromTheSourceTest {
     private final Placement aBox = new Placement(0, 0, 200, 100, ClipRectangle.coverWholeSurface(400, 400), Placement.OPAQUE);
 
     private final TextLayout noInset = new TextLayout(0, 0, 0, 0,
-            TextAlignment.LEFT, TextVerticalAlignment.TOP, 0, 0);
+            TextAlignment.LEFT, TextVerticalAlignment.TOP);
 
     private TextRun makeAPlainRun(String text) {
         return new TextRun(text, Colour.BLACK, 12, false, false);
@@ -128,7 +128,7 @@ class TextLinesFromTheSourceTest {
         @DisplayName("a centred line moves its caret with it")
         void movesWithACentredLine() {
             TextLayout centred = new TextLayout(0, 0, 0, 0,
-                    TextAlignment.CENTRE, TextVerticalAlignment.TOP, 0, 0);
+                    TextAlignment.CENTRE, TextVerticalAlignment.TOP);
 
             assertThat(linesOf(makeAPlainRun("abcd")).caretPlace(0, 0, centred, aBox).across())
                     .isEqualTo((200 - 24) / 2.0);

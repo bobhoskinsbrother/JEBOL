@@ -16,7 +16,7 @@ class TextLayoutPlacesALineFromTheSourceTest {
     private final Placement aButton = new Placement(10, 20, 100, 40, ClipRectangle.coverWholeSurface(400, 400), Placement.OPAQUE);
 
     private TextLayout layOut(TextAlignment align, TextVerticalAlignment valign) {
-        return new TextLayout(2, 2, 2, 2, align, valign, 0, 0);
+        return new TextLayout(2, 2, 2, 2, align, valign);
     }
 
     @ParameterizedTest(name = "{0} puts a line {1} wide at {2} across")
@@ -68,7 +68,7 @@ class TextLayoutPlacesALineFromTheSourceTest {
     @DisplayName("an origin moves the space in from the top left, which is how the radio's label clears its circle")
     void movesTheSpaceWithAnOrigin() {
         TextLayout radio = new TextLayout(18, 0, 2, 2,
-                TextAlignment.LEFT, TextVerticalAlignment.MIDDLE, 0, 0);
+                TextAlignment.LEFT, TextVerticalAlignment.MIDDLE);
 
         TextLayout.LinePlacement placed = radio.placeLine(aButton, 40, ASCENT, DESCENT);
 
@@ -80,7 +80,7 @@ class TextLayoutPlacesALineFromTheSourceTest {
     @DisplayName("no origin and no margin give the line the whole box")
     void givesTheWholeBoxWhenNothingIsTaken() {
         TextLayout centred = new TextLayout(0, 0, 0, 0,
-                TextAlignment.CENTRE, TextVerticalAlignment.MIDDLE, 0, 0);
+                TextAlignment.CENTRE, TextVerticalAlignment.MIDDLE);
 
         TextLayout.LinePlacement placed = centred.placeLine(aButton, 40, ASCENT, DESCENT);
 

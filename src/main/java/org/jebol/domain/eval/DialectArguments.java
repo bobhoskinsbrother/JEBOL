@@ -38,7 +38,7 @@ public final class DialectArguments {
         return new DialectArguments(Optional.empty(), Context.unbound(), List.of());
     }
 
-    Optional<Value> evaluate(Value written) {
+    public Optional<Value> evaluate(Value written) {
         return switch (written) {
             case WordValue word -> findInSearchedObjects(word).or(() -> readVariable(word));
             case LitWordValue quoted -> Optional.of(WordValue.of(quoted.spelling()).bindTo(quoted.binding()));

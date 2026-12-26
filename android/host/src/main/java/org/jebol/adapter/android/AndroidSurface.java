@@ -193,31 +193,25 @@ public final class AndroidSurface implements Surface {
                         marked);
             }
         }
-        placed.shadow().ifPresent(shadow -> writeAll(placed.lines(), shadow.across(), shadow.down(),
-                convertToColour(shadow.colour()), true));
-        writeAll(placed.lines(), 0, 0, 0, false);
+        writeAll(placed.shadows());
+        placed.lines().forEach(line -> writeAll(line.pieces()));
         placed.caret().ifPresent(caret -> fillBetween(caret.across(), caret.top(),
                 caret.across() + caret.wide(), caret.top() + caret.high(), solidPaint(caret.colour())));
     }
 
-    private void writeAll(List<PlacedText.PlacedLine> lines, int movedAcross, int movedDown,
-            int everyRunIn, boolean isEveryRunOneColour) {
-
-        for (PlacedText.PlacedLine line : lines) {
-            for (PlacedText.PlacedPiece piece : line.pieces()) {
-                TextRun font = piece.font();
-                Paint paint = convertToTextPaint(faces, font);
-                paint.setColor(isEveryRunOneColour ? everyRunIn : convertToColour(font.colour()));
-                float across = (float) piece.across() + movedAcross;
-                if (font.spacing() != 0 && font.size() > 0) {
-                    paint.setLetterSpacing((float) (font.spacing() / font.size()));
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                        across -= (float) (font.spacing() / 2);
-                    }
+    private void writeAll(List<PlacedText.PlacedPiece> pieces) {
+        for (PlacedText.PlacedPiece piece : pieces) {
+            TextRun font = piece.font();
+            Paint paint = convertToTextPaint(faces, font);
+            paint.setColor(convertToColour(font.colour()));
+            float across = (float) piece.across();
+            if (font.spacing() != 0 && font.size() > 0) {
+                paint.setLetterSpacing((float) (font.spacing() / font.size()));
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    across -= (float) (font.spacing() / 2);
                 }
-                onto.drawText(piece.text(), across,
-                        (float) piece.baseline() + movedDown, paint);
             }
+            onto.drawText(piece.text(), across, (float) piece.baseline(), paint);
         }
     }
 

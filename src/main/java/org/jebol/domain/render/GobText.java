@@ -2,6 +2,7 @@ package org.jebol.domain.render;
 
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyStringValue;
+import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.GobStorage;
 import org.jebol.domain.value.GobValue;
@@ -63,16 +64,30 @@ public final class GobText {
         return line.findRunAt(placeInBlock).orElse(line.runs().size());
     }
 
-    public Optional<AnyBlockValue> findBlockAtCaret(TextLines.RunAndCharacter caret) {
-        if (caret.isNowhere()) {
+    public Optional<AnyBlockValue> findBlockAtCaret(TextLines.RunAndCharacter nearest) {
+        if (nearest.isNowhere()) {
             return Optional.empty();
         }
-        int place = line.placeOfEachRun().get(caret.run());
         List<Value> copied = new ArrayList<>(readRichTextAsWritten());
+        TextLines.RunAndCharacter caret = isBeforeNewlineWord(nearest, copied)
+                ? findEndOfRun(nearest.run() - 1)
+                : nearest;
+        int place = line.placeOfEachRun().get(caret.run());
         if (copied.get(place - 1) instanceof AnyStringValue written) {
             copied.set(place - 1, written.atIndex(caret.character() + 1));
         }
         return Optional.of(BlockValue.of(copied).atIndex(place));
+    }
+
+    private boolean isBeforeNewlineWord(TextLines.RunAndCharacter caret, List<Value> written) {
+        return caret.run() > 0 && caret.character() == 0
+                && written.get(line.placeOfEachRun().get(caret.run()) - 1) instanceof AnyWordValue
+                && line.runs().get(caret.run()).text().equals("\n");
+    }
+
+    private TextLines.RunAndCharacter findEndOfRun(int run) {
+        String text = line.runs().get(run).text();
+        return new TextLines.RunAndCharacter(run, text.codePointCount(0, text.length()));
     }
 
     private List<Value> readRichTextAsWritten() {
