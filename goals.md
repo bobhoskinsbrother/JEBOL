@@ -19,30 +19,33 @@ used in earnest, so that use finds what is wrong with it.
 
 The next new one is number 36.
 
-### 35. Two tests of the page that failed once each
+### 35. Three tests of the page that failed once each
 
-Neither is explained. Both waited for JEBOL to start in Chrome, and both got silence
-and no error. Run 175 was the first with the better messages, and it passed.
+One is explained. All three waited for something in Chrome, and got silence and no error.
 
-| | Run 173, Windows | Run 174, the Mac |
-| --- | --- | --- |
-| Test | `TheSqliteExtensionInTheBrowserEndToEndTest.isAbsentWithoutIt` | `AScheduledJobOnAPageEndToEndTest.aFiringWithNoPageRunsInTheServiceWorker` |
-| What happened | the page printed nothing in 60 s | the job's script had not run after 120 s, and the service worker said nothing |
-| What it usually takes | 1 to 4 s | about 1 s |
-| Repeated on that machine | 394 alone, 116 with every processor busy, 62 after the tests that run before it: none failed | 449, 131 and 73: none failed |
+| | Run 173, Windows | Run 174, the Mac | Run 178, the Mac |
+| --- | --- | --- | --- |
+| Test | `TheSqliteExtensionInTheBrowserEndToEndTest.isAbsentWithoutIt` | `AScheduledJobOnAPageEndToEndTest.aFiringWithNoPageRunsInTheServiceWorker` | `AScheduledJobOnAPageEndToEndTest.aJobCutOffWithItsPageRunsAgain` |
+| What happened | the page printed nothing in 60 s | the job's script had not run after 120 s, and the service worker said nothing | the job was fired with its page open and had not begun in 60 s, in the page or in the service worker |
+| What it usually takes | 1 to 4 s | about 1 s | about 1 s |
+| Repeated on that machine | 394 alone, 116 with every processor busy, 62 after the tests that run before it: none failed | 449, 131 and 73: none failed | not yet |
+| Cause | not known | the Mac's Wi-Fi was down from 12:07:43 to 12:07:51, and the job was fired in that time | not known: the Mac logged no such drop |
 
-- **Ruled out:** a busy machine alone; the Android emulators, which started five
-  minutes after each failure; another browser's tests at the same time, which 16
-  passing runs on the Mac had too; a new Chrome on the Mac.
-- **Fixed on the way, and not shown to be the cause:** a scheduled job was lost when
-  its page was closing, its app had ended or another page of the site was open,
-  which fits the Mac's failure. The tests' own server answered one request at a time.
+- **Run 174's cause.** Chrome drops a periodic sync asked for through its DevTools when
+  it takes the machine to be offline, and says nothing. The test now waits for
+  Chrome's word that it delivered the event, and fires again only when it did not. A job
+  lost after that is JEBOL's fault.
+- **Ruled out for run 173:** a busy machine alone; the Android emulators, which started
+  five minutes after it.
+- **Fixed on the way, and not shown to be the cause of any:** a scheduled job was lost
+  when its page was closing, its app had ended or another page of the site was open.
+  The tests' own server answered one request at a time.
 - **Not looked at:** whether the debugger's thread in `PageDebugger` changes how the
   page starts, and what else a whole CI run does around these two tests.
 - **If one comes back,** its message now says what the page showed, what Chrome's
   console said, and which requests the server had and never answered. Read that first.
 
-This goal is done when a failure has been explained and fixed, or the owner closes it.
+This goal is done when runs 173 and 178 are explained and fixed, or the owner closes it.
 
 ### 34. Publishing JEBOL
 

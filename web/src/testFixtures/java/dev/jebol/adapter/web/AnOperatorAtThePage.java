@@ -36,6 +36,7 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -44,6 +45,9 @@ import java.util.stream.Collectors;
 public final class AnOperatorAtThePage implements AutoCloseable {
 
     private static final Duration PATIENCE = Duration.ofSeconds(60);
+    private static final Duration TO_DELIVER_A_SYNC = Duration.ofSeconds(10);
+    private static final int TIMES_TO_OFFER_A_SYNC = 6;
+    private static final String SYNC_DELIVERED = "Dispatched periodicsync event";
 
     private static final List<String> PERMISSIONS_EVERY_PAGE_IS_GRANTED =
             List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex", "periodicBackgroundSync",
@@ -295,10 +299,29 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                 """);
     }
 
-    @SuppressWarnings("unchecked")
     public void firesThePeriodicSync(String tag) {
+        for (int offered = 0; offered < TIMES_TO_OFFER_A_SYNC; offered++) {
+            if (offersThePeriodicSync(tag, TO_DELIVER_A_SYNC)) {
+                return;
+            }
+        }
+        throw new AssertionError("Chrome delivered no periodic sync in " + TIMES_TO_OFFER_A_SYNC + " tries of "
+                + TO_DELIVER_A_SYNC.toSeconds() + " s each, as when the machine is offline; " + describeServiceWorker());
+    }
+
+    @SuppressWarnings("unchecked")
+    public boolean offersThePeriodicSync(String tag, Duration toDeliverIt) {
         CompletableFuture<String> registration = new CompletableFuture<>();
+        CountDownLatch delivered = new CountDownLatch(1);
         try (ChromesDevToolsSocket devTools = ChromesDevToolsSocket.openOn((ChromeDriver) browser)) {
+            devTools.listen("BackgroundService.backgroundServiceEventReceived", received -> {
+                Map<String, Object> event = (Map<String, Object>) received.get("backgroundServiceEvent");
+                if (SYNC_DELIVERED.equals(event.get("eventName")) && tag.equals(event.get("instanceId"))
+                        && String.valueOf(event.get("origin")).startsWith(origin)) {
+                    delivered.countDown();
+                }
+            });
+            devTools.send("BackgroundService.setRecording", Map.of("shouldRecord", true, "service", "periodicBackgroundSync"));
             devTools.listen("ServiceWorker.workerRegistrationUpdated", updated ->
                     ((List<Map<String, Object>>) updated.get("registrations")).stream()
                             .filter(each -> !Boolean.TRUE.equals(each.get("isDeleted")))
@@ -308,12 +331,34 @@ public final class AnOperatorAtThePage implements AutoCloseable {
             devTools.send("ServiceWorker.enable", Map.of());
             String registered = registration.orTimeout(30, TimeUnit.SECONDS).join();
             listenToTheServiceWorker();
+            devTools.send("BackgroundService.startObserving", Map.of("service", "periodicBackgroundSync"));
             devTools.send("ServiceWorker.dispatchPeriodicSyncEvent", Map.of(
                     "origin", origin,
                     "registrationId", registered,
                     "tag", tag));
+            boolean isDelivered = delivered.await(toDeliverIt.toMillis(), TimeUnit.MILLISECONDS);
             devTools.send("ServiceWorker.disable", Map.of());
+            return isDelivered;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
         }
+    }
+
+    public void takesTheServiceWorkerOffline() {
+        setServiceWorkerOffline(true);
+    }
+
+    public void bringsTheServiceWorkerOnline() {
+        setServiceWorkerOffline(false);
+    }
+
+    private void setServiceWorkerOffline(boolean isOffline) {
+        listenToTheServiceWorker();
+        ChromesDevToolsSocket worker = serviceWorkersConsole.orElseThrow();
+        worker.send("Network.enable", Map.of());
+        worker.send("Network.emulateNetworkConditions", Map.of(
+                "offline", isOffline, "latency", 0, "downloadThroughput", -1, "uploadThroughput", -1));
     }
 
     @SuppressWarnings("unchecked")
