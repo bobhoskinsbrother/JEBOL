@@ -20,12 +20,12 @@ final class WebScreenPage {
             </head>
             <body>
             <canvas id="screen"></canvas>
-            <script src="/jebol-asks.js"></script>
-            <script src="/jebol-navigation.js"></script>
-            <script src="/jebol-paint.js"></script>
-            <script src="/jebol-screen.js"></script>
-            <script src="/jebol-input.js"></script>
-            <script src="/jebol-served-page.js"></script>
+            <script src="jebol-asks.js"></script>
+            <script src="jebol-navigation.js"></script>
+            <script src="jebol-paint.js"></script>
+            <script src="jebol-screen.js"></script>
+            <script src="jebol-input.js"></script>
+            <script src="jebol-served-page.js"></script>
             </body>
             </html>
             """;

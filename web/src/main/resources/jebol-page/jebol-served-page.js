@@ -6,12 +6,12 @@
 
   function dispatch(fields) {
     eventResponse = eventResponse
-        .then(() => fetch('/event', { method: 'POST', body: JSON.stringify(fields) }))
+        .then(() => fetch('event', { method: 'POST', body: JSON.stringify(fields) }))
         .catch(() => {});
   }
 
   function sendAsThePageGoes(fields) {
-    navigator.sendBeacon('/event', JSON.stringify(fields));
+    navigator.sendBeacon('event', JSON.stringify(fields));
   }
 
   const asks = new JebolAsks({ answer: dispatch, tell: dispatch, key: dispatch });
@@ -21,7 +21,7 @@
   const input = new JebolInput(canvas, dispatch);
 
   function openPictures() {
-    const pictures = new EventSource('/paint');
+    const pictures = new EventSource('paint');
     pictures.addEventListener('paint', message => screen.paint(JSON.parse(message.data)));
     pictures.addEventListener('open', () => input.reportViewportSize());
     pictures.addEventListener('ask', message => asks.take(JSON.parse(message.data)));

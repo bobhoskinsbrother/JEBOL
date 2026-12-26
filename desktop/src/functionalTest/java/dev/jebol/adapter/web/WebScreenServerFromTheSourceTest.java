@@ -149,11 +149,36 @@ class WebScreenServerFromTheSourceTest {
 
             assertThat(page).contains("<canvas");
             assertThat(page).contains("""
-                    <script src="/jebol-screen.js">""", """
-                    <script src="/jebol-input.js">""", """
-                    <script src="/jebol-served-page.js">""");
+                    <script src="jebol-screen.js">""", """
+                    <script src="jebol-input.js">""", """
+                    <script src="jebol-served-page.js">""");
             assertThat(page).doesNotContain("<script>");
-            assertThat(get("jebol-served-page.js").body()).contains("EventSource('/paint')");
+            assertThat(get("jebol-served-page.js").body()).contains("EventSource('paint')");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "paint", "event", "jebol-screen.js", "NotoSans-Regular.ttf", "guessed/", "guessed/event"})
+        @DisplayName("answers nothing at an address without its key, so nobody who has not been given it sees or drives the app")
+        @Timeout(20)
+        void answersNothingWithoutItsKey(String path) throws Exception {
+            URI withoutKey = URI.create(serving.address()).resolve("/" + path);
+
+            assertThat(client.send(HttpRequest.newBuilder(withoutKey).build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(404);
+            assertThat(client.send(HttpRequest.newBuilder(withoutKey)
+                            .POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(404);
+            assertThat(serving.isConnected()).isFalse();
+        }
+
+        @Test
+        @DisplayName("has a key of its own each time it is served")
+        @Timeout(20)
+        void hasAKeyOfItsOwn() throws Exception {
+            try (WebScreenServer another = WebScreenServer.on(0, new ClasspathFiles())) {
+                assertThat(URI.create(another.address()).getPath()).hasSizeGreaterThan(20)
+                        .isNotEqualTo(URI.create(serving.address()).getPath());
+            }
         }
 
         @Test
@@ -179,7 +204,7 @@ class WebScreenServerFromTheSourceTest {
             assertThat(page).doesNotContainPattern("url[(].?(https?:)?//");
             assertThat(page).doesNotContain("<link");
             assertThat(page).contains("""
-                    <script src="/jebol-asks.js">""");
+                    <script src="jebol-asks.js">""");
         }
     }
 

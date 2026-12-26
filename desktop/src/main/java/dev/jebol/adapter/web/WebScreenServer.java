@@ -20,6 +20,8 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,12 +37,15 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     private static final AtomicInteger CONNECTIONS = new AtomicInteger();
 
-    private static final String CARRIED_SCRIPTS = "/jebol-page";
+    private static final String CARRIED_SCRIPTS = "/jebol-page/";
 
     private static final List<String> PAGE_SCRIPTS = List.of(
-            "/jebol-asks.js", "/jebol-navigation.js", "/jebol-paint.js",
-            "/jebol-screen.js", "/jebol-input.js", "/jebol-served-page.js");
+            "jebol-asks.js", "jebol-navigation.js", "jebol-paint.js",
+            "jebol-screen.js", "jebol-input.js", "jebol-served-page.js");
 
+    private static final int KEY_BYTES = 16;
+
+    private final String root = "/" + makeKey() + "/";
     private final HistoryMessage history = new HistoryMessage();
 
     private final HttpServer server;
@@ -64,19 +69,26 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
         HttpServer listening = HttpServer.create(new InetSocketAddress(findLoopbackAddress(), port), 0);
         WebScreenServer serving = new WebScreenServer(listening, DefaultFont.readFrom(files));
         listening.setExecutor(Executors.newCachedThreadPool(WebScreenServer::startDaemonConnection));
-        listening.createContext("/", serving::servePage);
-        listening.createContext("/paint", serving::openPaintStreamThatBrowserCloses);
-        listening.createContext("/event", serving::receiveEvent);
-        listening.createContext("/NotoSans-Regular.ttf",
+        String root = serving.root;
+        listening.createContext(root, serving::servePage);
+        listening.createContext(root + "paint", serving::openPaintStreamThatBrowserCloses);
+        listening.createContext(root + "event", serving::receiveEvent);
+        listening.createContext(root + "NotoSans-Regular.ttf",
                 exchange -> serving.serveFont(exchange, FontFamily.PROPORTIONAL));
-        listening.createContext("/NotoSansMono-Regular.ttf",
+        listening.createContext(root + "NotoSansMono-Regular.ttf",
                 exchange -> serving.serveFont(exchange, FontFamily.FIXED_WIDTH));
         for (String script : PAGE_SCRIPTS) {
-            listening.createContext(script,
+            listening.createContext(root + script,
                     exchange -> serving.serveCarriedScript(exchange, CARRIED_SCRIPTS + script));
         }
         listening.start();
         return serving;
+    }
+
+    private static String makeKey() {
+        byte[] random = new byte[KEY_BYTES];
+        new SecureRandom().nextBytes(random);
+        return HexFormat.of().formatHex(random);
     }
 
     private static InetAddress findLoopbackAddress() {
@@ -94,7 +106,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     }
 
     public String address() {
-        return "http://" + server.getAddress().getAddress().getHostAddress() + ":" + port() + "/";
+        return "http://" + server.getAddress().getAddress().getHostAddress() + ":" + port() + root;
     }
 
     public void reportTo(OneSurfaceScreen given) {

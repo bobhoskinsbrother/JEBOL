@@ -24,7 +24,7 @@ class AnEditorDebugsAnAppOnAPageEndToEndTest {
 
     private static final String JAVA =
             Path.of(System.getProperty("java.home")).resolve("bin").resolve("java").toString();
-    private static final Pattern PAGE = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/");
+    private static final Pattern PAGE = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/\\S+");
 
     @TempDir
     Path directory;
