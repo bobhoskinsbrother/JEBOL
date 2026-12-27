@@ -6,7 +6,10 @@ statuses: make object! [
     start-run: func [app] [
         clear app/output
         foreach client service/clients [remove/key client/positions app/folder]
-        app/problems: copy []
+        if any [zero? app/debug/run-number app/problems-run <> app/debug/run-number] [
+            app/problems: copy []
+            app/problems-run: none
+        ]
         app/waits?: false
     ]
 
@@ -39,7 +42,7 @@ statuses: make object! [
 
     await: func [client number app options /local waiter] [
         waiter: make object! [
-            client: none number: none app: none until-output: none deadline: none checking?: false wanted: 0
+            client: none number: none app: none until-output: none deadline: none checking: none wanted: 0
         ]
         waiter/client: client
         waiter/number: number
@@ -49,11 +52,21 @@ statuses: make object! [
         append pending waiter
     ]
 
+    forget: func [waiter /local at] [
+        if at: find/same pending waiter [remove at]
+        if waiter/checking [
+            remove/key waiter/app/debug/waiting waiter/checking
+            remove/key waiter/app/debug/outstanding waiter/checking
+        ]
+    ]
+
     check-files: closure [waiter] [
-        waiter/checking?: true
+        waiter/checking: waiter/app/debug/asked + 1
+        put waiter/app/debug/outstanding waiter/checking reduce [waiter/client waiter/number 'files waiter]
         waiter/app/debug/send/then "checkFiles" make map! [] func [body] [
+            remove/key waiter/app/debug/outstanding waiter/checking
             unless find/same pending waiter [exit]
-            waiter/checking?: false
+            waiter/checking: none
             waiter/wanted: any [body/run 0]
             checked waiter/app body
         ]
@@ -62,6 +75,7 @@ statuses: make object! [
     checked: func [app body] [
         if all [body/run body/run < app/debug/run-number] [exit]
         if all [body/run body/hasBegun] [app/debug/run-number: body/run]
+        app/problems-run: body/run
         app/problems: collect [
             foreach problem any [body/problems []] [keep/only reduce [problem]]
         ]
@@ -74,10 +88,13 @@ statuses: make object! [
         foreach waiter copy pending [
             unless same? waiter/app app [continue]
             expired: now/precise >= waiter/deadline
-            if all [
-                app/debug/connection not expired
-                any [waiter/checking? waiter/wanted > app/debug/run-number]
-            ] [continue]
+            if all [app/debug/connection any [waiter/checking waiter/wanted > app/debug/run-number]] [
+                if expired [
+                    forget waiter
+                    service/answer waiter/client waiter/number "The saved app is not ready yet."
+                ]
+                continue
+            ]
             if any [
                 expired
                 app/waits?
@@ -85,7 +102,7 @@ statuses: make object! [
                 all [waiter/until-output find/case unread waiter/client app waiter/until-output]
             ] [
                 if app/state/1 = 'starting [commands/set-state app commands/run-state app/run-options 'running]
-                remove find/same pending waiter
+                forget waiter
                 service/answer waiter/client waiter/number answer waiter/client app
             ]
         ]

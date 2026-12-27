@@ -109,6 +109,7 @@ app-files: make object! [
             debug: none
             saved: none
             problems: copy []
+            problems-run: none
             waits?: false
         ]
         app/folder: folder

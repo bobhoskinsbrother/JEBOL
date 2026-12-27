@@ -93,6 +93,7 @@ commands: make object! [
                 package-app package-release stop-packaging ['package]
             ]
         ]
+        if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
         previous: find-job target kind
         if find [stop-app stop-tests stop-packaging] request/2 [
             if previous [cancel previous "Stopped"]
@@ -127,7 +128,6 @@ commands: make object! [
         job/number: request/1
         job/options: options
         job/results: join dirize join own-folder job/name %results.json
-        if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
         if all [options/timeout kind <> 'run] [
             job/deadline: now/precise + to time! options/timeout
         ]

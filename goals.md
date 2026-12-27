@@ -196,7 +196,6 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 | | Part | Requests | Where that work is today |
 | --- | --- | --- | --- |
-| d | The debugger, and `get-app-status` with its waiting | all those of Debugging | `debug.reb`, which stays the service's line to the app. `StoppedApp` and `AppInHand` have the waiting |
 | e | What this session changed | `get-changes` `start-session` | nowhere |
 | f | The editor, and the LLM's permissions | `open-in-editor` `set-editor` `allow-llm` `block-llm` | `together.reb`, and `ai` in `DevtoolsCommand` |
 | g | The socket, both keys, the file that says where the service is, and the hour | | `serve-http` in `httpd.reb` |
@@ -204,15 +203,6 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 What to know before each:
 
-- **d. Two clients can have two apps open.** Give each app in `files.reb` its own debugger
-  and breakpoints. Move the connection from `show-run-output` in the window to the service.
-  Use the debugger to apply `pause-on-errors` at launch and answer `run-app`, `restart-app`
-  and `get-app-status` on pause, exit, user input, requested output or timeout. Keep an
-  output position per client. `commands.reb` currently sees only process output and exit.
-- **d. The debugger has no "run to this line".** Set a breakpoint there for the service
-  alone, continue, and clear it at the next pause, wherever that is. It is never in
-  `breakpoints`, and one the user already has at that line stays. The steps are the debugger's
-  `next`, `stepIn` and `stepOut`, and `resume` is its `continue`.
 - **e. Git was tried on Linux only,** with a very small app: 6 to 13 ms. A bare repository in
   the dev tools' folder, `--git-dir` to it and `--work-tree` to the app. At the start `add -A`
   and `write-tree`; later `add -A` and `diff --cached --no-renames --no-ext-diff --no-color`

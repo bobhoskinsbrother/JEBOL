@@ -38,7 +38,7 @@ service: make object! [
     ]
 
     disconnect: func [client [object!] /local connected] [
-        remove-each waiter statuses/pending [same? waiter/client client]
+        foreach waiter copy statuses/pending [if same? waiter/client client [statuses/forget waiter]]
         if connected: find/same clients client [remove connected]
     ]
 

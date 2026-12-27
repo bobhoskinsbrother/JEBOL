@@ -139,6 +139,7 @@ debugger: make object! [
     reply: func [sequence result /local pending] [
         if pending: select outstanding sequence [
             remove/key outstanding sequence
+            if pending/3 = 'files [statuses/forget pending/4]
             service/answer pending/1 pending/2 result
         ]
     ]

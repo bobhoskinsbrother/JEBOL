@@ -984,6 +984,92 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("a negative restart timeout leaves the existing process and the waiting client alone")
+    void rejectsRestartBeforeStopping() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app until-output "still here"]
+                submit llm-client [11 restart-app timeout -1]
+                all [
+                    empty? ended
+                    1 = length? commands/active
+                    'failed = second last llm-inbox
+                    'app-output-printed = first last owner-inbox
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a zero timeout never returns obsolete output while checking files or waiting for the saved run")
+    void timesOutWithoutOldOutput() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                commands/poll
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/hear-event "runBegan" make map! [run 1]
+                commands/output first commands/active "obsolete"
+                clear llm-inbox
+                submit llm-client [11 get-app-status timeout 0]
+                commands/poll
+                submit llm-client [12 get-app-status timeout 0]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":2,"success":true,
+                     "body":{"run":2,"hasBegun":false,"problems":["Saved problem"]}}
+                }
+                commands/poll
+                adapter/hear-event "runBegan" make map! [run 2]
+                adapter/hear-event "runWaits" make map! []
+                commands/poll
+                submit llm-client [13 get-app-status]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":3,"success":true,
+                     "body":{"run":2,"hasBegun":true,"problems":["Saved problem"]}}
+                }
+                commands/poll
+                all [
+                    parse llm-inbox [2 into [integer! 'failed 'reason string!] into ['app-state to end] block!]
+                    equal? last llm-inbox [
+                        13 succeeded app-state [running place window] output "" load-problems [["Saved problem"]]
+                    ]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a refused file check fails promptly and the next answer still has the unread output")
+    void keepsOutputAfterRefusal() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                commands/poll
+                commands/output first commands/active "unread"
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                clear llm-inbox
+                submit llm-client [11 get-app-status]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":false,"message":"Cannot check files"}
+                }
+                commands/poll
+                submit llm-client [12 get-app-status]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":2,"success":true,"body":{"run":1,"hasBegun":true}}
+                }
+                adapter/hear-event "runWaits" make map! []
+                commands/poll
+                all [
+                    equal? llm-inbox/1 [11 failed reason "Cannot check files"]
+                    equal? llm-inbox/2 [12 succeeded app-state [running place window] output "unread" load-problems []]
+                    2 = length? llm-inbox
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a save waits for the requested run, ignoring the old ending and a late stack trace")
     void waitsForTheSavedRun() {
         recordCommands();

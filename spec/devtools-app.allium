@@ -268,6 +268,7 @@ rule AStoppedTestRunLetsAllViewersStartAgain {
 rule RestartUsesThePreviousRunOptions {
     when: RestartAsked(workbench)
     requires: has_run_options(workbench.app_folder)
+    requires: not the_timeout_is_negative(workbench)
 
     ensures: the_previous_run_has_ended(workbench.app_folder)
     ensures: the_same_place_device_port_and_breakpoints_are_used(workbench.app_folder)
@@ -334,6 +335,22 @@ rule InvalidStatusRequestsLeaveOutputUnread {
 
     ensures: the_client_receives_a_failure(workbench)
     ensures: no_output_is_consumed(workbench)
+}
+
+rule AFileCheckCannotReportAnEarlierRun {
+    when: StatusRequested(workbench, until_output, timeout)
+    requires: awaits_file_check(workbench)
+
+    ensures: timeout_never_returns_output_or_a_pause_from_before_a_save(workbench)
+    ensures: a_refused_file_check_fails_the_request_without_consuming_output(workbench)
+    ensures: a_new_run_keeps_the_load_problems_of_its_file_check(workbench)
+}
+
+rule InvalidRestartKeepsTheRunningApp {
+    when: RestartAsked(workbench)
+    requires: the_timeout_is_negative(workbench)
+
+    ensures: the_request_fails_without_stopping_the_app_or_its_waiters(workbench)
 }
 
 rule WhatACommandPrintsIsShown {
