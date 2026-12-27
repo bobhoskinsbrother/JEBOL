@@ -56,7 +56,9 @@ the steps act on the app, and have the names that debuggers give them.</li>
 <li><strong>An event says what happened,</strong> in the past tense, as in <code>file-saved</code>
 and <code>test-failed</code>.</li>
 <li><strong>What is current is named by a noun,</strong> as in <code>breakpoints</code> and
-<code>app-state</code>. It is sent on connecting, and again when it changes.</li>
+<code>app-state</code>. It is sent on connecting, and again when it changes. Only a state is
+called <code>paused</code> or <code>running</code>: the commands are <code>pause</code> and
+<code>run-app</code>.</li>
 <li><strong>A value that does not explain itself has a label,</strong> as in
 <code>reason "no phone is attached"</code>.</li>
 </ul>
@@ -138,9 +140,9 @@ same user can read that user's files, including the key.</p>
 <table>
 <thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>run-app</code> (<code>place window</code>) (<code>device "Pixel 7"</code>) (<code>port 8080</code>) (<code>pause-on-errors every</code>) (<code>until-printed "ready"</code>) (<code>timeout 60</code>)</td><td>Runs the app with its debugger on, in a <code>window</code>, <code>page</code>, <code>browser</code>, <code>android</code> or <code>ios</code>. The answer is the app's status</td><td>run</td></tr>
-<tr><td><code>check-app</code> (<code>until-printed "saved"</code>) (<code>timeout 10</code>)</td><td>The answer is the app's status with its files as they are now, never as they were before a save</td><td>run</td></tr>
-<tr><td><code>restart-app</code> (<code>until-printed "ready"</code>) (<code>timeout 60</code>)</td><td>Starts the app again in the same place, with its breakpoints. The answer is the app's status</td><td>run</td></tr>
+<tr><td><code>run-app</code> (<code>place window</code>) (<code>device "Pixel 7"</code>) (<code>port 8080</code>) (<code>pause-on-errors every</code>) (<code>until-output "ready"</code>) (<code>timeout 60</code>)</td><td>Runs the app with its debugger on, in a <code>window</code>, <code>page</code>, <code>browser</code>, <code>android</code> or <code>ios</code>. The answer is the app's status</td><td>run</td></tr>
+<tr><td><code>get-app-status</code> (<code>until-output "saved"</code>) (<code>timeout 10</code>)</td><td>The answer is the app's status with its files as they are now, never as they were before a save</td><td>run</td></tr>
+<tr><td><code>restart-app</code> (<code>until-output "ready"</code>) (<code>timeout 60</code>)</td><td>Starts the app again in the same place, with its breakpoints. The answer is the app's status</td><td>run</td></tr>
 <tr><td><code>stop-app</code></td><td>Stops the app, whichever client started it</td><td>run</td></tr>
 </tbody>
 </table>
@@ -149,7 +151,7 @@ same user can read that user's files, including the key.</p>
 <code>app-state [running place window] output "…" load-problems []</code>. <code>output</code> is
 what the app printed since this client's last answer. <code>seconds-since-save 3</code> follows if
 a file was saved. The answer is sent as soon as the app pauses, ends, waits for its user,
-or prints the text of <code>until-printed</code>. A busy app is answered for after
+or prints the text of <code>until-output</code>. A busy app is answered for after
 <code>timeout</code>, which is 3 if left out.</p>
 
 <h3 id="debugging">Debugging</h3>
@@ -161,7 +163,7 @@ or prints the text of <code>until-printed</code>. A busy app is answered for aft
 <tr><td><code>clear-breakpoints</code> (<code>%main.reb</code> (<code>12</code>))</td><td>Clears every breakpoint, those of a file, or one</td><td>debug</td></tr>
 <tr><td><code>pause-on-errors uncaught</code></td><td>Sets which errors pause the app: <code>uncaught</code>, <code>every</code> or <code>none</code></td><td>debug</td></tr>
 <tr><td><code>pause</code></td><td>Pauses the app where it is. The answer is the app's status</td><td>debug</td></tr>
-<tr><td><code>resume</code> (<code>until-printed "done"</code>) (<code>timeout 5</code>)</td><td>Continues a paused app. The answer, here and for the next four, is the app's status after it</td><td>debug</td></tr>
+<tr><td><code>resume</code> (<code>until-output "done"</code>) (<code>timeout 5</code>)</td><td>Continues a paused app. The answer, here and for the next four, is the app's status after it</td><td>debug</td></tr>
 <tr><td><code>run-to-line %main.reb 20</code> (<code>timeout 5</code>)</td><td>Continues, and pauses at that line with no breakpoint set</td><td>debug</td></tr>
 <tr><td><code>step-into</code> (<code>timeout 5</code>)</td><td>Enters the call on this line, and pauses there</td><td>debug</td></tr>
 <tr><td><code>step-over</code> (<code>timeout 5</code>)</td><td>Runs this line with its calls, and pauses at the next</td><td>debug</td></tr>
@@ -179,8 +181,8 @@ or prints the text of <code>until-printed</code>. A busy app is answered for aft
 <table>
 <thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>evaluate "1 + 1"</code> (<code>call 2</code>) (<code>target app</code>) (<code>timeout 10</code>)</td><td>Evaluates code in the paused app, or in a <code>session</code> of its own: <code>value "2" type integer! output ""</code>. An error in the code is the reason of <code>failed</code></td><td>code</td></tr>
-<tr><td><code>run-script %found.reb</code> (<code>grant [read clock]</code>) (<code>folder %data/</code>) (<code>timeout 5</code>)</td><td>Runs an untrusted script, or code, with only the services granted: <code>outcome "…" output "…" services-requested ["read %/etc/"]</code></td><td>code</td></tr>
+<tr><td><code>evaluate-code "1 + 1"</code> (<code>call 2</code>) (<code>target app</code>) (<code>timeout 10</code>)</td><td>Evaluates code in the paused app, or in a <code>session</code> of its own: <code>value "2" type integer! output ""</code>. An error in the code is the reason of <code>failed</code></td><td>code</td></tr>
+<tr><td><code>run-script %found.reb</code> (<code>grant [read clock]</code>) (<code>folder %data/</code>) (<code>timeout 5</code>)</td><td>Runs an untrusted script, or code, with only the services granted: <code>outcome "…" output "…" service-requests ["read %/etc/"]</code></td><td>code</td></tr>
 <tr><td><code>describe-word "append"</code></td><td>Describes a word of the language: <code>text "…"</code></td><td>code</td></tr>
 <tr><td><code>describe-dialect draw</code> (<code>"box"</code>)</td><td>Describes a dialect, or one of its commands: <code>text "…"</code></td><td>code</td></tr>
 <tr><td><code>check-dialect layout "button {Add}"</code> (<code>target session</code>)</td><td>Checks a block against a dialect, and says how each part was read or where it fails: <code>text "…"</code></td><td>code</td></tr>
@@ -268,8 +270,8 @@ text it gives an LLM today.</p>
 <table>
 <thead><tr><th>Tool</th><th>Requests</th></tr></thead>
 <tbody>
-<tr><td><code>run_app</code></td><td><code>open-app</code>, then <code>run-app</code>, or <code>check-app</code> if it is running</td></tr>
-<tr><td><code>check_app</code></td><td><code>check-app</code></td></tr>
+<tr><td><code>run_app</code></td><td><code>open-app</code>, then <code>run-app</code>, or <code>get-app-status</code> if it is running</td></tr>
+<tr><td><code>check_app</code></td><td><code>get-app-status</code></td></tr>
 <tr><td><code>stop_app</code></td><td><code>stop-app</code> if <code>run_app</code> started it, or <code>leave-app</code> if not</td></tr>
 <tr><td><code>see_app</code></td><td><code>list-windows</code></td></tr>
 <tr><td><code>use_app</code></td><td><code>perform-steps</code> or <code>repeat-steps</code></td></tr>
@@ -277,7 +279,7 @@ text it gives an LLM today.</p>
 <tr><td><code>set_breakpoint</code>, <code>clear_breakpoints</code></td><td><code>set-breakpoint</code>, <code>clear-breakpoints</code></td></tr>
 <tr><td><code>resume</code></td><td><code>resume</code>, <code>pause</code>, <code>step-into</code>, <code>step-over</code> or <code>step-out</code></td></tr>
 <tr><td><code>look</code></td><td><code>list-calls</code>, <code>list-variables</code> and <code>read-file</code>, or <code>inspect-value</code></td></tr>
-<tr><td><code>evaluate</code>, <code>run_script</code></td><td><code>evaluate</code>, <code>run-script</code></td></tr>
+<tr><td><code>evaluate</code>, <code>run_script</code></td><td><code>evaluate-code</code>, <code>run-script</code></td></tr>
 <tr><td><code>word</code>, <code>dialect</code>, <code>match</code></td><td><code>describe-word</code>, <code>describe-dialect</code>, <code>check-dialect</code></td></tr>
 <tr><td><code>new_app</code>, <code>package_app</code></td><td><code>create-app</code>, <code>package-app</code></td></tr>
 </tbody>

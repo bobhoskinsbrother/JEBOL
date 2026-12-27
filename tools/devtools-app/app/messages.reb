@@ -10,7 +10,7 @@ messages: make object! [
     platforms: [any platform]
     error-filter: ['uncaught | 'every | 'none]
     breakpoint-options: [any ['condition string! | 'message string!]]
-    wait-options: ['until-printed string! | 'timeout integer!]
+    wait-options: ['until-output string! | 'timeout integer!]
 
     pause-reason: ['breakpoint | 'step | 'request | 'start | 'error string!]
     state: [
@@ -62,7 +62,7 @@ messages: make object! [
 
         run-app           run      [any ['place place | 'device string! | 'port integer! | 'pause-on-errors error-filter | wait-options]]
                                    status-answer
-        check-app         run      [any wait-options]
+        get-app-status    run     [any wait-options]
                                    status-answer
         restart-app       run      [any wait-options]
                                    status-answer
@@ -96,10 +96,10 @@ messages: make object! [
 
         set-variable      code     [integer! string! string!]
                                    ['value string!]
-        evaluate          code     [string! any ['call integer! | 'target ['app | 'session] | 'timeout integer!]]
+        evaluate-code     code    [string! any ['call integer! | 'target ['app | 'session] | 'timeout integer!]]
                                    ['value string! 'type word! opt ['reference integer!] opt ['output string!]]
         run-script        code     [[file! | string!] any ['grant into [any ['read | 'write | 'clock | 'network]] | 'folder file! | 'timeout integer!]]
-                                   ['outcome string! 'output string! 'services-requested into [any string!]]
+                                   ['outcome string! 'output string! 'service-requests into [any string!]]
         describe-word     code     [string!]
                                    text-answer
         describe-dialect  code     [word! opt string!]
