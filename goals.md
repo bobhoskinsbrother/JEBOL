@@ -67,7 +67,7 @@ Run and Stop. Below it are tabs, and only Start until an app is open.
 | --- | --- |
 | Start | the apps opened before, Open, and New as a short form in the tab. Once made: "Build it with AI" or "Write it yourself" |
 | Build with AI | one switch; numbered steps to connect Claude Code, or settings to copy for another LLM; a first request to copy; what the LLM does as it does it. What it may do is folded away |
-| Code & debug | files, code with its syntax coloured, and output. Steps, calls and values show only while the app is stopped. A stop's condition is asked for at its line |
+| Code & debug | files, code with its syntax coloured, and output. Steps, calls and values show only while the app is stopped. A stop's condition is asked for at its line. Changes shows what this session changed, file by file, whoever changed it (the owner, 2026-12-27) |
 | Test | run, on each save, the results; one that failed leads to its line |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 

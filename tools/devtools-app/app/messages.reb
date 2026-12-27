@@ -21,6 +21,8 @@ messages: make object! [
         | 'failed 'reason string!
     ]
     problem: [string! opt [file! integer!]]
+    changed-file: [file! ['modified | 'created | 'deleted] opt ['added integer! 'removed integer!]]
+    changed-lines: ['old-line integer! 'new-line integer! 'lines into [any [['unchanged | 'removed | 'added] string!]]]
     variable: [string! string! opt integer!]
     face: [word! any ['name word! | 'text string! | 'value string! | 'position pair! | 'size pair!]]
     window: [integer! string! 'size pair! opt 'front into [any [into face]]]
@@ -51,7 +53,11 @@ messages: make object! [
                                    empty-answer
         read-file         run      [file!]
                                    text-answer
-        open-in-editor    owner    [file! opt integer!]
+        get-changes       run      [opt file! opt ['context integer!]]
+                                   [into [any [into [file! into [any [into changed-lines]]]]]]
+        start-session     owner    empty-answer
+                                   empty-answer
+        open-in-editor    owner   [file! opt integer!]
                                    empty-answer
         set-editor        owner    [string!]
                                    empty-answer
@@ -138,6 +144,7 @@ messages: make object! [
         recent-apps              [into [any [into [file! string! opt 'running]]]]
         current-app              ['none | file! 'title string! 'entry file! 'platforms into platforms]
         script-files             [into [any file!]]
+        changed-files            ['since date! into [any [into changed-file]] | 'unavailable 'reason string!]
         load-problems            [into [any [into problem]]]
         missing-settings         [into [any [word! string!]]]
         breakpoints              [into [any [into [file! integer! ['verified | 'pending] breakpoint-options]]]]

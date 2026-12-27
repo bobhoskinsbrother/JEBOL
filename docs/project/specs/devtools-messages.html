@@ -69,8 +69,8 @@ called <code>paused</code> or <code>running</code>: the commands are <code>pause
 <li><strong>A message is one block,</strong> sent as one text over a web socket. It is written with
 MOLD, on one line.</li>
 <li><strong>A message is never evaluated.</strong> TRANSCODE turns the text into values and runs
-nothing. PARSE then matches them. Only words, numbers, strings, file names, URLs, pairs and
-binaries are accepted, each in its own place. A function, an object or a parenthesis is
+nothing. PARSE then matches them. Only words, numbers, strings, file names, URLs, dates, pairs
+and binaries are accepted, each in its own place. A function, an object or a parenthesis is
 rejected.</li>
 <li><strong>A request begins with a number</strong> that the client chooses. It has one answer, which
 begins with the same number: <code>succeeded</code> and the result, or
@@ -94,7 +94,8 @@ which only its user can read.</p>
 
 <p>On connecting, a client receives <code>service-version</code>, <code>permissions</code>,
 <code>recent-apps</code> and <code>current-app none</code>. <code>open-app</code> then sends that
-app's <code>current-app</code>, <code>script-files</code>, <code>load-problems</code>,
+app's <code>current-app</code>, <code>script-files</code>, <code>changed-files</code>,
+<code>load-problems</code>,
 <code>missing-settings</code>, <code>breakpoints</code>, <code>llm-permissions</code>,
 <code>app-state</code> and latest <code>app-output-printed</code>. So a window that lost its
 connection reconnects, opens the same app, and shows what it showed before.</p>
@@ -134,6 +135,32 @@ same user can read that user's files, including the key.</p>
 <tr><td><code>stop-service</code></td><td>Stops every app, then the service</td><td>owner</td></tr>
 </tbody>
 </table>
+
+<h3 id="changes">Changes in this session</h3>
+
+<table>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
+<tbody>
+<tr><td><code>get-changes</code> (<code>%main.reb</code>) (<code>context 3</code>)</td><td>The lines changed in this session, in every file or in one: <code>[[%main.reb [[old-line 4 new-line 4 lines [unchanged "a: 1" removed "b: 2" added "b: 3"]]]]]</code>. <code>context</code> is how many unchanged lines to give around each change, 3 if left out</td><td>run</td></tr>
+<tr><td><code>start-session</code></td><td>Starts a new session: changes are counted from the files as they are now. No file is changed</td><td>owner</td></tr>
+</tbody>
+</table>
+
+<p><strong>A session</strong> starts when the service first opens the app, and lasts until
+<code>start-session</code> or until the service stops. It counts every change, whether an LLM or a
+person made it, and does not know which of them did.</p>
+
+<p><strong>The service calls git</strong> to compare the files. It has a repository of its own for
+each app, in the dev tools' folder, and records the app's files there when the session starts. So
+an app needs no repository, one that has its own is never touched, and changes that were committed
+during the session still show. What the app's <code>.gitignore</code> names is left out, and so is
+<code>build/</code>. A file that is not text has no lines to show, only that it changed. If git is
+not installed, <code>changed-files</code> says so, <code>get-changes</code> fails with the same
+reason, and everything else works.</p>
+
+<p><code>changed-files</code>, below, says which files have changed and by how much, and is sent
+again after each save. So a window always has the list, and asks for the lines of the file it
+shows.</p>
 
 <h3 id="running">Running</h3>
 
@@ -227,6 +254,7 @@ or prints the text of <code>until-output</code>. A busy app is answered for afte
 <tr><td><code>recent-apps [[%/home/ada/notes/ "My notes" running]]</code></td><td>The apps opened before, the latest first, and which are running</td></tr>
 <tr><td><code>current-app %/home/ada/notes/ title "My notes" entry %main.reb platforms [mac web]</code>, <code>current-app none</code></td><td>The client's current app, as its <code>app.reb</code> declares it</td></tr>
 <tr><td><code>script-files [%main.reb %lib/store.reb]</code></td><td>The app's scripts</td></tr>
+<tr><td><code>changed-files since 27-Dec-2026/9:15:00 [[%main.reb modified added 12 removed 3]]</code>, <code>changed-files unavailable reason "git is not installed"</code></td><td>The files changed since the session started, and how many lines were added and removed. Each is <code>modified</code>, <code>created</code> or <code>deleted</code></td></tr>
 <tr><td><code>load-problems [["missing ]" %main.reb 14]]</code></td><td>What prevents the app's files from loading. It is empty when they load</td></tr>
 <tr><td><code>missing-settings [icon "the file icon.png is not there"]</code></td><td>What <code>app.reb</code> needs before the app can be packaged</td></tr>
 <tr><td><code>breakpoints [[%main.reb 12 verified condition "x &gt; 3"]]</code></td><td>Every breakpoint, whichever client set it</td></tr>
