@@ -91,8 +91,11 @@ app-files: make object! [
         files
     ]
 
-    open-folder: func [path /local folder declared app] [
+    open-folder: func [path /restricted /local folder declared app] [
         folder: attempt [dirize to-real-file path]
+        if all [restricted folder not llm-access/permits folder 'run] [
+            return "open-app requires run permission"
+        ]
         unless all [folder declared: declaration folder] [
             return ajoin ["There is no app.reb in " to-local-file path ", so it is not an app's folder."]
         ]
@@ -109,6 +112,7 @@ app-files: make object! [
             output: copy ""
             debug: none
             session: none
+            access: none
             other-files: copy []
             saved: none
             problems: copy []

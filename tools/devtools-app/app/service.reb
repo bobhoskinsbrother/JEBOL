@@ -9,6 +9,7 @@ do %commands.reb
 do %status.reb
 do %values.reb
 do %changes.reb
+do %access.reb
 
 service: make object! [
     clients: copy []
@@ -26,7 +27,11 @@ service: make object! [
             permissions = 'all
             all [block? permissions parse permissions messages/abilities]
         ] [cause-error 'user 'message "Unknown client permissions"]
-        client: make object! [name: none permissions: none current-app: none send: none positions: make map! []]
+        client: make object! [
+            name: none permissions: none current-app: none send: none
+            positions: make map! []
+            requests: make map! []
+        ]
         client/name: copy name
         client/permissions: either block? permissions [copy permissions] [permissions]
         client/send: :send
@@ -43,16 +48,24 @@ service: make object! [
         if connected: find/same clients client [remove connected]
     ]
 
-    can-request?: func [client [object!] ability [word!]] [
+    can-request?: func [client [object!] ability [word!] name] [
         any [
             client/permissions = 'all
-            all [ability <> 'owner find client/permissions ability]
+            all [
+                ability <> 'owner find client/permissions ability
+                any [
+                    name = 'open-app
+                    not client/current-app
+                    llm-access/permits client/current-app/folder ability
+                ]
+            ]
         ]
     ]
 
     stop-service: func [client [object!] number [integer!] /local connected] [
         stopped?: true
         commands/stop-all
+        llm-access/stop
         client/send reduce [number 'succeeded]
         foreach connected copy clients [
             connected/send copy/deep [service-stopped reason "stop-service was requested"]
@@ -61,16 +74,20 @@ service: make object! [
     ]
 
     notify-clients: func [app message] [
+        if all [app message/1 <> 'llm-permissions] [llm-access/refresh app]
         foreach client copy clients [
             if any [none? app same? app client/current-app] [client/send copy/deep message]
         ]
     ]
 
     open-app: func [client path /local app result] [
-        app: app-files/open-folder path
+        app: either client/permissions = 'all [
+            app-files/open-folder path
+        ] [app-files/open-folder/restricted path]
         if string? app [return app]
         result: app-files/update-history app/folder true
         if string? result [return result]
+        llm-access/refresh app
         client/current-app: app
         notify-clients none app-files/recent-apps
         client/send copy/deep app-files/current-app app
@@ -78,12 +95,14 @@ service: make object! [
         unless app/session [app/session: sessions/begin app]
         client/send copy/deep sessions/event app/session
         client/send app/debug/list-breakpoints
+        client/send copy/deep llm-access/event app
         commands/send-state client app
         true
     ]
 
     watch-files: func [/local before after changed listed declared others] [
         foreach app app-files/opened [
+            llm-access/refresh app
             before: app/files
             others: copy []
             after: app-files/scan/record app/folder others
@@ -141,6 +160,7 @@ service: make object! [
             set-editor [app-files/set-editor request/3]
             open-in-editor [app-files/open-in-editor client/current-app request/3 request/4]
             get-app-status [statuses/request client request]
+            allow-llm block-llm [llm-access/choose client request]
             get-changes start-session [sessions/request client/current-app request]
             list-variables inspect-value set-variable [
                 unless client/current-app [return "Open an app first."]
@@ -164,8 +184,14 @@ service: make object! [
         ] [ajoin [request/2 " is not available yet"]]
     ]
 
-    answer: func [client number result] [
+    answer: func [client number result /local asked] [
         unless find/same clients client [exit]
+        if asked: select client/requests number [
+            remove/key client/requests number
+            unless llm-access/permits asked/1 asked/2 [
+                result: ajoin [asked/3 " requires " asked/2 " permission"]
+            ]
+        ]
         either string? result [
             client/send reduce [number 'failed 'reason result]
         ] [
@@ -189,9 +215,14 @@ service: make object! [
         ability: messages/check-request request
         reason: case [
             string? ability [ability]
-            not can-request? client ability [ajoin [name " requires " ability " permission"]]
+            not can-request? client ability name [ajoin [name " requires " ability " permission"]]
             name = 'stop-service [stop-service client number exit]
-            true [perform-request client request]
+            true [
+                if all [client/permissions <> 'all client/current-app name <> 'open-app] [
+                    put client/requests number reduce [client/current-app/folder ability name]
+                ]
+                perform-request client request
+            ]
         ]
         unless reason = 'pending [answer client number reason]
     ]

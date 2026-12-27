@@ -801,6 +801,38 @@ rule TheSwitchesAreTheApps {
     when: SwitchPressed(workbench)
 
     ensures: settings_say_what_is_ticked(workbench.app_folder)
+    ensures: the_window_sends_an_owner_request_for_the_selected_app(workbench)
+}
+
+rule TheOwnerChoosesTheAppsPermissions {
+    when: AccessRequested(workbench, choice)
+    requires: is_owner(workbench)
+    requires: has_open_app(workbench)
+
+    ensures: choices_are_applied_in_order_to_the_app_selected_at_request_time(workbench, choice)
+    ensures: only_successful_changes_are_reported_as_saved(workbench, choice)
+    ensures: clients_viewing_that_app_receive_its_current_permissions(workbench.app_folder)
+    ensures: the_connection_file_is_maintained_by_the_existing_ai_command(workbench.app_folder)
+}
+
+rule LlmAccessCannotBeSelfGranted {
+    when: AccessRequested(workbench, choice)
+    requires: not is_owner(workbench)
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: no_permissions_or_files_change(workbench)
+}
+
+rule EachRequestHonoursTheAppsCurrentPermissions {
+    when: AppAbilityRequested(workbench, folder, ability)
+    requires: not is_owner(workbench)
+
+    ensures: the_client_needs_both_the_connection_and_the_apps_permission(workbench, folder, ability)
+    ensures: opening_an_app_checks_the_destination_before_sending_its_contents(workbench, folder)
+    ensures: a_blocked_or_unreadable_choice_denies_access(workbench, folder)
+    ensures: revoked_clients_receive_no_more_app_contents(workbench, folder)
+    ensures: pending_answers_for_a_revoked_client_fail_without_disclosing_app_data(workbench, folder)
+    ensures: an_open_refused_by_the_destination_never_starts_a_session_or_watches_its_files(folder)
 }
 
 rule SettingsChangedElsewhereAreShown {
@@ -870,6 +902,8 @@ surface TheWindow {
         NoteFound(workbench, port)
         OpenAppStopped(workbench)
         SwitchPressed(workbench)
+        AccessRequested(workbench, choice)
+        AppAbilityRequested(workbench, folder, ability)
         SettingsFileChanged(workbench)
         TestsAsked(workbench)
         TestChosen(workbench, test)

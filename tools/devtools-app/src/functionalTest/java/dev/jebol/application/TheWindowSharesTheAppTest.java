@@ -26,15 +26,16 @@ class TheWindowSharesTheAppTest {
             connected-to: copy []
             calls-asked: 0
             commands/launch: func [job words] [
+                if same? job ai-command [
+                    append/only ai-started words
+                    job/process: 1
+                    job/ended: none
+                    exit
+                ]
                 append/only tests-started words
                 tests-command: job
                 results-file: job/results
                 job/process: 1
-            ]
-            ai-command/start: func [java tools words] [
-                append/only ai-started words
-                ai-command/process: 1
-                ai-command/ended: none
             ]
             end-tests-with: func [status printed] [
                 tests-command/look: does compose [
@@ -50,7 +51,7 @@ class TheWindowSharesTheAppTest {
                     ai-command/ended: 0
                     copy (printed)
                 ]
-                look-at-ai-command
+                commands/poll
             ]
             debugger/connect: func [port] [
                 append connected-to port

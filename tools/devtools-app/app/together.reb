@@ -1,7 +1,6 @@
 Rebol [title: "The app that is open somewhere else, and the LLM that works on it"]
 
 open-note: %build/jebol/run/open.json
-ai-settings: %.jebol/ai.json
 longest-moment: 0:00:00.3
 most-work: 500
 
@@ -17,7 +16,6 @@ sharing: make object! [
     work: copy []
     is-work-seen: false
     settings-seen: none
-    is-choosing-again: false
 ]
 
 read-note: does [
@@ -82,34 +80,15 @@ list-abilities: has [at] [
     ]
 ]
 
-choose-for-llm: does [
+choose-for-llm: func [/local request] [
     unless has-app [
         show-ai-settings
         exit
     ]
-    if ai-command/is-running [
-        sharing/is-choosing-again: true
-        exit
-    ]
-    unless has-tools [
-        show-ai-settings
-        exit
-    ]
-    ai-command/start workbench/java workbench/tools make-ai-words make map! reduce [
-        'folder workbench/folder
-        'is-on is-chosen 'let-llm
-        'abilities list-abilities
-    ]
-]
-
-look-at-ai-command: func [/local text] [
-    unless ai-command/is-running [exit]
-    text: ai-command/look
-    unless empty? text [add-work text]
-    if all [ai-command/ended sharing/is-choosing-again] [
-        sharing/is-choosing-again: false
-        choose-for-llm
-    ]
+    request: either is-chosen 'let-llm [
+        reduce ['allow-llm collect [foreach ability list-abilities [keep to word! ability]]]
+    ] [copy [block-llm]]
+    unless send-command request [show-ai-settings]
 ]
 
 show-ai-settings: func [/local file kept allowed] [

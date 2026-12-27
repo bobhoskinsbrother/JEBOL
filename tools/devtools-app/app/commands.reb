@@ -252,6 +252,7 @@ commands: make object! [
     stop-all: does [foreach job copy active [cancel job "Stopped"]]
 
     poll: func [/local text expired] [
+        llm-access/poll
         foreach job copy active [
             text: job/look
             unless empty? text [output job text]

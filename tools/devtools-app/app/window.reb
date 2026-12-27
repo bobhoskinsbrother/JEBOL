@@ -185,6 +185,8 @@ receive-message: func [message /local rows] [
         ]
         file-saved [workbench/files-changed?: true]
         breakpoints [workbench/breakpoints: message/2 show-source]
+        llm-permissions [show-ai-settings]
+        action-performed [add-work message/5]
         app-output-printed [say message/2]
         app-state [show-app-state message]
         packaging-started [workbench/packaging?: true tell-status "Packaging"]
@@ -928,7 +930,6 @@ take-turn: func ["Handles what has happened in the window, the command and the d
     unless is-shown workbench/dialog [workbench/dialog: none]
     if workbench/is-open [
         commands/poll
-        look-at-ai-command
         show-lasting-pause
         if 0:00:00.5 < difference now/precise workbench/looked-at [
             watch-files

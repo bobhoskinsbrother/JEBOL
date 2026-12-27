@@ -370,6 +370,151 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("the destination can deny an LLM before any files arrive, and changing access takes effect on the next request")
+    void checksTheAppsPermissions() {
+        assertTrue("""
+                make-dir/deep %apps/other/.jebol/
+                write %apps/other/.jebol/ai.json {{"on":false,"allowed":["run"]}}
+                open-notes owner-client
+                open-notes llm-client
+                clear llm-inbox
+                submit llm-client reduce [2 'open-app other]
+                refused: parse llm-inbox [into [integer! 'failed 'reason string!]]
+                make-dir/deep %apps/notes/.jebol/
+                write %apps/notes/.jebol/ai.json {{"on":true,"allowed":["run","code"]}}
+                submit llm-client [3 set-breakpoint %start.reb 1]
+                submit llm-client [4 evaluate-code "1 + 1"]
+                submit llm-client [5 read-file %start.reb]
+                checked: all [
+                    find/only llm-inbox [3 failed reason "set-breakpoint requires debug permission"]
+                    find/only llm-inbox [4 failed reason "evaluate-code requires code permission"]
+                    equal? last llm-inbox [5 succeeded text "one"]
+                ]
+                write %apps/notes/.jebol/ai.json "broken"
+                submit llm-client [6 read-file %start.reb]
+                blocked: 'failed = second last llm-inbox
+                service/watch-files
+                clear llm-inbox
+                submit owner-client [7 set-breakpoint %start.reb 1]
+                all [
+                    refused checked blocked
+                    empty? llm-inbox
+                    find/only owner-inbox [llm-permissions blocked]
+                    equal? last owner-inbox [7 succeeded pending 1]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("the owner reopening an app cannot hide a revocation from its existing viewers")
+    void checksExistingViewersOnReopen() {
+        recordCommands();
+        assertTrue("""
+                make-dir/deep %apps/notes/.jebol/
+                write %apps/notes/.jebol/ai.json {{"on":false,"allowed":[]}}
+                open-notes owner-client
+                submit owner-client [10 run-app]
+                all [
+                    find/only llm-inbox [current-app none]
+                    not find mold llm-inbox "app-output-printed"
+                    none? llm-client/current-app
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a block takes effect before the next poll and withholds output from an outstanding status request")
+    void revokesOutstandingAccess() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                commands/poll
+                clear llm-inbox
+                submit llm-client [11 get-app-status until-output "secret"]
+                make-dir/deep %apps/notes/.jebol/
+                write %apps/notes/.jebol/ai.json {{"on":false,"allowed":["run"]}}
+                commands/output first commands/active "secret"
+                commands/poll
+                service/watch-files
+                all [
+                    not find mold llm-inbox "secret"
+                    find/only llm-inbox [current-app none]
+                    find/only llm-inbox [11 failed reason "get-app-status requires run permission"]
+                    find/only owner-inbox [app-output-printed "secret"]
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a denied open never starts watching that app, even if its files change")
+    void refusesBeforeWatching() {
+        assertTrue("""
+                make-dir/deep %apps/other/.jebol/
+                write %apps/other/.jebol/ai.json {{"on":false,"allowed":[]}}
+                submit llm-client reduce [2 'open-app other]
+                write %apps/other/main.reb "new contents"
+                service/watch-files
+                all [
+                    'failed = second last llm-inbox
+                    empty? app-files/opened
+                    empty? settings/folders
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("only the owner can save permissions, and a pending choice keeps its original app")
+    void savesTheOwnersChoice() {
+        recordCommands();
+        assertTrue("""
+                choices: copy []
+                commands/launch: func [job words] [
+                    append/only choices words
+                    ai-command/process: 1
+                    ai-command/ended: none
+                ]
+                submit llm-client [10 allow-llm [code]]
+                submit llm-client [11 block-llm]
+                denied: parse llm-inbox [2 into [integer! 'failed 'reason string!]]
+                submit owner-client [12 allow-llm [run]]
+                waiting: empty? owner-inbox
+                submit owner-client reduce [13 'open-app other]
+                clear owner-inbox
+                make-dir/deep %apps/notes/.jebol/
+                write %apps/notes/.jebol/ai.json {{"on":true,"allowed":["run"]}}
+                ai-command/look: does [ai-command/ended: 0 ai-command/process: none copy ""]
+                commands/poll
+                submit llm-client [14 set-breakpoint %start.reb 1]
+                result: last llm-inbox
+                all [
+                    denied waiting
+                    equal? choices reduce [reduce ["ai" "--on" "--only=run" to-local-file notes]]
+                    equal? owner-inbox [[12 succeeded]]
+                    find/only llm-inbox [llm-permissions [run]]
+                    equal? result [14 failed reason "set-breakpoint requires debug permission"]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a failed permission change reports the command's error without granting anything")
+    void reportsPermissionFailures() {
+        recordCommands();
+        assertTrue("""
+                commands/launch: func [job words] [ai-command/process: 1]
+                ai-command/look: does [ai-command/ended: 1 ai-command/process: none "Cannot save"]
+                submit owner-client [12 block-llm]
+                commands/poll
+                commands/poll
+                all [
+                    equal? owner-inbox [[12 failed reason "Cannot save"]]
+                    empty? llm-inbox
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("only the owner can choose the editor and open a file with its line as a single argument")
     void opensTheOwnersEditor() throws IOException {
         Files.writeString(scratch.resolve("apps/notes/a file.reb"), "one");
