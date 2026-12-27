@@ -34,8 +34,10 @@ only shows the picture.
 split from the window into a service written in REBOL, and the two talk REBOL and not JSON.
 
 - **The service does the work,** on the machine that has the files: it writes, opens, runs,
-  debugs, tests and packages an app, watches its files, and lists folders to pick from. It
-  keeps going when the window closes or an SSH line drops.
+  debugs, tests and packages an app, watches its files, says what this session changed in
+  them, and lists files and folders to pick from. It keeps going when the window closes or an
+  SSH line drops, and stops by itself after an hour with no client connected and no app
+  running.
 - **The window only shows and asks.** One set of REBOL files is packaged as the app and
   served as a page, the owner, 2026-12-26, and touches no file of its own machine. What
   only one of them can do, such as opening an editor, it asks the service for or leaves
@@ -46,9 +48,11 @@ split from the window into a service written in REBOL, and the two talk REBOL an
 - **A message is a block,** such as `[2 run-app place window]`, and what happens
   comes back as blocks, as it happens. Each side reads one with TRANSCODE and matches it with
   PARSE, and never does it. All of them are listed in
-  `docs/project/specs/devtools-messages.html`. The owner, 2026-12-27: a request is a command, an
-  event says what happened, and no name is vague. Blocks are sent over a web socket, whose scheme and server
-  JEBOL carries in REBOL.
+  `docs/project/specs/devtools-messages.html`. Blocks are sent over a web socket, whose scheme
+  and server JEBOL carries in REBOL.
+- **Names are declarative.** The owner, 2026-12-27: a request is a command, such as `pause`
+  or `list-dir`. A state, such as `paused`, is only the answer to a question about it or news
+  of it, and an event says what happened. No name is vague. A new message follows this.
 - **It answers its own machine only,** and only whoever has its key.
 - **The LLM's tools are the service's operations.** The owner, 2026-12-26. The `mcp`
   command only translates: MCP's JSON on the LLM's side, blocks on the service's. So the
@@ -59,6 +63,11 @@ split from the window into a service written in REBOL, and the two talk REBOL an
   which allows only what was ticked for that app.
 - **Editors keep the Debug Adapter Protocol,** which is JSON, and join the app that the
   service has open.
+- **What this session changed is there to read, and nothing more.** The owner, 2026-12-27:
+  whoever does not like a change prompts the LLM or opens an editor. So nothing undoes one,
+  and the LLM gets no tool for it, as it edits the files itself. The service calls git, with a
+  repository of its own for each app, and never touches the app's. A session starts when the
+  service first opens the app, or when the owner starts a new one.
 
 **The window.** A line at the top never moves: the app, how it is doing, where to run it,
 Run and Stop. Below it are tabs, and only Start until an app is open.
@@ -66,20 +75,20 @@ Run and Stop. Below it are tabs, and only Start until an app is open.
 | Tab | What is there |
 | --- | --- |
 | Start | the apps opened before, Open, and New as a short form in the tab. Once made: "Build it with AI" or "Write it yourself" |
-| Build with AI | one switch; numbered steps to connect Claude Code, or settings to copy for another LLM; a first request to copy; what the LLM does as it does it. What it may do is folded away |
-| Code & debug | files, code with its syntax coloured, and output. Steps, calls and values show only while the app is stopped. A stop's condition is asked for at its line. Changes shows what this session changed, file by file, whoever changed it (the owner, 2026-12-27) |
+| Build with AI | one switch; numbered steps to connect Claude Code, or settings to copy for another LLM; a first request to copy; what the LLM does as it does it, with a link to Changes. What it may do is folded away |
+| Code & debug | files, code with its syntax coloured, and output. Steps, calls and variables show only while the app is paused. A breakpoint's condition is asked for at its line. Changes shows what this session changed, file by file and line by line, whoever changed it, to read only |
 | Test | run, on each save, the results; one that failed leads to its line |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 
-- **It moves for the user.** When the app stops at a line, Code & debug is shown, whoever
-  stopped it.
+- **It moves for the user.** When the app pauses at a line, Code & debug is shown, whoever
+  paused it.
 - **Few buttons.** One real button a tab. Apps, files and tests are rows; where to run is a
-  drop-down; the LLM is a switch; stops are dots beside the line numbers; steps are icons
-  and F-keys.
+  drop-down; the LLM is a switch; breakpoints are dots beside the line numbers; resume, step
+  into, step over, step out and run to this line are icons and F-keys.
 - **Device and port** show only when where it runs needs them. An empty list says what
   will be in it.
-- **It shows code and does not edit it.** Open in my editor opens the file there. From a
-  browser its path is copied instead.
+- **It shows code and changes, and edits neither.** Open in my editor opens the file there, at
+  the line. From a browser its path is copied instead.
 - **Tabs are a style of JEBOL's own GUI,** so that every app has them. So are the
   drop-down, the switch and coloured code, where it has none.
 
@@ -95,25 +104,38 @@ Run and Stop. Below it are tabs, and only Start until an app is open.
  +----------------------------------+       [ Build it with AI ]   Write it myself
 ```
 
-Code & debug, stopped at a line:
+Code & debug, paused at a line:
 
 ```
- My notes v    * Stopped at main.reb:12          Run in: Window v    Run  Stop
+ My notes v    * Paused at main.reb:12           Run in: Window v    Run  Stop
  Start   Build with AI   Code & debug   Test   Package
- main.reb     10   save-note: func [text] [      | go on, over, into, out
- lib/         11     file: join %notes/ now      | Calls   save-note
-   store.reb  12 *   write file text             |         on-click
-              13   ]                             | Values  text  "Buy milk"
- ----------------------------------------------- |         file  %notes/26-Dec
+ Files  Changes 2                                | resume, over, into, out
+ main.reb     10   save-note: func [text] [      | Calls      save-note
+ lib/         11     file: join %notes/ now      |            on-click
+   store.reb  12 *   write file text             | Variables  text  "Buy milk"
+              13   ]                             |            file  %notes/26-Dec
+ -----------------------------------------------
  Output   Saved 3 notes                          | >> _
+```
+
+Changes, in the same tab:
+
+```
+ Files  Changes 2           since 09:15                          Open in my editor
+ main.reb    +2 -1   11   11     file: join %notes/ now
+ lib/                12      -   write file text
+   new.reb   +40          12 +   write/append file text
+                          13 +   print "Saved"
+                     13   14   ]
 ```
 
 - **One next step on every screen.** It is the only filled button. All else is quieter:
   rows, links and icons.
 - **Nothing empty.** A list with nothing in it says what will be there, and a part with
-  nothing to show is not shown. The right side above goes when the app goes on.
+  nothing to show is not shown. The right side of Code & debug goes when the app resumes, and
+  Changes is not there until something has changed.
 - **It says how the app is doing,** always in the same place, with a coloured dot and a few
-  words: running, stopped, or failed and why.
+  words: running, paused, ended, or failed and why.
 - **It looks like jebol.dev:** its colours, the logo's O, and light or dark as the system is.
 - **It works in a small window,** beside a terminal or on half a laptop's screen. The parts
   at the sides fold away.
@@ -121,14 +143,15 @@ Code & debug, stopped at a line:
 The order:
 
 1. **The service.** Its messages are written down, and `messages.reb` checks them. Next, what
-   the window does today moves behind them, and then the LLM's tools. Its tests send blocks and read blocks, with
-   no window.
-2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in `jebol-devtools.jar` starts the service and opens the
-   window, which that jar then carries. With no screen, `open` and `run` serve a page and
-   print the `ssh` line to paste on the other machine. The page's port can be chosen.
+   the window does today moves behind them, then what this session changed, and then the LLM's
+   tools. Its tests send blocks and read blocks, with no window.
+2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in
+   `jebol-devtools.jar` starts the service and opens the window, which that jar then carries.
+   With no screen, `open` and `run` serve a page and print the `ssh` line to paste on the other
+   machine. The page's port can be chosen.
 3. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
    browser's would show the wrong machine's folders.
-4. Code & debug.
+4. Code & debug, with Changes.
 5. Test and Package.
 6. **Used by hand, as a person would,** on Linux, Windows, an ARM Mac and the owner's Intel
    one, and in a browser over SSH: cancelling, pressing twice, choosing the wrong folder,

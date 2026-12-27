@@ -148,7 +148,9 @@ same user can read that user's files, including the key.</p>
 
 <p><strong>A session</strong> starts when the service first opens the app, and lasts until
 <code>start-session</code> or until the service stops. It counts every change, whether an LLM or a
-person made it, and does not know which of them did.</p>
+person made it, and does not know which of them did. The changes are only for reading: no request
+undoes one. To change the code again, ask the LLM or open the file in an editor. The LLM has no tool
+for this, because it edits the files itself.</p>
 
 <p><strong>The service calls git</strong> to compare the files. It has a repository of its own for
 each app, in the dev tools' folder, and records the app's files there when the session starts. So
