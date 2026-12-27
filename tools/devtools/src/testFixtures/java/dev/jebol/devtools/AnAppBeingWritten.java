@@ -95,7 +95,7 @@ public final class AnAppBeingWritten implements AutoCloseable {
 
     public void stopAndSeeThatNothingIsLeft() {
         List<CompletableFuture<ProcessHandle>> ends = listStarted().stream().map(ProcessHandle::onExit).toList();
-        command.destroy();
+        command.toHandle().destroy();
         ends.forEach(CompletableFuture::join);
     }
 
