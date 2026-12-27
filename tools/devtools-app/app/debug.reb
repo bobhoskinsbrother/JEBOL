@@ -3,10 +3,13 @@ Rebol [title: "The debugger, as an editor of the Debug Adapter Protocol"]
 import 'json
 
 debugger: make object! [
+    app: none
+    error-filter: 'uncaught
     connection: none
     is-stopped: false
     asked: 0
     waiting: make map! []
+    outstanding: make map! []
     leaving: copy []
     is-sending: false
     heard: make binary! 4096
@@ -16,10 +19,109 @@ debugger: make object! [
     when-going-on: does []
     when-lost: does []
     when-refused: func [why] []
-    when-breakpoint-moved: func [id stands line] []
+    when-breakpoint-moved: func [id stands line /local at] [
+        if id [
+            at: breakpoints
+            forskip at 6 [
+                if at/4 = id [
+                    at/3: stands
+                    if line [at/2: line]
+                ]
+            ]
+        ]
+        publish-breakpoints
+    ]
     when-ready: does []
     when-printed: func [text] []
     when-worked: func [by text] []
+
+    belongs-to-app: func [path] [
+        all [
+            find/match/case path app/folder
+            find/case/skip app/files skip path length? app/folder 2
+        ]
+    ]
+
+    attach-app: func [selected] [
+        app: selected
+        breakpoints: copy []
+        waiting: make map! []
+        outstanding: make map! []
+        leaving: copy []
+        heard: make binary! 4096
+        foreach saved settings/breakpoints [
+            if belongs-to-app saved/1 [
+                append breakpoints reduce [saved/1 saved/2 true none saved/3 saved/4]
+            ]
+        ]
+    ]
+
+    list-breakpoints: func [/local row] [
+        reduce ['breakpoints collect [
+            foreach [path line stands id condition message] breakpoints [
+                row: reduce [
+                    copy skip path length? app/folder line
+                    either all [connection stands id] ['verified] ['pending]
+                ]
+                if condition [append row reduce ['condition condition]]
+                if message [append row reduce ['message message]]
+                keep/only row
+            ]
+        ]]
+    ]
+
+    publish-breakpoints: func [/local kept] [
+        kept: copy settings/breakpoints
+        remove-each saved kept [belongs-to-app saved/1]
+        foreach [path line stands id condition message] breakpoints [
+            append/only kept reduce [path line condition message]
+        ]
+        settings/breakpoints: kept
+        keep-settings
+        service/notify-clients app list-breakpoints
+    ]
+
+    configure: func [client request /local path line options paths] [
+        if request/2 = 'pause-on-errors [
+            error-filter: request/3
+            apply-filter
+            return true
+        ]
+        if request/3 [
+            unless find/case/skip app/files request/3 2 [return "Choose a script in the app."]
+            path: join app/folder request/3
+        ]
+        line: request/4
+        if all [line line < 1] [return "A line number must be positive."]
+        either request/2 = 'set-breakpoint [
+            options: make map! skip request 4
+            describe-breakpoint path line options/condition options/message
+            publish-breakpoints
+            if connection [
+                put outstanding asked reduce [client request/1]
+                return 'pending
+            ]
+            reduce ['pending line]
+        ] [
+            paths: either path [reduce [path]] [list-paths]
+            remove-each [file number stands id condition message] breakpoints [
+                all [any [not path strict-equal? path file] any [not line line = number]]
+            ]
+            foreach file paths [give-breakpoints-in file]
+            publish-breakpoints
+            true
+        ]
+    ]
+
+    apply-filter: does [
+        if connection [
+            stop-at-errors switch error-filter [
+                uncaught [["uncaught"]]
+                every [["every"]]
+                none [[]]
+            ]
+        ]
+    ]
 
     connect: func [port-number [integer!]] [
         lose
@@ -27,7 +129,14 @@ debugger: make object! [
         connection/awake: func [event] [hear event false]
     ]
 
-    lose: func [/local port] [
+    reply: func [sequence result /local pending] [
+        if pending: select outstanding sequence [
+            remove/key outstanding sequence
+            service/answer pending/1 pending/2 result
+        ]
+    ]
+
+    lose: func [/local port at] [
         if port: connection [
             connection: none
             is-stopped: is-sending: false
@@ -35,6 +144,10 @@ debugger: make object! [
             clear leaving
             waiting: make map! []
             try [close port]
+            foreach sequence keys-of outstanding [reply sequence "Debugger disconnected."]
+            at: breakpoints
+            forskip at 6 [at/4: none]
+            if app [service/notify-clients app list-breakpoints]
         ]
     ]
 
@@ -101,7 +214,9 @@ debugger: make object! [
                 either message/success [
                     if :action [action message/body]
                 ] [
-                    when-refused message/message
+                    either select outstanding message/request_seq [
+                        reply message/request_seq any [message/message "The debugger refused."]
+                    ] [when-refused message/message]
                 ]
             ]
             "event" [hear-event message/event message/body]
@@ -112,6 +227,7 @@ debugger: make object! [
         switch name [
             "initialized" [
                 give-breakpoints
+                apply-filter
                 send "configurationDone" make map! []
                 send "checkFiles" make map! []
                 when-ready
@@ -152,18 +268,6 @@ debugger: make object! [
         none
     ]
 
-    change-breakpoint: func [
-        "Sets a breakpoint at a line, or takes away the one that is there."
-        path [file!] line [integer!] /local at
-    ] [
-        either at: has-breakpoint path line [
-            remove/part at 6
-        ] [
-            append breakpoints reduce [path line true none none none]
-        ]
-        give-breakpoints-in path
-    ]
-
     describe-breakpoint: func [
         "Says when a breakpoint stops, or what it prints in place of stopping."
         path [file!] line [integer!] condition [string! none!] message [string! none!] /local at
@@ -174,14 +278,17 @@ debugger: make object! [
         ]
         at/5: condition
         at/6: message
-        give-breakpoints-in path
+        at/4: none
+        give-breakpoints-in/answer path line
     ]
 
     give-breakpoints: does [
         foreach path list-paths [give-breakpoints-in path]
     ]
 
-    give-breakpoints-in: closure [path [file!] /local wanted lines described] [
+    give-breakpoints-in: closure [path [file!] /answer requested /local wanted lines described sequence] [
+        unless connection [exit]
+        sequence: asked + 1
         wanted: copy []
         lines: copy []
         foreach [each line stands id condition message] breakpoints [
@@ -196,7 +303,7 @@ debugger: make object! [
         send/then "setBreakpoints" make map! reduce [
             'source make map! reduce ['path to-local-file path]
             'breakpoints wanted
-        ] func [body /local at] [
+        ] func [body /local at point] [
             repeat n length? lines [
                 if at: has-breakpoint path lines/:n [
                     at/3: body/breakpoints/:n/verified
@@ -205,6 +312,13 @@ debugger: make object! [
                 ]
             ]
             when-breakpoint-moved none none none
+            if answer [
+                point: pick body/breakpoints index? find lines requested
+                reply sequence reduce [
+                    either point/verified ['verified] ['pending]
+                    any [select point 'line requested]
+                ]
+            ]
         ]
     ]
 

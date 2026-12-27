@@ -117,7 +117,7 @@ commands: make object! [
         job: make jar-command [
             target: none kind: none app: none client: none number: none
             options: none deadline: none results: none
-            printed: copy "" packages: copy []
+            printed: copy "" packages: copy [] attached?: false
         ]
         job/name: to file! ajoin ["devtools-" kind "-" sequence]
         job/target: target
@@ -139,9 +139,11 @@ commands: make object! [
         append active job
         switch kind [
             run [
+                if options/pause-on-errors [app/debug/error-filter: options/pause-on-errors]
                 app/run-options: copy options
                 remove/key app/run-options 'timeout
                 remove/key app/run-options 'until-output
+                remove/key app/run-options 'pause-on-errors
                 clear app/output
                 set-state app run-state options 'starting
                 service/notify-clients app reduce ['app-output-printed join write-command-line words newline]
@@ -196,7 +198,7 @@ commands: make object! [
         service/notify-clients job/app reduce ['package-created platform path]
     ]
 
-    output: func [job text] [
+    output: func [job text /local port] [
         append job/printed text
         switch job/kind [
             new [
@@ -204,6 +206,13 @@ commands: make object! [
             ]
             run [
                 append job/app/output text
+                if all [
+                    not job/attached?
+                    parse job/printed [thru "Debugging at 127.0.0.1:" copy port some digits ["." | newline | cr] to end]
+                ] [
+                    job/attached?: true
+                    job/app/debug/connect to integer! port
+                ]
                 service/notify-clients job/app reduce ['app-output-printed text]
             ]
             package [
@@ -217,6 +226,7 @@ commands: make object! [
         remove find/same active job
         switch job/kind [
             run [
+                job/app/debug/lose
                 set-state job/app reduce [either integer? job/ended [either zero? job/ended ['ended] ['failed]] ['ended]
                     'reason any [reason "Done"]]
                 report-status job

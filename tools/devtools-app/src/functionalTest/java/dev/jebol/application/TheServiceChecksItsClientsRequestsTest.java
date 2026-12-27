@@ -370,6 +370,143 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("a second viewer replaces a pending breakpoint and every viewer receives the same options")
+    void sharesBreakpoints() {
+        assertTrue("""
+                open-notes owner-client
+                open-notes llm-client
+                clear owner-inbox
+                clear llm-inbox
+                submit owner-client [90 set-breakpoint %start.reb 3 condition "x > 1"]
+                submit llm-client [91 set-breakpoint %start.reb 3 message "x is {x}"]
+                all [
+                    equal? owner-inbox [
+                        [breakpoints [[%start.reb 3 pending condition "x > 1"]]]
+                        [90 succeeded pending 3]
+                        [breakpoints [[%start.reb 3 pending message "x is {x}"]]]
+                    ]
+                    equal? llm-inbox/1 owner-inbox/1
+                    equal? llm-inbox/2 owner-inbox/3
+                    equal? last llm-inbox [91 succeeded pending 3]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("clearing a line, a file or all breakpoints never clears another app's")
+    void clearsOnlySelectedBreakpoints() {
+        assertTrue("""
+                open-notes owner-client
+                submit llm-client reduce [2 'open-app other]
+                submit llm-client [3 set-breakpoint %main.reb 1]
+                submit owner-client [4 set-breakpoint %start.reb 1]
+                submit owner-client [5 set-breakpoint %start.reb 2]
+                submit owner-client [6 set-breakpoint %app.reb 1]
+                clear owner-inbox
+                clear llm-inbox
+                submit owner-client [7 clear-breakpoints %start.reb 2]
+                submit owner-client [8 clear-breakpoints %start.reb]
+                submit owner-client [9 clear-breakpoints]
+                isolated: empty? llm-inbox
+                submit owner-client reduce [10 'open-app other]
+                all [
+                    isolated
+                    equal? owner-inbox/1 [breakpoints [[%start.reb 1 pending] [%app.reb 1 pending]]]
+                    equal? owner-inbox/3 [breakpoints [[%app.reb 1 pending]]]
+                    equal? owner-inbox/5 [breakpoints []]
+                    find/only owner-inbox [breakpoints [[%main.reb 1 pending]]]
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("bad lines and paths fail without altering breakpoints, and error filters are per app")
+    void validatesDebugRequests() {
+        assertTrue("""
+                open-notes owner-client
+                submit llm-client reduce [2 'open-app other]
+                clear owner-inbox
+                submit owner-client [3 set-breakpoint %start.reb 0]
+                submit owner-client [4 set-breakpoint %../other/main.reb 1]
+                submit owner-client [5 pause-on-errors every]
+                submit llm-client [6 pause-on-errors none]
+                all [
+                    parse owner-inbox [2 into [integer! 'failed 'reason string!] into [integer! 'succeeded]]
+                    equal? last llm-inbox [6 succeeded]
+                    owner-client/current-app/debug/error-filter = 'every
+                    llm-client/current-app/debug/error-filter = 'none
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("the service attaches to the run once even when the port announcement arrives in pieces")
+    void connectsToTheRun() {
+        recordCommands();
+        assertTrue("""
+                ports: copy []
+                owner-client/current-app/debug/connect: func [number] [append ports number]
+                submit owner-client [10 run-app]
+                job: first commands/active
+                commands/output job "Debugging at 127.0.0.1:12"
+                commands/output job "345^/"
+                commands/output job "more^/"
+                equal? ports [12345]
+                """);
+    }
+
+    @Test
+    @DisplayName("only the requester gets the answer, and both viewers see the line the debugger chose")
+    void reportsVerifiedLine() {
+        recordCommands();
+        assertTrue("""
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                submit llm-client [10 set-breakpoint %start.reb 1]
+                unanswered: true
+                foreach item llm-inbox [if integer? item/1 [unanswered: false]]
+                clear owner-inbox
+                clear llm-inbox
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"breakpoints":[{"verified":true,"id":5,"line":2}]}}
+                }
+                all [
+                    unanswered
+                    equal? owner-inbox [[breakpoints [[%start.reb 2 verified]]]]
+                    equal? llm-inbox [[breakpoints [[%start.reb 2 verified]]] [10 succeeded verified 2]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a refusal and a lost debugger each fail their outstanding request once")
+    void endsUnansweredRequests() {
+        recordCommands();
+        assertTrue("""
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                submit owner-client [10 set-breakpoint %start.reb 1]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":false,"message":"No such source"}
+                }
+                submit owner-client [11 set-breakpoint %start.reb 2]
+                adapter/lose
+                adapter/lose
+                answers: collect [foreach item owner-inbox [if integer? item/1 [keep/only item]]]
+                all [
+                    2 = length? answers
+                    equal? answers/1 [10 failed reason "No such source"]
+                    equal? copy/part answers/2 3 [11 failed reason]
+                    string? answers/2/4
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("creating an app answers with its folder only after the jar succeeds")
     void createsAnApp() {
         recordCommands();

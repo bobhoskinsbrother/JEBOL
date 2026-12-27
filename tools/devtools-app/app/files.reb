@@ -106,10 +106,13 @@ app-files: make object! [
             run-options: none
             state: copy [idle]
             output: copy ""
+            debug: none
         ]
         app/folder: folder
         read-declaration app declared
         app/files: scan folder
+        app/debug: make debug-template []
+        app/debug/attach-app app
         append opened app
         app
     ]

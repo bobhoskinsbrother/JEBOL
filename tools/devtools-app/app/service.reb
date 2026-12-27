@@ -2,6 +2,8 @@ Rebol [title: "The dev tools' service"]
 
 do %messages.reb
 do %tools.reb
+do %debug.reb
+debug-template: debugger
 do %files.reb
 do %commands.reb
 
@@ -69,6 +71,7 @@ service: make object! [
         notify-clients none app-files/recent-apps
         client/send copy/deep app-files/current-app app
         client/send copy/deep app-files/scripts app
+        client/send app/debug/list-breakpoints
         commands/send-state client app
         true
     ]
@@ -119,6 +122,10 @@ service: make object! [
             ]
             read-file [app-files/read-file client/current-app request/3]
             set-java [app-files/set-java request/3]
+            set-breakpoint clear-breakpoints pause-on-errors [
+                unless client/current-app [return "Open an app first."]
+                client/current-app/debug/configure client request
+            ]
             create-app run-app restart-app stop-app package-app package-release stop-packaging run-tests stop-tests [
                 commands/submit client request
             ]

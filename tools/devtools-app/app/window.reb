@@ -1,7 +1,6 @@
 Rebol [title: "The dev tools' window"]
 
 do %service.reb
-do %debug.reb
 do %together.reb
 do %tests.reb
 
@@ -23,6 +22,7 @@ workbench: make object! [
     packaging?: false
     line: none
     files: copy []
+    breakpoints: copy []
     client: none
     request-number: 0
     answer: none
@@ -152,6 +152,8 @@ receive-message: func [message /local rows] [
             workbench/entry: message/6
             if strict-equal? workbench/folder message/2 [show-ai-settings exit]
             let-go-of-open-app
+            debugger: workbench/client/current-app/debug
+            set-face face-of 'every-error debugger/error-filter = 'every
             workbench/running?: false
             workbench/packaging?: false
             testing/running?: false
@@ -174,7 +176,8 @@ receive-message: func [message /local rows] [
             show-list 'files collect [foreach file workbench/files [keep to string! file]]
         ]
         file-saved [workbench/files-changed?: true]
-        app-output-printed [show-run-output message/2]
+        breakpoints [workbench/breakpoints: message/2 show-source]
+        app-output-printed [say message/2]
         app-state [show-app-state message]
         packaging-started [workbench/packaging?: true tell-status "Packaging"]
         packaging-output-printed [say message/2]
@@ -244,12 +247,19 @@ pad-number: func [number [integer!] /local text] [
     text
 ]
 
-mark-line: func ["Returns the mark a line's breakpoint has." line [integer!] /local at] [
-    at: debugger/has-breakpoint workbench/folder/(workbench/file) line
+breakpoint-at: func [line] [
+    foreach point workbench/breakpoints [
+        if all [point/1 = workbench/file point/2 = line] [return point]
+    ]
+    none
+]
+
+mark-line: func [line [integer!] /local point] [
+    point: breakpoint-at line
     case [
-        not at [digit-wide-space]
-        not at/3 [#"?"]
-        any [at/5 at/6] [#"+"]
+        not point [digit-wide-space]
+        point/4 [#"+"]
+        all [debugger/connection point/3 = 'pending] [#"?"]
         true [#"*"]
     ]
 ]
@@ -296,10 +306,14 @@ has-tools: does [
     true
 ]
 
-send-command: func [request /local number] [
+send-command: func [request] [
     unless has-tools [return false]
     commands/java: workbench/java
     commands/tools: workbench/tools
+    send-request request
+]
+
+send-request: func [request /local number] [
     number: workbench/request-number: workbench/request-number + 1
     put workbench/pending number reduce [request/1 workbench/folder]
     workbench/answer: none
@@ -394,19 +408,10 @@ show-app-state: func [message] [
     switch message/2 [
         starting [tell-status "Running: a save starts it again"]
         ended failed [
-            debugger/lose
             forget-stop
             tell-status either message/2 = 'failed ["Failed: the output says why"] [message/4]
         ]
     ]
-]
-
-show-run-output: func [text /local port] [
-    say text
-    if all [
-        parse text [thru "Debugging at 127.0.0.1:" copy port some digits to end]
-        not debugger/connection
-    ] [debugger/connect to integer! port]
 ]
 
 forget-stop: does [
@@ -527,40 +532,20 @@ find-call: func [id [integer!] /local at] [
     head at
 ]
 
-click-line: func [line [integer!]] [
-    debugger/change-breakpoint workbench/folder/(workbench/file) line
+click-line: func [line [integer!] /local action] [
+    action: either breakpoint-at line ['clear-breakpoints] ['set-breakpoint]
     workbench/line: line
-    keep-breakpoints
-    show-source
+    send-request reduce [action workbench/file line]
 ]
 
-describe-line: func [/local condition message] [
-    unless workbench/line [
-        tell-user "Click a line first."
-        exit
-    ]
+describe-line: func [/local request condition message] [
+    unless workbench/line [tell-user "Click a line first." exit]
+    request: reduce ['set-breakpoint workbench/file workbench/line]
     condition: get-face face-of 'condition
     message: get-face face-of 'message
-    debugger/describe-breakpoint workbench/folder/(workbench/file) workbench/line
-        all [not empty? condition copy condition]
-        all [not empty? message copy message]
-    keep-breakpoints
-    show-source
-]
-
-keep-breakpoints: func [/local kept] [
-    kept: copy []
-    foreach [path line stands id condition message] debugger/breakpoints [
-        append/only kept reduce [path line condition message]
-    ]
-    settings/breakpoints: kept
-    keep-settings
-]
-
-bring-back-breakpoints: does [
-    foreach kept settings/breakpoints [
-        append debugger/breakpoints reduce [kept/1 kept/2 true none kept/3 kept/4]
-    ]
+    unless empty? condition [append request reduce ['condition condition]]
+    unless empty? message [append request reduce ['message message]]
+    send-request request
 ]
 
 evaluate-typed: func [/local source] [
@@ -581,8 +566,8 @@ evaluate-typed: func [/local source] [
 go-on: func [how [string!]] [if debugger/is-stopped [debugger/go-on how]]
 
 choose-errors: does [
-    if debugger/connection [
-        debugger/stop-at-errors either is-chosen 'every-error [["uncaught" "every"]] [["uncaught"]]
+    if workbench/folder [
+        ask-service reduce ['pause-on-errors either is-chosen 'every-error ['every] ['uncaught]]
     ]
 ]
 
@@ -607,7 +592,7 @@ ask-to-pause: does [
     debugger/pause
 ]
 
-debugger/when-ready: does [choose-errors tell-debugging]
+debugger/when-ready: does [tell-debugging]
 
 debugger/when-stopped: func [reason text] [
     either all [reason = "pause" not sharing/is-pause-wanted] [
@@ -635,20 +620,6 @@ debugger/when-lost: does [
 ]
 
 debugger/when-refused: func [why] [say-line any [why "The debugger refused."]]
-
-debugger/when-breakpoint-moved: func [id stands line /local at] [
-    if id [
-        at: debugger/breakpoints
-        forskip at 6 [
-            if at/4 = id [
-                at/3: stands
-                if line [at/2: line]
-            ]
-        ]
-    ]
-    keep-breakpoints
-    show-source
-]
 
 list-sizes: [
     recent-list 300x60 300x60
@@ -912,7 +883,6 @@ open-window: func [given-tools [file! none!]] [
     workbench/is-open: true
     make-parts
     show-ai-settings
-    bring-back-breakpoints
     workbench/client: service/connect "Window" 'all :receive-message
     unless empty? workbench/recent [open-recent 1]
 ]

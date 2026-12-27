@@ -59,10 +59,9 @@ entity WindowDebugger {
     chosen_call: Integer?
 }
 
--- A line the window asks the debugger to stop at. It is kept while no app
--- runs, and given to each run.
+-- All clients of a folder share the same breakpoints.
 entity WindowBreakpoint {
-    workbench: Workbench
+    folder: String
     path: String
     line: Integer
     condition: String?
@@ -376,32 +375,66 @@ rule ASaveKeepsTheBreakpoints {
 }
 
 ------------------------------------------------------------
--- The debugger in the window
+-- The service's debugger
 ------------------------------------------------------------
 
--- A run that is debugged is started with a free port, and the window connects
--- to the port the run prints.
+-- The service connects even when no window is open.
 rule ADebuggedRunIsConnectedTo {
     when: PortPrinted(command, port)
     requires: command.kind = running
 
     ensures: WindowDebugger.created(command: command, status: going_on)
+    ensures: the_service_connects_once_for_this_run(command, port)
     ensures: every_breakpoint_is_given(command.workbench)
 }
 
 rule ALineIsClickedToStopAtIt {
     when: LineClicked(workbench, path, line)
-    requires: not exists WindowBreakpoint{workbench: workbench, path: path, line: line}
+    requires: not exists WindowBreakpoint{folder: workbench.app_folder, path: path, line: line}
 
-    ensures: WindowBreakpoint.created(workbench: workbench, path: path, line: line, stands: true)
+    ensures: BreakpointRequested(workbench, path, line, null, null)
     ensures: is_kept_between_windows(workbench)
 }
 
 rule AndClickedAgainToGoPastIt {
     when: LineClicked(workbench, path, line)
-    requires: exists WindowBreakpoint{workbench: workbench, path: path, line: line}
+    requires: exists WindowBreakpoint{folder: workbench.app_folder, path: path, line: line}
 
-    ensures: not exists WindowBreakpoint{workbench: workbench, path: path, line: line}
+    ensures: BreakpointsCleared(workbench, path, line)
+}
+
+rule ASharedBreakpointReplacesAnyAtThatLine {
+    when: BreakpointRequested(workbench, path, line, condition, message)
+    requires: is_a_script_of(workbench.app_folder, path)
+    requires: line > 0
+
+    ensures: exactly_one_breakpoint_has_these_options(workbench.app_folder, path, line, condition, message)
+    ensures: every_viewer_receives_the_apps_breakpoints(workbench.app_folder)
+    ensures: a_disconnected_app_answers_pending_immediately(workbench, line)
+    ensures: a_connected_app_waits_for_the_debugger_to_answer(workbench, line)
+}
+
+rule AnInvalidBreakpointLeavesEveryAppUnchanged {
+    when: BreakpointRequested(workbench, path, line, condition, message)
+    requires: line <= 0 or not is_a_script_of(workbench.app_folder, path)
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: every_breakpoint_is_kept(workbench)
+}
+
+rule ClearingBreakpointsIsLimitedToTheSelectedApp {
+    when: BreakpointsCleared(workbench, path, line)
+
+    ensures: only_matching_breakpoints_are_removed(workbench.app_folder, path, line)
+    ensures: every_viewer_receives_the_apps_breakpoints(workbench.app_folder)
+    ensures: removed_breakpoints_are_absent_on_reopening(workbench.app_folder)
+}
+
+rule ErrorFiltersBelongToAnApp {
+    when: ErrorFilterChosen(workbench, filter)
+
+    ensures: current_and_future_runs_use_the_filter(workbench.app_folder, filter)
+    ensures: other_apps_keep_their_filters(workbench.app_folder)
 }
 
 -- The debugger moves a breakpoint to a line with code, or says it has none.
@@ -410,6 +443,15 @@ rule ABreakpointIsShownWhereItStands {
 
     ensures: breakpoint.stands = stands
     ensures: breakpoint.line = line
+    ensures: every_viewer_receives_the_apps_breakpoints(breakpoint.folder)
+    ensures: the_requester_receives_the_verification_and_actual_line_once(breakpoint, stands, line)
+}
+
+rule LosingTheDebuggerEndsOutstandingRequests {
+    when: DebuggerDisconnected(debugger)
+
+    ensures: outstanding_requests_fail_once(debugger)
+    ensures: saved_breakpoints_are_pending_again(debugger)
 }
 
 rule AStopShowsWhereTheScriptIs {
@@ -569,6 +611,9 @@ surface TheWindow {
         RestartAsked(workbench)
         ReleaseAsked(workbench)
         LineClicked(workbench, path, line)
+        BreakpointRequested(workbench, path, line, condition, message)
+        BreakpointsCleared(workbench, path, line)
+        ErrorFilterChosen(workbench, filter)
         FileSaved(workbench, path)
         ScriptsChanged(workbench)
         NoteFound(workbench, port)
@@ -597,6 +642,7 @@ surface TheDebuggerInTheWindow {
 
     provides:
         ScriptStopped(debugger)
+        DebuggerDisconnected(debugger)
         ScriptWentOn(debugger)
         CallChosen(debugger, call)
         CodeTyped(debugger, source)
