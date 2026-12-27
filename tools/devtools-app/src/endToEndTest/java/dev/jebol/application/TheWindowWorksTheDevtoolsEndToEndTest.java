@@ -81,7 +81,9 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     @Test
     @DisplayName("the window writes a new app with the dev tools and opens it, and what they print is shown")
     void aNewAppIsMadeAndOpened() {
-        assertThat(app.answerTo("equal? workbench/folder clean-path %counter/")).isEqualTo("#(true)");
+        assertThat(app.answerTo("""
+                equal? workbench/folder dirize to-real-file %counter/
+                """)).isEqualTo("#(true)");
         assertThat(app.answerTo("mold workbench/printed")).contains("Wrote Counter in");
         assertThat(scratch.resolve("counter/app.reb")).isRegularFile();
     }
