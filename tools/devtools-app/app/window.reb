@@ -334,6 +334,7 @@ show-command-answer: func [answer /local pending name] [
         exit
     ]
     switch name [
+        list-calls [show-calls answer/3]
         create-app [open-app answer/3]
         run-tests [finish-tests none]
         package-app package-release [unless workbench/running? [tell-status "Done"]]
@@ -425,32 +426,24 @@ forget-stop: does [
     show-source
 ]
 
-find-shown-file: func ["Returns a path as one of the open app's files, or none." path [string!] /local full] [
-    full: clean-path to-rebol-file path
-    foreach file workbench/files [
-        if full = clean-path workbench/folder/:file [return file]
-    ]
-    none
-]
-
 show-calls: func [frames [block!]] [
     workbench/calls: frames
     show-list 'calls collect [
-        foreach frame frames [keep ajoin [frame/name "  " frame/source/name ":" frame/line]]
+        foreach frame frames [keep ajoin [frame/2 "  " frame/3 ":" frame/4]]
     ]
     unless empty? frames [choose-call 1]
 ]
 
-choose-call: func [number [integer!] /local frame file] [
+choose-call: func [number [integer!] /local frame] [
     unless frame: pick workbench/calls number [exit]
-    workbench/call: frame/id
+    workbench/call: frame/1
     choose-row 'calls number
-    if file: find-shown-file frame/source/path [
-        if file <> workbench/file [show-file file]
-        workbench/line: frame/line
+    unless empty? frame/3 [
+        if frame/3 <> workbench/file [show-file frame/3]
+        workbench/line: frame/4
         show-source
     ]
-    show-values frame/id
+    show-values frame/1
 ]
 
 show-values: func [frame [integer!]] [
@@ -526,7 +519,7 @@ change-value: func [/local row] [
 find-call: func [id [integer!] /local at] [
     at: workbench/calls
     while [not tail? at] [
-        if at/1/id = id [return at]
+        if at/1/1 = id [return at]
         at: next at
     ]
     head at
@@ -583,7 +576,7 @@ show-stop: func [reason [string!] text [string! none!]] [
         "Stopped: " reason
         either any [none? text empty? text] [""] [join ", " text]
     ]
-    debugger/ask-calls :show-calls
+    send-request [list-calls]
 ]
 
 ask-to-pause: does [

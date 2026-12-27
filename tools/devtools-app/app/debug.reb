@@ -9,6 +9,7 @@ debugger: make object! [
     is-stopped: false
     run-number: 0
     stop-number: 0
+    calls: none
     asked: 0
     waiting: make map! []
     outstanding: make map! []
@@ -251,12 +252,12 @@ debugger: make object! [
             ]
             "stopped" [
                 is-stopped: true
+                calls: none
                 stop-number: stop-number + 1
-                if all [app app/run-options] [
+                either all [app app/run-options] [
                     app/waits?: false
                     report-stop stop-number body/reason select body 'text
-                ]
-                when-stopped body/reason select body 'text
+                ] [when-stopped body/reason select body 'text]
             ]
             "continued" [go-past-stop]
             "output" [when-printed body/output]
@@ -268,17 +269,40 @@ debugger: make object! [
         ]
     ]
 
+    describe-calls: func [frames /local path file] [
+        collect [
+            foreach frame frames [
+                file: %""
+                if all [
+                    frame/source
+                    frame/source/path
+                    path: clean-path to-rebol-file frame/source/path
+                    belongs-to-app path
+                ] [file: copy skip path length? app/folder]
+                keep/only reduce [frame/id frame/name file frame/line]
+            ]
+        ]
+    ]
+
+    list-calls: closure [client number /local stop] [
+        unless is-stopped [return "Pause the app first."]
+        if calls [return reduce [copy/deep calls]]
+        stop: stop-number
+        ask-calls func [frames] [
+            either all [is-stopped stop = stop-number] [
+                app/debug/calls: describe-calls frames
+                service/answer client number reduce [copy/deep app/debug/calls]
+            ] [service/answer client number "The app continued."]
+        ]
+        'pending
+    ]
+
     report-stop: closure [number reason text] [
-        ask-calls func [frames /local state frame path] [
+        ask-calls func [frames /local state frame] [
             unless all [is-stopped number = stop-number] [exit]
+            app/debug/calls: describe-calls frames
             state: copy [paused]
-            if all [
-                frame: first frames
-                frame/source
-                frame/source/path
-                path: clean-path to-rebol-file frame/source/path
-                belongs-to-app path
-            ] [append state reduce [copy skip path length? app/folder frame/line]]
+            if all [frame: first app/debug/calls not empty? frame/3] [append state reduce [frame/3 frame/4]]
             append state 'reason
             append state switch/default reason [
                 "exception" [reduce ['error any [text "Error"]]]
@@ -287,11 +311,13 @@ debugger: make object! [
                 "entry" ['start]
             ] ['request]
             commands/set-state app state
+            when-stopped reason text
         ]
     ]
 
     go-past-stop: does [
         is-stopped: false
+        calls: none
         if all [app app/run-options app/state/1 = 'paused] [
             commands/set-state app commands/run-state app/run-options 'running
         ]

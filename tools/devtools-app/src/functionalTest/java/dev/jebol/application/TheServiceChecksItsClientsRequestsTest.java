@@ -613,6 +613,48 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("clients read independent copies of one stack trace in call order, only while stopped")
+    void sharesThePausedCalls() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                submit owner-client [11 list-calls]
+                before: last owner-inbox
+                adapter/hear-event "stopped" make map! [reason "breakpoint"]
+                response: decode 'json {
+                    {"type":"response","request_seq":1,"success":true,"body":{"stackFrames":[
+                        {"id":1,"name":"save","source":{},"line":7},
+                        {"id":2,"name":"main","source":{},"line":12}
+                    ]}}
+                }
+                foreach frame response/body/stackFrames [
+                    frame/source/path: to-local-file join notes %start.reb
+                ]
+                adapter/receive response
+                submit owner-client [12 list-calls]
+                first-answer: last owner-inbox
+                expected: [[1 "save" %start.reb 7] [2 "main" %start.reb 12]]
+                correct: equal? first-answer/3 expected
+                if correct [clear first-answer/3/1/2]
+                submit llm-client [13 list-calls]
+                second-answer: last llm-inbox
+                adapter/hear-event "continued" make map! []
+                submit owner-client [14 list-calls]
+                after: last owner-inbox
+                all [
+                    before/2 = 'failed
+                    correct
+                    equal? second-answer/3 expected
+                    after/2 = 'failed
+                    1 = length? adapter/leaving
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a run answers at an error with the first call's relative file, line and explanation")
     void answersAtAnError() {
         recordCommands();

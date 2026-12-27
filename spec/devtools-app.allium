@@ -505,6 +505,22 @@ rule ANewRunSupersedesThePreviousStop {
     ensures: an_older_run_ending_cannot_end_this_run(debugger, run)
 }
 
+rule AllViewersReadTheSameCallsAtAStop {
+    when: CallsRequested(debugger)
+    requires: debugger.status = stopped
+
+    ensures: the_answer_lists_call_ids_names_app_relative_paths_and_lines_newest_first(debugger)
+    ensures: the_window_and_the_status_use_the_same_stack_trace(debugger)
+    ensures: changing_one_clients_answer_does_not_change_anothers(debugger)
+}
+
+rule CallsAreOnlyAvailableAtAStop {
+    when: CallsRequested(debugger)
+    requires: debugger.status != stopped
+
+    ensures: the_request_fails_without_exposing_old_calls(debugger)
+}
+
 rule ChoosingACallShowsItsLineAndWords {
     when: CallChosen(debugger, call)
     requires: debugger.status = stopped
@@ -685,6 +701,7 @@ surface TheDebuggerInTheWindow {
 
     provides:
         ScriptStopped(debugger)
+        CallsRequested(debugger)
         RunBegan(debugger, run)
         DebuggerDisconnected(debugger)
         ScriptWentOn(debugger)
