@@ -138,6 +138,8 @@ service: make object! [
             ]
             read-file [app-files/read-file client/current-app request/3]
             set-java [app-files/set-java request/3]
+            set-editor [app-files/set-editor request/3]
+            open-in-editor [app-files/open-in-editor client/current-app request/3 request/4]
             get-app-status [statuses/request client request]
             get-changes start-session [sessions/request client/current-app request]
             list-variables inspect-value set-variable [

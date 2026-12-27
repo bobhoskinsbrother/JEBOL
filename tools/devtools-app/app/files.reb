@@ -146,6 +146,46 @@ app-files: make object! [
         any [attempt [reduce ['text read/string real]] "Cannot read this file."]
     ]
 
+    editor-words: func [command /local words space plain part] [
+        unless string? command [return none]
+        words: copy []
+        space: charset " ^-"
+        plain: complement charset { ^-^/^M"}
+        unless parse command [
+            any space some [
+                [#"^"" copy part to #"^"" skip | copy part some plain]
+                (append/only words part)
+                [some space | end]
+            ]
+        ] [return none]
+        unless empty? first words [return words]
+        none
+    ]
+
+    set-editor: func [command /local before] [
+        unless editor-words command [return "Choose an editor command."]
+        before: settings/editor
+        settings/editor: command
+        if error? try [keep-settings] [
+            settings/editor: before
+            return "Cannot save the editor command."
+        ]
+        true
+    ]
+
+    open-in-editor: func [app file line /local words path argument] [
+        unless app [return "Open an app first."]
+        unless words: editor-words settings/editor [return "Choose an editor first."]
+        unless all [path: resolve-file app/folder file not dir?/check path] [
+            return "Choose a file inside the app."
+        ]
+        if all [line line < 1] [return "A line number must be positive."]
+        argument: to-local-file path
+        if line [append argument join ":" line]
+        if error? try [call append words argument] [return "Cannot start the editor."]
+        true
+    ]
+
     set-java: func [folder /local home version before] [
         folder: dirize clean-path folder
         foreach home reduce [folder join folder %Contents/Home/] [

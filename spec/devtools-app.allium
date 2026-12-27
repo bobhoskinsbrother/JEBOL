@@ -118,6 +118,43 @@ rule AnAppIsOpenedByItsFolder {
     ensures: other_clients_keep_their_selection(workbench)
 }
 
+rule TheOwnerChoosesAnEditor {
+    when: EditorChosen(workbench, command)
+    requires: is_owner(workbench)
+    requires: valid_program_and_arguments(command)
+
+    ensures: the_service_keeps_the_editor_command_across_apps_and_restarts(command)
+    ensures: choosing_the_editor_does_not_start_it(workbench)
+}
+
+rule TheServiceOpensAFileInTheEditor {
+    when: EditorRequested(workbench, path, line)
+    requires: is_owner(workbench)
+    requires: is_a_regular_file_inside(workbench.app_folder, path)
+    requires: line = null or line > 0
+    requires: an_editor_is_configured(workbench)
+
+    ensures: the_service_runs_the_chosen_editor_without_a_shell(workbench)
+    ensures: the_resolved_file_and_optional_line_form_one_argument(workbench, path, line)
+    ensures: failure_to_launch_is_reported_to_the_requester(workbench)
+}
+
+rule InvalidEditorCommandsPreserveThePreviousChoice {
+    when: EditorChosen(workbench, command)
+    requires: not is_owner(workbench) or not valid_program_and_arguments(command)
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: no_program_is_started_and_the_editor_choice_is_unchanged(workbench)
+}
+
+rule UnsafeEditorRequestsAreRefused {
+    when: EditorRequested(workbench, path, line)
+    requires: not is_owner(workbench) or not is_a_regular_file_inside(workbench.app_folder, path) or (line != null and line <= 0) or not an_editor_is_configured(workbench)
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: no_program_is_started_and_the_editor_choice_is_unchanged(workbench)
+}
+
 rule OneSessionPerApp {
     when: FolderChosen(workbench, folder)
     requires: has_a_declaration(folder)
@@ -816,6 +853,8 @@ surface TheWindow {
         WindowOpened(workbench)
         WindowClosed(workbench)
         FolderChosen(workbench, folder)
+        EditorChosen(workbench, command)
+        EditorRequested(workbench, path, line)
         SessionRequested(workbench)
         ChangesRequested(workbench, path, context)
         CommandAsked(workbench, kind, words)

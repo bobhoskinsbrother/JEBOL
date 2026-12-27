@@ -370,6 +370,63 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("only the owner can choose the editor and open a file with its line as a single argument")
+    void opensTheOwnersEditor() throws IOException {
+        Files.writeString(scratch.resolve("apps/notes/a file.reb"), "one");
+        assertTrue("""
+                open-notes owner-client
+                open-notes llm-client
+                clear owner-inbox
+                clear llm-inbox
+                launches: copy []
+                call: func [words] [append/only launches words 123]
+                submit owner-client [10 open-in-editor %start.reb]
+                submit owner-client [11 set-editor {"My Editor" -g}]
+                submit llm-client [12 set-editor "another"]
+                submit llm-client [13 open-in-editor %start.reb]
+                submit owner-client [14 open-in-editor %a%20file.reb 3]
+                submit owner-client [15 open-in-editor %start.reb]
+                kept: make map! load/all settings-file
+                all [
+                    owner-inbox/1/2 = 'failed
+                    equal? owner-inbox/2 [11 succeeded]
+                    parse llm-inbox [2 into [integer! 'failed 'reason string!]]
+                    equal? owner-inbox/3 [14 succeeded]
+                    equal? owner-inbox/4 [15 succeeded]
+                    equal? kept/editor {"My Editor" -g}
+                    equal? launches reduce [
+                        reduce ["My Editor" "-g" join to-local-file join notes %a%20file.reb ":3"]
+                        reduce ["My Editor" "-g" to-local-file join notes %start.reb]
+                    ]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("invalid editor choices and paths launch nothing, and a launch error leaves the choice intact")
+    void checksTheEditorsArguments() {
+        assertTrue("""
+                open-notes owner-client
+                submit owner-client [1 set-editor "code -g"]
+                clear owner-inbox
+                launches: copy []
+                call: func [words] [append/only launches words cause-error 'user 'message "Editor missing"]
+                submit owner-client [2 set-editor "  "]
+                submit owner-client [3 set-editor {"unfinished}]
+                submit owner-client [4 open-in-editor %../other/main.reb]
+                submit owner-client [5 open-in-editor %start.reb 0]
+                submit owner-client [6 open-in-editor %missing.reb]
+                submit owner-client [7 open-in-editor %build/]
+                submit owner-client [8 open-in-editor %start.reb 1]
+                all [
+                    parse owner-inbox [7 into [integer! 'failed 'reason string!]]
+                    1 = length? launches
+                    equal? copy/part launches/1 2 ["code" "-g"]
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a second viewer replaces a pending breakpoint and every viewer receives the same options")
     void sharesBreakpoints() {
         assertTrue("""
