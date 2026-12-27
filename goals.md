@@ -166,8 +166,8 @@ This goal is done when a whole pass of step 6 finds nothing and the owner agrees
 #### How to deliver each feature
 
 1. **Goal.** Identify the part of this goal the feature serves.
-2. **Specify the feature here.** Describe what the user or client does, what happens,
-   what can fail and what must stay intact. Include the messages and examples below.
+2. **Specify the feature in Allium.** Write the rules in `spec/devtools-app.allium`
+   and run `./gradlew checkSpec`. Keep the message list and examples here.
 3. **Write failing tests.** Run them against the existing code and observe each failure.
 4. **Validate the tests before implementation.** Check them against the specification
    and the test rules in `CLAUDE.md`. Cover boundaries, failures and side effects.
@@ -196,8 +196,6 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 | | Part | Requests | Where that work is today |
 | --- | --- | --- | --- |
-| a | Clients, permissions, answers. What cannot be read, is unknown or is not allowed is answered and does nothing | `stop-service` | `messages.reb` |
-| b | Apps and files. `read-file` refuses a path out of the app's folder, by `..`, a full path or a link | `list-dir` `open-app` `leave-app` `forget-app` `read-file` `set-java` | `window.reb`: `open-app`, `find-files`, `watch-files`. `tools.reb`: settings, `find-java` |
 | c | Commands, each a process of `jebol-devtools.jar` | `create-app` `run-app` `restart-app` `stop-app` `package-app` `package-release` `stop-packaging` `run-tests` `stop-tests` | `window.reb`: `start-command`, `look-at-command`. `tests.reb`. `tools.reb`: `make-run-words` and those beside it |
 | d | The debugger, and `get-app-status` with its waiting | all those of Debugging | `debug.reb`, which stays the service's line to the app. `StoppedApp` and `AppInHand` have the waiting |
 | e | What this session changed | `get-changes` `start-session` | nowhere |
@@ -207,11 +205,9 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 What to know before each:
 
-- **b. Two clients can have two apps open,** and the window keeps everything in one
-  `workbench`. Each open app needs an object of its own: files, breakpoints, debugger, command
-  and output. `debugger` is one object too, and becomes one made for each app.
-- **c. One command runs at a time today.** The list lets an app be packaged while it runs, so
-  each app has a process for each kind.
+- **c. Two clients can have two apps open.** Keep each app's commands and output on its
+  object in `files.reb`. Give each kind of command its own process so packaging can run
+  alongside the app. In d, give each app its own debugger and breakpoints too.
 - **d. The debugger has no "run to this line".** Set a breakpoint there for the service
   alone, continue, and clear it at the next pause, wherever that is. It is never in
   `breakpoints`, and one the user already has at that line stays. The steps are the debugger's
@@ -222,7 +218,7 @@ What to know before each:
   against that tree, with `--numstat` for the list. The app's own repository stayed as it was,
   and what was committed in it still showed. Still to see to:
   - A key must never be copied. An app with no `.gitignore` has nothing left out, so the
-    service leaves out what `NewApp.whatGitIgnores` names, and `left-out` in `window.reb`.
+    service leaves out what `NewApp.whatGitIgnores` names, and `left-out` in `files.reb`.
   - The user's own git settings must not change the answer: line endings, hooks, a list of
     files to ignore. Test with such settings.
   - A Mac without Apple's developer tools has a `git` that only opens a dialog asking to
@@ -356,7 +352,7 @@ Parentheses mark optional arguments. Square brackets are part of the message. Wh
 | `open-app %/home/ada/notes/` | Makes this the client's current app. If the app is running, it keeps running | run |
 | `leave-app` | Leaves the client with no current app. The app keeps running | run |
 | `forget-app %/home/ada/old/` | Removes an app from the recent apps. Its files stay | owner |
-| `read-file %lib/store.reb` | Reads one of the app's files, and no other file: `text "…"` | run |
+| `read-file %lib/store.reb` | Returns `text "…"` for a file inside the current app. Refuses absolute paths, `..` and links leading outside the app. | run |
 | `open-in-editor %main.reb` (`12`) | Opens a file at a line in the owner's editor, on the service's machine | owner |
 | `set-editor "code -g"` | Sets the command that opens the editor | owner |
 | `set-java %/usr/lib/jvm/java-25/` | Sets the JDK to use | owner |

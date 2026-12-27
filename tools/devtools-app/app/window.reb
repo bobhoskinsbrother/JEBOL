@@ -1,6 +1,6 @@
 Rebol [title: "The dev tools' window"]
 
-do %tools.reb
+do %service.reb
 do %debug.reb
 do %together.reb
 do %tests.reb
@@ -9,7 +9,6 @@ platform-names: ["Linux" "Mac" "Windows" "Web" "Android" "iOS"]
 place-names: ["In a window" "On a page" "In the browser" "On Android" "In iOS's simulator"]
 places: [window page browser android ios]
 
-most-remembered: 8
 most-lines: 2000
 
 workbench: make object! [
@@ -23,7 +22,12 @@ workbench: make object! [
     new-folder: none
     line: none
     files: copy []
-    seen: copy []
+    client: none
+    request-number: 0
+    answer: none
+    recent: copy []
+    entry: none
+    files-changed?: false
     looked-at: now/precise
     source: copy []
     printed: copy [""]
@@ -130,23 +134,49 @@ say-line: func [text [string!]] [
     say join text newline
 ]
 
-is-app: func [folder [file!]] [exists? folder/app.reb]
+receive-message: func [message /local rows] [
+    if integer? first message [
+        if message/1 = workbench/request-number [workbench/answer: message]
+        exit
+    ]
+    switch message/1 [
+        recent-apps [
+            workbench/recent: message/2
+            rows: collect [foreach app message/2 [keep app/2]]
+            show-list 'recent rows
+        ]
+        current-app [
+            if message/2 = 'none [exit]
+            workbench/entry: message/6
+            if strict-equal? workbench/folder message/2 [show-ai-settings exit]
+            let-go-of-open-app
+            sharing/given-up: none
+            sharing/settings-seen: none
+            workbench/folder: message/2
+            workbench/line: none
+            show-ai-settings
+            set-face face-of 'folder shorten-path to-local-file workbench/folder
+        ]
+        script-files [
+            workbench/files: message/2
+            show-list 'files collect [foreach file workbench/files [keep to string! file]]
+        ]
+        file-saved [workbench/files-changed?: true]
+    ]
+]
+
+ask-service: func [request /local answer] [
+    workbench/request-number: workbench/request-number + 1
+    workbench/answer: none
+    service/take-message workbench/client messages/write-message head insert copy request workbench/request-number
+    answer: workbench/answer
+    unless answer [return none]
+    if answer/2 = 'failed [tell-user answer/4 return none]
+    skip answer 2
+]
 
 open-app: func [folder [file!]] [
-    folder: dirize clean-path folder
-    unless is-app folder [
-        tell-user ajoin ["There is no app.reb in " to-local-file folder ", so it is not an app's folder."]
-        return false
-    ]
-    let-go-of-open-app
-    sharing/given-up: none
-    workbench/folder: folder
-    sharing/settings-seen: none
-    show-ai-settings
-    remember-folder folder
-    set-face face-of 'folder shorten-path to-local-file folder
-    list-files
-    workbench/seen: note-files
+    unless ask-service reduce ['open-app dirize clean-path folder] [return false]
     show-file find-entry
     tell-status "Ready"
     true
@@ -160,85 +190,32 @@ shorten-path: func ["Returns the end of a path that is too long to show." path [
     ] [path]
 ]
 
-remember-folder: func [folder [file!]] [
-    settings/folders: head insert exclude settings/folders reduce [folder] folder
-    clear skip settings/folders most-remembered
-    keep-settings
-    show-recent
+find-entry: does [
+    either find workbench/files workbench/entry [workbench/entry] [first workbench/files]
 ]
 
-show-recent: func [/local rows] [
-    remove-each folder settings/folders [not is-app folder]
-    rows: collect [foreach folder settings/folders [keep to string! last split-path folder]]
-    show-list 'recent rows
-]
-
-find-entry: func [/local declared entry] [
-    declared: attempt [load/all workbench/folder/app.reb]
-    entry: any [all [declared select declared to set-word! 'entry] %main.reb]
-    either find workbench/files entry [entry] [first workbench/files]
-]
-
-left-out: [%build/ %.git/ %.gradle/ %node_modules/]
-
-find-files: func [/local walk] [
-    clear workbench/files
-    walk: func [under [file!] /local names path] [
-        names: sort any [attempt [read workbench/folder/:under] copy []]
-        foreach name names [
-            path: join under name
-            either dir? name [
-                unless find left-out name [walk path]
-            ] [
-                if find [%.reb %.r3 %.r] suffix? name [append workbench/files path]
-            ]
-        ]
+show-file: func [file [file! none!] /local answer] [
+    unless file [
+        workbench/file: none
+        workbench/line: none
+        clear workbench/source
+        show-list 'source []
+        exit
     ]
-    walk %""
-]
-
-list-files: does [
-    find-files
-    show-list 'files collect [foreach file workbench/files [keep to string! file]]
-]
-
-show-file: func [file [file! none!]] [
-    unless file [exit]
+    unless answer: ask-service reduce ['read-file file] [exit]
+    if file <> workbench/file [workbench/line: none]
     workbench/file: file
-    workbench/line: none
-    workbench/source: read-lines workbench/folder/:file
+    workbench/source: split replace/all answer/2 "^-" "    " #"^/"
     choose-row 'files index? find workbench/files file
     show-source
 ]
 
-read-lines: func [file [file!]] [
-    any [attempt [split replace/all read/string file "^-" "    " #"^/"] copy []]
-]
-
-note-files: func ["Returns each script with when it was saved and its size."] [
-    collect [
-        foreach file workbench/files [
-            keep file
-            keep/only attempt [query workbench/folder/:file [date size]]
-        ]
-    ]
-]
-
-watch-files: func ["Shows what was saved, added or deleted since the last time." /local before] [
-    unless workbench/folder [exit]
-    before: workbench/seen
-    find-files
-    workbench/seen: note-files
-    if before = workbench/seen [exit]
+watch-files: does [
+    service/watch-files
+    unless workbench/files-changed? [exit]
+    workbench/files-changed?: false
     if is-chosen 'test-on-save [start-tests]
-    show-list 'files collect [foreach file workbench/files [keep to string! file]]
-    unless find workbench/files workbench/file [
-        show-file find-entry
-        exit
-    ]
-    choose-row 'files index? find workbench/files workbench/file
-    workbench/source: read-lines workbench/folder/(workbench/file)
-    show-source
+    show-file either find workbench/files workbench/file [workbench/file] [find-entry]
 ]
 
 digit-wide-space: #"^(2007)"
@@ -284,18 +261,11 @@ choose-java: func [/local home] [
     workbench/java: find-java
     if workbench/java [return workbench/java]
     say-line ajoin ["The dev tools need a JDK of " oldest-java " or later, and none was found. Choose its folder."]
-    if home: ask-for-folder "Where is the JDK?" [
-        home: dirize home
-        foreach each reduce [home join home %Contents/Home/] [
-            if all [read-java-version each oldest-java <= read-java-version each] [
-                settings/java: each
-                keep-settings
-                return workbench/java: each
-            ]
-        ]
-        tell-user ajoin [to-local-file home " is not a JDK of " oldest-java " or later."]
-    ]
-    none
+    if all [
+        home: ask-for-folder "Where is the JDK?"
+        ask-service reduce ['set-java dirize clean-path home]
+    ] [workbench/java: find-java]
+    workbench/java
 ]
 
 has-tools: does [
@@ -823,7 +793,7 @@ choose-file: func [number [integer! none!]] [
 ]
 
 open-recent: func [number [integer! none!]] [
-    if number [open-app pick settings/folders number]
+    if number [open-app workbench/recent/:number/1]
 ]
 
 ask-to-open: func [/local folder] [
@@ -904,13 +874,16 @@ open-window: func [given-tools [file! none!]] [
     make-parts
     show-ai-settings
     bring-back-breakpoints
-    show-recent
-    unless empty? settings/folders [open-app first settings/folders]
+    workbench/client: service/connect "Window" 'all :receive-message
+    unless empty? workbench/recent [open-recent 1]
 ]
 
 take-turn: func ["Handles what has happened in the window, the command and the debugger."] [
     wait [gui-event-port 0.1]
-    unless is-shown workbench/window [workbench/is-open: false]
+    unless is-shown workbench/window [
+        workbench/is-open: false
+        service/disconnect workbench/client
+    ]
     unless is-shown workbench/dialog [workbench/dialog: none]
     if workbench/is-open [
         look-at-command

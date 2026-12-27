@@ -1,6 +1,8 @@
 Rebol [title: "The dev tools' service"]
 
 do %messages.reb
+do %tools.reb
+do %files.reb
 
 service: make object! [
     clients: copy []
@@ -25,7 +27,7 @@ service: make object! [
         append clients client
         client/send reduce ['service-version 'release release 'messages messages/version]
         client/send reduce ['permissions either block? permissions [copy permissions] [permissions]]
-        client/send copy/deep [recent-apps []]
+        client/send app-files/recent-apps
         client/send copy [current-app none]
         client
     ]
@@ -50,6 +52,73 @@ service: make object! [
         clear clients
     ]
 
+    notify-clients: func [app message] [
+        foreach client copy clients [
+            if any [none? app same? app client/current-app] [client/send copy/deep message]
+        ]
+    ]
+
+    open-app: func [client path /local app result] [
+        app: app-files/open-folder path
+        if string? app [return app]
+        result: app-files/update-history app/folder true
+        if string? result [return result]
+        client/current-app: app
+        notify-clients none app-files/recent-apps
+        client/send copy/deep app-files/current-app app
+        client/send copy/deep app-files/scripts app
+        true
+    ]
+
+    watch-files: func [/local before after changed listed declared] [
+        foreach app app-files/opened [
+            before: app/files
+            after: app-files/scan app/folder
+            if strict-equal? before after [continue]
+            listed: app-files/scripts app
+            app/files: after
+            changed: collect [
+                foreach [file details] after [
+                    unless equal? details select/case/skip before file 2 [keep file]
+                ]
+                foreach [file details] before [unless find/case/skip after file 2 [keep file]]
+            ]
+            if find changed %app.reb [
+                if declared: app-files/declaration app/folder [
+                    app-files/read-declaration app declared
+                    notify-clients app app-files/current-app app
+                ]
+                notify-clients none app-files/recent-apps
+            ]
+            unless strict-equal? listed app-files/scripts app [
+                notify-clients app app-files/scripts app
+            ]
+            foreach file changed [notify-clients app reduce ['file-saved file]]
+        ]
+    ]
+
+    perform-request: func [client request /local result] [
+        switch/default request/2 [
+            list-dir [
+                result: app-files/list-directory request/3
+                either string? result [result] [reduce [result]]
+            ]
+            open-app [open-app client request/3]
+            leave-app [
+                client/current-app: none
+                client/send copy [current-app none]
+                true
+            ]
+            forget-app [
+                result: app-files/update-history dirize clean-path request/3 false
+                if true? result [notify-clients none app-files/recent-apps]
+                result
+            ]
+            read-file [app-files/read-file client/current-app request/3]
+            set-java [app-files/set-java request/3]
+        ] [ajoin [request/2 " is not available yet"]]
+    ]
+
     take-message: func [
         client [object!]
         text [string! binary!]
@@ -68,8 +137,12 @@ service: make object! [
             string? ability [ability]
             not can-request? client ability [ajoin [name " requires " ability " permission"]]
             name = 'stop-service [stop-service client number exit]
-            true [ajoin [name " is not available yet"]]
+            true [perform-request client request]
         ]
-        client/send reduce [number 'failed 'reason reason]
+        either string? reason [
+            client/send reduce [number 'failed 'reason reason]
+        ] [
+            client/send append reduce [number 'succeeded] either block? reason [reason] [[]]
+        ]
     ]
 ]

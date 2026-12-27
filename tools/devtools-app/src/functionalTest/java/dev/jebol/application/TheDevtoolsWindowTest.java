@@ -68,6 +68,30 @@ class TheDevtoolsWindowTest {
     }
 
     @Test
+    @DisplayName("the window opens and reads the selected script through its service connection")
+    void theWindowUsesTheService() {
+        assertThat(app.answerTo("""
+                requests: copy []
+                original: :service/take-message
+                service/take-message: func [client text /local request] [
+                    request: messages/read-message text
+                    append/only requests next request
+                    either request/2 = 'read-file [
+                        client/send reduce [request/1 'succeeded 'text "from the service"]
+                    ] [
+                        original client text
+                    ]
+                ]
+                open-app %mine/
+                all [
+                    equal? first requests reduce ['open-app clean-path %mine/]
+                    equal? second requests [read-file %start.reb]
+                    equal? workbench/source ["from the service"]
+                ]
+                """)).isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("the source, the calls, the values and the output are in the fixed-width font")
     void codeIsInTheFixedWidthFont() {
         for (String list : List.of("source", "calls", "values", "output")) {
@@ -290,6 +314,22 @@ class TheDevtoolsWindowTest {
 
         assertThat(app.answerTo("mold workbench/files")).contains("new.reb").doesNotContain("more.reb");
         assertThat(app.answerTo("workbench/file")).isEqualTo("%start.reb");
+    }
+
+    @Test
+    @DisplayName("the window clears its source when all the scripts disappear")
+    void clearsDeletedSource() throws IOException {
+        app.answerTo("""
+                open-app %mine/
+                """);
+        Path mine = scratch.resolve("mine");
+        Files.delete(mine.resolve("start.reb"));
+        Files.delete(mine.resolve("app.reb"));
+        Files.delete(mine.resolve("lib/more.reb"));
+        assertThat(app.answerTo("""
+                watch-files
+                all [empty? workbench/files none? workbench/file empty? workbench/source]
+                """)).isEqualTo("#(true)");
     }
 
     @Test

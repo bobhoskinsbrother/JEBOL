@@ -1,11 +1,15 @@
 package dev.jebol.application;
 
+import dev.jebol.testing.RunsOn;
+import dev.jebol.testing.TestTarget;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,7 +23,19 @@ class TheServiceChecksItsClientsRequestsTest {
     private TheDevtoolsApp app;
 
     @BeforeEach
-    void startService() {
+    void startService() throws IOException {
+        Path notes = Files.createDirectories(scratch.resolve("apps/notes"));
+        Files.writeString(notes.resolve("app.reb"), """
+                title: "Notes"
+                entry: %start.reb
+                platforms: [mac web]
+                """);
+        Files.writeString(notes.resolve("start.reb"), "one");
+        Files.writeString(Files.createDirectories(notes.resolve("build")).resolve("made.reb"), "ignored");
+        Path other = Files.createDirectories(scratch.resolve("apps/other"));
+        Files.writeString(other.resolve("app.reb"), "title: {Other}");
+        Files.writeString(other.resolve("main.reb"), "two");
+        Files.writeString(scratch.resolve("apps/info.txt"), "outside");
         app = TheDevtoolsApp.copiedInto(scratch).load("service.reb");
         app.answerTo("""
                 owner-inbox: copy []
@@ -41,6 +57,9 @@ class TheServiceChecksItsClientsRequestsTest {
                     request-name: either word? request/2 [request/2] ['unknown]
                     service/take-message client messages/write-message request
                 ]
+                notes: dirize clean-path %apps/notes/
+                other: dirize clean-path %apps/other/
+                open-notes: func [client] [submit client reduce [1 'open-app notes]]
                 """);
     }
 
@@ -150,6 +169,189 @@ class TheServiceChecksItsClientsRequestsTest {
                         [service-stopped reason {stop-service was requested}]
                     ]
                     equal? llm-inbox reduce [owner-inbox/2]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a directory lists its immediate files and identifies app folders by title")
+    void listsDirectory() {
+        assertTrue("""
+                submit owner-client reduce [7 'list-dir dirize clean-path %apps/]
+                equal? last owner-inbox [7 succeeded [[%info.txt] [%notes/ app "Notes"] [%other/ app "Other"]]]
+                """);
+    }
+
+    @Test
+    @DisplayName("opening reports the declaration and scripts before success, leaving build output out")
+    void opensAnApp() {
+        assertTrue("""
+                clear owner-inbox
+                open-notes owner-client
+                all [
+                    find/only owner-inbox reduce ['current-app notes 'title "Notes" 'entry %start.reb 'platforms [mac web]]
+                    find/only owner-inbox [script-files [%app.reb %start.reb]]
+                    equal? last owner-inbox [1 succeeded]
+                    equal? last llm-inbox reduce ['recent-apps reduce [reduce [notes "Notes"]]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("an unsuccessful open keeps the selection and leaving one app preserves another client's app")
+    void independentSelections() {
+        assertTrue("""
+                open-notes owner-client
+                submit llm-client reduce [2 'open-app other]
+                clear owner-inbox
+                clear llm-inbox
+                submit owner-client reduce [3 'open-app clean-path %apps/]
+                submit owner-client [4 read-file %start.reb]
+                submit owner-client [5 leave-app]
+                submit owner-client [6 read-file %start.reb]
+                submit llm-client [7 read-file %main.reb]
+                all [
+                    owner-inbox/1/2 = 'failed
+                    equal? owner-inbox/2 [4 succeeded text "one"]
+                    equal? owner-inbox/3 [current-app none]
+                    equal? owner-inbox/4 [5 succeeded]
+                    owner-inbox/5/2 = 'failed
+                    equal? llm-inbox [[7 succeeded text "two"]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("forgetting removes an app from everyone's recent list and leaves its files open")
+    void forgetsOnlyHistory() {
+        assertTrue("""
+                open-notes llm-client
+                clear llm-inbox
+                submit owner-client reduce [8 'forget-app notes]
+                submit llm-client [9 read-file %start.reb]
+                all [
+                    equal? last owner-inbox [8 succeeded]
+                    equal? llm-inbox [[recent-apps []] [9 succeeded text "one"]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("the service refuses absolute paths and parent traversal even when they lead back inside")
+    void refusesPathsOutsideTheApp() {
+        assertTrue("""
+                open-notes llm-client
+                clear llm-inbox
+                submit llm-client [10 read-file %../info.txt]
+                submit llm-client reduce [11 'read-file notes/start.reb]
+                submit llm-client [12 read-file %../notes/start.reb]
+                submit llm-client [13 read-file %start.reb]
+                all [
+                    4 = length? llm-inbox
+                    parse llm-inbox [3 into [integer! 'failed 'reason string!] skip]
+                    equal? last llm-inbox [13 succeeded text "one"]
+                ]
+                """);
+    }
+
+    @Test
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC},
+            because = "creating symbolic links on Windows needs privileges the test user may lack")
+    @DisplayName("a linked file and a linked folder cannot expose files outside the app")
+    void refusesEscapingLinks() throws IOException {
+        Path notes = scratch.resolve("apps/notes");
+        Files.createSymbolicLink(notes.resolve("link.reb"), Path.of("../other/main.reb"));
+        Files.createSymbolicLink(notes.resolve("lib"), Path.of("../other"));
+        assertTrue("""
+                clear llm-inbox
+                open-notes llm-client
+                submit llm-client [2 read-file %link.reb]
+                submit llm-client [3 read-file %lib/main.reb]
+                all [
+                    find/only llm-inbox [script-files [%app.reb %start.reb]]
+                    parse skip tail llm-inbox -3 [into [integer! 'succeeded] 2 into [integer! 'failed 'reason string!]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a save reaches both viewers once and stops reaching a client that switches apps")
+    void reportsSaves() throws IOException {
+        app.answerTo("""
+                open-notes owner-client
+                open-notes llm-client
+                clear owner-inbox
+                clear llm-inbox
+                """);
+        Files.writeString(scratch.resolve("apps/notes/start.reb"), "changed");
+        assertTrue("""
+                service/watch-files
+                service/watch-files
+                all [
+                    equal? owner-inbox [[file-saved %start.reb]]
+                    equal? llm-inbox owner-inbox
+                ]
+                """);
+        app.answerTo("""
+                submit llm-client reduce [2 'open-app other]
+                clear owner-inbox
+                clear llm-inbox
+                """);
+        Files.writeString(scratch.resolve("apps/notes/new.r3"), "changed");
+        assertTrue("""
+                service/watch-files
+                all [
+                    empty? llm-inbox
+                    find/only owner-inbox [script-files [%app.reb %new.r3 %start.reb]]
+                    find/only owner-inbox [file-saved %new.r3]
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a declaration change reaches current viewers and clients opening the same app later")
+    void refreshesTheDeclaration() throws IOException {
+        app.answerTo("""
+                open-notes owner-client
+                clear owner-inbox
+                """);
+        Files.writeString(scratch.resolve("apps/notes/app.reb"), """
+                title: "Next"
+                entry: %next.reb
+                platforms: [linux]
+                """);
+        assertTrue("""
+                expected: reduce ['current-app notes 'title "Next" 'entry %next.reb 'platforms [linux]]
+                service/watch-files
+                updated: copy owner-inbox
+                open-notes llm-client
+                all [
+                    find/only updated expected
+                    find/only llm-inbox expected
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("set-java remembers a JDK and rejects a replacement without jpackage")
+    void setsJava() throws IOException {
+        Path home = Files.createDirectories(scratch.resolve("jdk"));
+        Files.writeString(home.resolve("release"), """
+                JAVA_VERSION="25.0.1"
+                """);
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        Files.createFile(bin.resolve("jpackage"));
+        Files.createFile(bin.resolve("jpackage.exe"));
+        assertTrue("""
+                clear owner-inbox
+                submit owner-client reduce [14 'set-java clean-path %jdk/]
+                submit owner-client reduce [15 'set-java notes]
+                all [
+                    equal? owner-inbox/1 [14 succeeded]
+                    owner-inbox/2/2 = 'failed
+                    equal? settings/java clean-path %jdk/
                 ]
                 """);
     }

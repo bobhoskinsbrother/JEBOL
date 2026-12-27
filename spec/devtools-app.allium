@@ -28,7 +28,7 @@ enum DebuggerStatus { away | going_on | stopped }
 -- Entities
 ------------------------------------------------------------
 
--- One window of the dev tools, with the folder of the app that is open in it.
+-- Each client has its own selection. The window is an owner client.
 entity Workbench {
     app_folder: String?
     java_home: String?
@@ -73,6 +73,38 @@ entity WindowBreakpoint {
 -- The app that is open
 ------------------------------------------------------------
 
+rule AConnectionStartsWithTheProtocolAndNoApp {
+    when: ClientConnected(workbench)
+
+    ensures: workbench.app_folder = null
+    ensures: sends_version_permissions_recent_apps_and_current_app_in_order(workbench)
+}
+
+rule OnlyAnAllowedRequestCanDoWork {
+    when: MessageReceived(workbench, text)
+    requires: not is_one_valid_authorised_request(workbench, text)
+
+    ensures: nothing_in_the_message_is_evaluated(text)
+    ensures: answers_failure_with_its_number_or_rejects_an_unnumbered_message(workbench, text)
+    ensures: no_operation_is_started(workbench)
+}
+
+rule OnlyTheOwnerCanStopTheService {
+    when: ServiceStopRequested(workbench)
+    requires: is_owner(workbench)
+
+    ensures: all_apps_are_stopped()
+    ensures: the_owner_receives_success_before_every_client_receives_its_last_event(workbench)
+    ensures: no_further_messages_are_sent()
+}
+
+rule ADirectoryListingIdentifiesApps {
+    when: DirectoryRequested(workbench, folder)
+    requires: is_owner(workbench)
+
+    ensures: lists_immediate_files_and_folders_with_app_titles(workbench, folder)
+}
+
 -- An app's folder is one with app.reb in it, as the commands have it.
 rule AnAppIsOpenedByItsFolder {
     when: FolderChosen(workbench, folder)
@@ -80,6 +112,10 @@ rule AnAppIsOpenedByItsFolder {
 
     ensures: workbench.app_folder = folder
     ensures: is_remembered_first(workbench, folder)
+    ensures: the_latest_eight_distinct_apps_are_shared_by_all_clients(workbench.remembered_folders)
+    ensures: the_client_receives_the_declaration_and_sorted_scripts(workbench, folder)
+    ensures: clients_of_the_same_folder_share_one_app(folder)
+    ensures: other_clients_keep_their_selection(workbench)
 }
 
 rule AFolderThatIsNoAppIsNotOpened {
@@ -87,6 +123,67 @@ rule AFolderThatIsNoAppIsNotOpened {
     requires: not has_a_declaration(folder)
 
     ensures: the_window_says_there_is_no_declaration_in(folder)
+    ensures: the_previous_app_and_history_are_kept(workbench)
+}
+
+rule LeavingAnAppOnlyClearsTheSelection {
+    when: AppLeft(workbench)
+
+    ensures: workbench.app_folder = null
+    ensures: running_apps_and_other_selections_are_unchanged(workbench)
+}
+
+rule ForgettingAnAppOnlyChangesHistory {
+    when: AppForgotten(workbench, folder)
+    requires: is_owner(workbench)
+
+    ensures: all_clients_receive_history_without(folder)
+    ensures: the_folder_and_open_apps_are_unchanged(folder)
+}
+
+rule AClientCanReadItsAppsFiles {
+    when: FileRequested(workbench, path)
+    requires: is_relative_and_resolves_inside_current_app(workbench, path)
+
+    ensures: returns_current_file_text_or_a_read_failure(workbench, path)
+}
+
+rule AReadCannotEscapeTheApp {
+    when: FileRequested(workbench, path)
+    requires: not is_relative_and_resolves_inside_current_app(workbench, path)
+
+    ensures: absolute_paths_parent_traversal_and_escaping_links_are_refused_without_reading(workbench, path)
+}
+
+rule EachSaveIsReportedOnlyToClientsOfThatApp {
+    when: AppScriptsChanged(folder, paths)
+
+    ensures: only_clients_with_that_app_receive_the_changed_paths(folder, paths)
+    ensures: additions_and_deletions_refresh_the_script_list(folder)
+    ensures: script_discovery_skips_build_metadata_dependencies_and_escaping_links(folder)
+}
+
+rule AChangedDeclarationUpdatesTheCurrentApp {
+    when: AppScriptsChanged(folder, paths)
+    requires: includes_declaration(paths)
+    requires: has_a_declaration(folder)
+
+    ensures: all_viewers_receive_the_new_title_entry_and_platforms(folder)
+    ensures: opening_again_reads_the_latest_declaration(folder)
+}
+
+rule AWindowWithNoScriptsClearsItsSource {
+    when: ScriptsChanged(workbench)
+    requires: no_scripts_remain(workbench.app_folder)
+
+    ensures: no_file_or_source_is_shown(workbench)
+}
+
+rule OnlyAUsableJdkIsRemembered {
+    when: JavaHomeChosen(workbench, folder)
+    requires: is_owner(workbench)
+
+    ensures: saves_jdk_25_or_later_with_jpackage_or_preserves_the_previous_choice(workbench, folder)
 }
 
 -- A new app is the one to work on, so it is opened as soon as it is written.
@@ -386,6 +483,15 @@ surface TheWindow {
     facing workbench: Workbench
 
     provides:
+        ClientConnected(workbench)
+        MessageReceived(workbench, text)
+        ServiceStopRequested(workbench)
+        DirectoryRequested(workbench, folder)
+        AppLeft(workbench)
+        AppForgotten(workbench, folder)
+        FileRequested(workbench, path)
+        AppScriptsChanged(folder, paths)
+        JavaHomeChosen(workbench, folder)
         WindowOpened(workbench)
         WindowClosed(workbench)
         FolderChosen(workbench, folder)
