@@ -118,6 +118,8 @@ make-package-words: func [asked [map!] /local words] [
 
 make-test-words: func [asked [map!] /local words] [
     words: reduce ["test" "--results" to-local-file asked/results]
+    if asked/file [append words reduce ["--file" to-local-file asked/file]]
+    add-value words "--name" asked/name
     switch asked/place [
         page browser [append words "--web"]
         android [append words "--android"]
@@ -157,7 +159,7 @@ write-command-line: func ["What would be typed in a terminal." words [block!] /l
     line
 ]
 
-command: make object! [
+jar-command: make object! [
     name: %devtools-command
     process: none
     folder: none
@@ -224,5 +226,4 @@ command: make object! [
     ]
 ]
 
-tests-command: make command [name: %devtools-tests]
-ai-command: make command [name: %devtools-ai]
+ai-command: make jar-command [name: %devtools-ai]

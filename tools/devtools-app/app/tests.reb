@@ -1,64 +1,59 @@
 Rebol [title: "The app's tests, as the window lists them"]
 
-results-file: own-folder/devtools-tests/results.json
-
 testing: make object! [
-    printed: copy ""
+    running?: false
     outcomes: copy []
     is-wanted-again: false
 ]
 
-start-tests: does [
+start-tests: func [/local request device] [
     unless has-app [exit]
-    if tests-command/is-running [
-        testing/is-wanted-again: true
-        exit
-    ]
-    unless has-tools [exit]
-    if exists? results-file [delete results-file]
-    clear testing/printed
-    clear testing/outcomes
-    tests-command/start workbench/java workbench/tools make-test-words make map! reduce [
-        'folder workbench/folder
-        'results results-file
-        'place either debugger/connection ['window] [chosen-place]
-        'device either debugger/connection [none] [get-face face-of 'device]
-    ]
-    show-list 'test-list copy ["Running the tests"]
+    if testing/running? [testing/is-wanted-again: true exit]
+    request: reduce ['run-tests 'place either debugger/connection ['window] [chosen-place]]
+    device: trim copy get-face face-of 'device
+    unless any [debugger/connection empty? device] [append request reduce ['device device]]
+    send-command request
 ]
 
 stop-tests: does [
-    if tests-command/is-running [
-        testing/is-wanted-again: false
-        tests-command/stop
-        show-list 'test-list copy ["Stopped"]
-    ]
+    testing/is-wanted-again: false
+    if testing/running? [send-command [stop-tests]]
 ]
 
-look-at-tests: does [
-    unless tests-command/is-running [exit]
-    append testing/printed tests-command/look
-    unless tests-command/ended [exit]
-    show-results
+finish-tests: func [reason] [
+    testing/running?: false
+    if reason [show-list 'test-list split trim strip-escapes copy reason #"^/"]
     if testing/is-wanted-again [
         testing/is-wanted-again: false
         start-tests
     ]
 ]
 
-show-results: func [/local result] [
-    result: attempt [decode 'json read/string results-file]
-    unless result [
-        show-list 'test-list split trim strip-escapes copy testing/printed #"^/"
-        exit
-    ]
-    append testing/outcomes result/tests
-    show-list 'test-list collect [
-        keep ajoin [
-            result/passed " passed, " result/failed " failed"
-            either empty? result/notRun [""] [ajoin [", " length? result/notRun " not run"]]
+show-test-event: func [event /local result] [
+    switch event/1 [
+        tests-started [
+            testing/running?: true
+            clear testing/outcomes
+            show-list 'test-list copy ["Running the tests"]
         ]
-        foreach test testing/outcomes [keep describe-test test]
+        test-passed test-failed [
+            result: make map! reduce ['file form event/2 'name event/4 'passed event/1 = 'test-passed]
+            unless result/passed [
+                result/why: event/6
+                result/line: event/8
+            ]
+            append testing/outcomes result
+        ]
+        tests-finished [
+            testing/running?: false
+            show-list 'test-list collect [
+                keep ajoin [
+                    event/3 " passed, " event/5 " failed"
+                    either zero? event/7 [""] [ajoin [", " event/7 " not run"]]
+                ]
+                foreach test testing/outcomes [keep describe-test test]
+            ]
+        ]
     ]
 ]
 

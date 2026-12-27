@@ -25,10 +25,11 @@ class TheWindowSharesTheAppTest {
             ended-processes: copy []
             connected-to: copy []
             calls-asked: 0
-            tests-command/start: func [java tools words] [
+            commands/launch: func [job words] [
                 append/only tests-started words
-                tests-command/process: 1
-                tests-command/ended: none
+                tests-command: job
+                results-file: job/results
+                job/process: 1
             ]
             ai-command/start: func [java tools words] [
                 append/only ai-started words
@@ -41,7 +42,7 @@ class TheWindowSharesTheAppTest {
                     tests-command/ended: (status)
                     copy (printed)
                 ]
-                look-at-tests
+                commands/poll
             ]
             end-ai-with: func [printed] [
                 ai-command/look: does compose [
@@ -168,8 +169,8 @@ class TheWindowSharesTheAppTest {
     void doesNotJoinItsOwn() throws IOException {
         noteAnOpenApp(4321, 77);
 
-        app.answerTo("command/process: 1  look-for-open-app  command/process: none");
-        app.answerTo("tests-command/process: 1  look-for-open-app  tests-command/process: none");
+        app.answerTo("workbench/running?: true  look-for-open-app  workbench/running?: false");
+        app.answerTo("testing/running?: true  look-for-open-app  testing/running?: false");
 
         assertThat(app.answerTo("connected-to")).isEqualTo("[]");
     }

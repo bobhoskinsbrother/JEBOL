@@ -196,7 +196,6 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 | | Part | Requests | Where that work is today |
 | --- | --- | --- | --- |
-| c | Commands, each a process of `jebol-devtools.jar` | `create-app` `run-app` `restart-app` `stop-app` `package-app` `package-release` `stop-packaging` `run-tests` `stop-tests` | `window.reb`: `start-command`, `look-at-command`. `tests.reb`. `tools.reb`: `make-run-words` and those beside it |
 | d | The debugger, and `get-app-status` with its waiting | all those of Debugging | `debug.reb`, which stays the service's line to the app. `StoppedApp` and `AppInHand` have the waiting |
 | e | What this session changed | `get-changes` `start-session` | nowhere |
 | f | The editor, and the LLM's permissions | `open-in-editor` `set-editor` `allow-llm` `block-llm` | `together.reb`, and `ai` in `DevtoolsCommand` |
@@ -205,9 +204,11 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 What to know before each:
 
-- **c. Two clients can have two apps open.** Keep each app's commands and output on its
-  object in `files.reb`. Give each kind of command its own process so packaging can run
-  alongside the app. In d, give each app its own debugger and breakpoints too.
+- **d. Two clients can have two apps open.** Give each app in `files.reb` its own debugger
+  and breakpoints. Move the connection from `show-run-output` in the window to the service.
+  Use the debugger to apply `pause-on-errors` at launch and answer `run-app`, `restart-app`
+  and `get-app-status` on pause, exit, user input, requested output or timeout. Keep an
+  output position per client. `commands.reb` currently sees only process output and exit.
 - **d. The debugger has no "run to this line".** Set a breakpoint there for the service
   alone, continue, and clear it at the next pause, wherever that is. It is never in
   `breakpoints`, and one the user already has at that line stays. The steps are the debugger's
@@ -236,7 +237,7 @@ What to know before each:
   has moved, `open.json` and `look-for-open-app` go.
 
 The checks: `./gradlew publishJebol`, then `./gradlew -p tools :devtools-app:functionalTests`,
-and `:devtools:endToEndTests` for h. Processes, paths and git differ by system, so c, e and g
+and `:devtools:endToEndTests` for h. Processes, paths and git differ by system, so e and g
 are run with `ci try-windows` and `ci try-mac` before they are pushed.
 
 For the owner, when next here: is the hour right, after which an unused service stops? And

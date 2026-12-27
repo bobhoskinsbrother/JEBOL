@@ -1,0 +1,267 @@
+Rebol [title: "The service's commands"]
+
+commands: make object! [
+    active: copy []
+    sequence: 0
+    java: none
+    tools: none
+
+    find-job: func [folder kind] [
+        foreach job active [
+            if all [job/kind = kind strict-equal? job/target folder] [return job]
+        ]
+        none
+    ]
+
+    send-state: func [client app] [
+        if app/state/1 <> 'idle [
+            client/send head insert copy/deep app/state 'app-state
+            unless empty? app/output [client/send reduce ['app-output-printed copy app/output]]
+        ]
+        if find-job app/folder 'package [client/send copy [packaging-started]]
+        if find-job app/folder 'test [client/send copy [tests-started]]
+    ]
+
+    launch: func [job words] [
+        unless java [java: find-java]
+        unless tools [tools: find-tools none]
+        unless java [cause-error 'user 'message "Choose a JDK first."]
+        unless tools [cause-error 'user 'message "Cannot find jebol-devtools.jar."]
+        job/start java tools words
+    ]
+
+    options-for: func [args /local options key] [
+        options: make map! []
+        while [not tail? args] [
+            key: first args
+            args: next args
+            either key = 'as-service [
+                options/service: true
+            ] [
+                put options key first args
+                args: next args
+            ]
+        ]
+        options
+    ]
+
+    words-for: func [job options /local asked] [
+        asked: copy options
+        asked/folder: job/target
+        asked/platforms: collect [
+            foreach platform any [options/platforms []] [keep join "--" form platform]
+        ]
+        switch job/kind [
+            new [make-new-words asked]
+            run [
+                asked/debugged: true
+                if asked/port [asked/port: form asked/port]
+                make-run-words asked
+            ]
+            package [make-package-words asked]
+            test [
+                asked/results: job/results
+                make-test-words asked
+            ]
+        ]
+    ]
+
+    set-state: func [app state] [
+        app/state: state
+        service/notify-clients app head insert copy state 'app-state
+    ]
+
+    run-state: func [options state /local result] [
+        result: reduce [state 'place any [options/place 'window]]
+        if options/device [append result reduce ['device options/device]]
+        result
+    ]
+
+    submit: func [client request /local app target kind options previous job words problem] [
+        app: client/current-app
+        either request/2 = 'create-app [
+            target: dirize clean-path request/3
+            kind: 'new
+            options: options-for skip request 3
+        ] [
+            unless app [return "Open an app first."]
+            target: app/folder
+            options: options-for skip request 2
+            kind: switch request/2 [
+                run-app restart-app stop-app ['run]
+                run-tests stop-tests ['test]
+                package-app package-release stop-packaging ['package]
+            ]
+        ]
+        previous: find-job target kind
+        if find [stop-app stop-tests stop-packaging] request/2 [
+            if previous [cancel previous "Stopped"]
+            return true
+        ]
+        either request/2 = 'restart-app [
+            unless app/run-options [return "Run the app first."]
+            options: make map! append to block! app/run-options to block! options
+            if previous [cancel previous "Restarted"]
+        ] [
+            if previous [
+                return switch kind [
+                    package ["Packaging is already running."]
+                    run ["The app is already running."]
+                    test ["The tests are already running."]
+                    new ["This app is already being created."]
+                ]
+            ]
+        ]
+        if request/2 = 'package-release [options/release: true]
+        sequence: sequence + 1
+        job: make jar-command [
+            target: none kind: none app: none client: none number: none
+            options: none deadline: none results: none
+            printed: copy "" packages: copy []
+        ]
+        job/name: to file! ajoin ["devtools-" kind "-" sequence]
+        job/target: target
+        job/kind: kind
+        job/app: app
+        job/client: client
+        job/number: request/1
+        job/options: options
+        job/results: join dirize join own-folder job/name %results.json
+        if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
+        if any [options/timeout kind = 'run] [
+            job/deadline: now/precise + to time! any [options/timeout 3]
+        ]
+        if error? problem: try [
+            if all [kind = 'test exists? job/results] [delete job/results]
+            words: words-for job options
+            launch job words
+        ] [return form problem]
+        append active job
+        switch kind [
+            run [
+                app/run-options: copy options
+                remove/key app/run-options 'timeout
+                remove/key app/run-options 'until-output
+                clear app/output
+                set-state app run-state options 'starting
+                service/notify-clients app reduce ['app-output-printed join write-command-line words newline]
+            ]
+            package [
+                service/notify-clients app [packaging-started]
+                service/notify-clients app reduce ['packaging-output-printed join write-command-line words newline]
+            ]
+            test [service/notify-clients app [tests-started]]
+        ]
+        'pending
+    ]
+
+    reply: func [job result] [
+        if job/number [
+            service/answer job/client job/number result
+            job/number: none
+        ]
+    ]
+
+    report-status: func [job] [
+        reply job reduce ['app-state copy job/app/state 'output copy job/app/output 'load-problems copy []]
+    ]
+
+    report-tests: func [job /local report event totals] [
+        report: attempt [decode 'json read/string job/results]
+        unless report [return any [all [not empty? job/printed job/printed] "No test report was written."]]
+        foreach test report/tests [
+            event: reduce [either test/passed ['test-passed] ['test-failed] to-rebol-file test/file 'name test/name]
+            unless test/passed [
+                append event reduce ['reason test/why]
+                if test/line [append event reduce ['line test/line]]
+            ]
+            service/notify-clients job/app event
+        ]
+        totals: reduce ['passed report/passed 'failed report/failed 'skipped length? report/notRun]
+        service/notify-clients job/app head insert copy totals 'tests-finished
+        totals
+    ]
+
+    report-package: func [job line /local path platform] [
+        unless parse line ["made " opt "the site in " copy path to end] [exit]
+        path: to-rebol-file path
+        unless find/match/case path job/target [exit]
+        path: copy skip path length? job/target
+        platform: third split form path "/"
+        unless platform [exit]
+        if platform = "macos" [platform: "mac"]
+        unless find ["linux" "mac" "windows" "web" "android" "ios"] platform [exit]
+        platform: to word! platform
+        append job/packages reduce [platform path]
+        service/notify-clients job/app reduce ['package-created platform path]
+    ]
+
+    output: func [job text] [
+        append job/printed text
+        switch job/kind [
+            new [
+                if find/same service/clients job/client [job/client/send reduce ['app-output-printed text]]
+            ]
+            run [
+                append job/app/output text
+                service/notify-clients job/app reduce ['app-output-printed text]
+            ]
+            package [
+                service/notify-clients job/app reduce ['packaging-output-printed text]
+                foreach line split text newline [report-package job line]
+            ]
+        ]
+    ]
+
+    finish: func [job reason /local result] [
+        remove find/same active job
+        switch job/kind [
+            run [
+                set-state job/app reduce [either integer? job/ended [either zero? job/ended ['ended] ['failed]] ['ended]
+                    'reason any [reason "Done"]]
+                report-status job
+            ]
+            new [reply job any [reason reduce [job/target]]]
+            test [
+                result: either integer? job/ended [report-tests job] [reason]
+                if string? result [
+                    service/notify-clients job/app [tests-finished passed 0 failed 0 skipped 0]
+                ]
+                reply job result
+            ]
+            package [
+                service/notify-clients job/app [packaging-finished]
+                reply job any [reason reduce [job/packages]]
+            ]
+        ]
+    ]
+
+    cancel: func [job reason] [
+        job/stop
+        finish job reason
+    ]
+
+    stop-all: does [foreach job copy active [cancel job "Stopped"]]
+
+    poll: func [/local text expired] [
+        foreach job copy active [
+            text: job/look
+            unless empty? text [output job text]
+            expired: all [job/deadline now/precise >= job/deadline]
+            case [
+                job/ended [
+                    finish job either job/ended = 0 [none] [
+                        either empty? job/printed ["Command failed."] [job/printed]
+                    ]
+                ]
+                job/kind = 'run [
+                    if all [job/number any [expired all [job/options/until-output find job/printed job/options/until-output]]] [
+                        set-state job/app run-state job/options 'running
+                        report-status job
+                    ]
+                ]
+                expired [cancel job "Command timed out."]
+            ]
+        ]
+    ]
+]

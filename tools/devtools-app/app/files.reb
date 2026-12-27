@@ -101,7 +101,12 @@ app-files: make object! [
                 return existing
             ]
         ]
-        app: make object! [folder: none title: none entry: none platforms: none files: none]
+        app: make object! [
+            folder: none title: none entry: none platforms: none files: none
+            run-options: none
+            state: copy [idle]
+            output: copy ""
+        ]
         app/folder: folder
         read-declaration app declared
         app/files: scan folder

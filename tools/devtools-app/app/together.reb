@@ -29,8 +29,8 @@ name-note: func [note [map!]] [reduce [note/port note/process]]
 look-for-open-app: func ["Connects to the app if something else has it open." /local note] [
     if any [
         not workbench/folder
-        command/is-running
-        tests-command/is-running
+        workbench/running?
+        testing/running?
         debugger/connection
     ] [exit]
     unless note: read-note [exit]

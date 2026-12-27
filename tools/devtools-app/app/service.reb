@@ -3,6 +3,7 @@ Rebol [title: "The dev tools' service"]
 do %messages.reb
 do %tools.reb
 do %files.reb
+do %commands.reb
 
 service: make object! [
     clients: copy []
@@ -45,6 +46,7 @@ service: make object! [
 
     stop-service: func [client [object!] number [integer!] /local connected] [
         stopped?: true
+        commands/stop-all
         client/send reduce [number 'succeeded]
         foreach connected copy clients [
             connected/send copy/deep [service-stopped reason "stop-service was requested"]
@@ -67,6 +69,7 @@ service: make object! [
         notify-clients none app-files/recent-apps
         client/send copy/deep app-files/current-app app
         client/send copy/deep app-files/scripts app
+        commands/send-state client app
         true
     ]
 
@@ -116,7 +119,19 @@ service: make object! [
             ]
             read-file [app-files/read-file client/current-app request/3]
             set-java [app-files/set-java request/3]
+            create-app run-app restart-app stop-app package-app package-release stop-packaging run-tests stop-tests [
+                commands/submit client request
+            ]
         ] [ajoin [request/2 " is not available yet"]]
+    ]
+
+    answer: func [client number result] [
+        unless find/same clients client [exit]
+        either string? result [
+            client/send reduce [number 'failed 'reason result]
+        ] [
+            client/send append reduce [number 'succeeded] either block? result [result] [[]]
+        ]
     ]
 
     take-message: func [
@@ -139,10 +154,6 @@ service: make object! [
             name = 'stop-service [stop-service client number exit]
             true [perform-request client request]
         ]
-        either string? reason [
-            client/send reduce [number 'failed 'reason reason]
-        ] [
-            client/send append reduce [number 'succeeded] either block? reason [reason] [[]]
-        ]
+        unless reason = 'pending [answer client number reason]
     ]
 ]

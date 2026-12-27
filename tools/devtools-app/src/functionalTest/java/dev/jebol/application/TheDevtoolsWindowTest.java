@@ -20,15 +20,13 @@ class TheDevtoolsWindowTest {
             started: copy []
             workbench/java: %a-jdk/
             workbench/tools: %jebol-devtools.jar
-            command/start: func [java tools words] [
+            commands/launch: func [job words] [
                 append/only started words
-                command/process: 1
+                job/process: length? started
+                job/look: does [copy ""]
+                command: job
             ]
-            command/stop: does [
-                command/process: none
-                command/ended: 'stopped
-            ]
-            command/look: does [copy ""]
+            end-process: func [pid] []
             """;
 
     @TempDir
@@ -167,25 +165,45 @@ class TheDevtoolsWindowTest {
     }
 
     @Test
-    @DisplayName("one command runs at a time, and Stop makes room for the next")
-    void oneCommandRunsAtATime() {
-        app.answerTo("open-app %mine/  press 'run  press 'package");
-        assertThat(app.answerTo("length? started")).isEqualTo("1");
-        assertThat(app.answerTo("asked-of-user")).contains("One command runs at a time");
-
-        app.answerTo("press 'stop  press 'package");
+    @DisplayName("Run and Package can overlap, a second Package is refused and Stop ends only the run")
+    void runAndPackageOverlap() {
+        app.answerTo("""
+                open-app %mine/  press 'run  press 'package  press 'package
+                """);
         assertThat(app.answerTo("length? started")).isEqualTo("2");
+        assertThat(app.answerTo("asked-of-user")).contains("already");
+        assertThat(app.answerTo("""
+                press 'stop
+                length? commands/active
+                """)).isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("finishing a package after switching apps leaves the new app's status alone")
+    void aLateAnswerBelongsToThePreviousApp() throws IOException {
+        Files.writeString(Files.createDirectory(scratch.resolve("other")).resolve("app.reb"), "title: {Other}");
+        assertThat(app.answerTo("""
+                open-app %mine/
+                press 'package
+                open-app %other/
+                command/look: does [command/process: none command/ended: 0 copy ""]
+                commands/poll
+                get-face face-of 'status
+                """)).contains("Ready");
     }
 
     @Test
     @DisplayName("what a command prints is shown in whole lines, without a terminal's colours, and long lines are broken")
     void whatIsPrintedIsShown() {
         app.answerTo("""
-                command/process: 1
+                open-app %mine/
+                press 'run
+                clear workbench/printed
+                append workbench/printed copy ""
                 pieces: copy ["^(esc)[93mone^(esc)[0m^/tw" "o^/"]
                 append pieces join append/dup copy "" "x" 900 "^/"
                 command/look: does [any [take pieces copy ""]]
-                loop 3 [look-at-command]
+                loop 3 [commands/poll]
                 """);
 
         assertThat(app.answerTo("copy/part workbench/printed 2")).isEqualTo("""
@@ -196,10 +214,19 @@ class TheDevtoolsWindowTest {
     @Test
     @DisplayName("a command that ends with anything but zero is said to have failed, and one that ends with zero is done")
     void aFailureIsSaid() {
-        app.answerTo("command/process: 1  command/look: does [command/process: none command/ended: 1 copy {}]  look-at-command");
+        app.answerTo("""
+                open-app %mine/
+                press 'run
+                command/look: does [command/process: none command/ended: 1 copy {}]
+                commands/poll
+                """);
         assertThat(app.answerTo("get-face face-of 'status")).contains("Failed");
 
-        app.answerTo("command/process: 1  command/look: does [command/process: none command/ended: 0 copy {}]  look-at-command");
+        app.answerTo("""
+                press 'run
+                command/look: does [command/process: none command/ended: 0 copy {}]
+                commands/poll
+                """);
         assertThat(app.answerTo("get-face face-of 'status")).contains("Done");
     }
 
@@ -252,7 +279,7 @@ class TheDevtoolsWindowTest {
         app.answerTo("""
                 start-new clean-path %mine/ "Mine" "com.example.mine" ["--linux"]
                 command/look: does [command/process: none command/ended: 0 copy ""]
-                look-at-command
+                commands/poll
                 """);
 
         assertThat(app.answerTo("equal? workbench/folder clean-path %mine/")).isEqualTo("#(true)");

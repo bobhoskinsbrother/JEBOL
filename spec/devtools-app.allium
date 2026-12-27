@@ -20,7 +20,7 @@ use "./debug-adapter.allium" as adapter
 -- Enumerations
 ------------------------------------------------------------
 
-enum CommandKind { making_an_app | running | packaging }
+enum CommandKind { making_an_app | running | testing | packaging }
 
 enum DebuggerStatus { away | going_on | stopped }
 
@@ -35,9 +35,10 @@ entity Workbench {
     remembered_folders: List<String>
 }
 
--- One of the dev tools' commands the window started.
+-- A command belongs to the folder where it started, even after its client moves.
 entity StartedCommand {
     workbench: Workbench
+    folder: String
     kind: CommandKind
     status: running | finished | refused | stopped
     printed: String
@@ -225,23 +226,91 @@ rule AWindowWithNoJdkAsksForOne {
 rule ACommandIsTheOneThatWouldBeTyped {
     when: CommandAsked(workbench, kind, words)
     requires: workbench.java_home != null
-    requires: not is_running_one(workbench)
+    requires: not busy_for(target_folder(workbench, words), kind)
 
-    ensures: StartedCommand.created(workbench: workbench, kind: kind, status: running,
+    ensures: StartedCommand.created(workbench: workbench, folder: target_folder(workbench, words),
+        kind: kind, status: running,
         printed: command_line(workbench, words))
+    ensures: the_service_starts_the_jar_with_its_own_output_and_status_files(workbench, kind, words)
 }
 
-rule OneCommandRunsAtATime {
+rule ASecondCommandOfTheSameKindForTheSameAppIsRefused {
     when: CommandAsked(workbench, kind, words)
-    requires: is_running_one(workbench)
+    requires: busy_for(target_folder(workbench, words), kind)
 
-    ensures: the_window_says_one_is_running(workbench)
+    ensures: failure_answers_only_the_new_request(workbench, kind)
+    ensures: the_running_command_is_unchanged(workbench, kind)
+}
+
+rule ReturningToARunningAppRestoresItsState {
+    when: FolderChosen(workbench, folder)
+    requires: busy_for(folder, running)
+
+    ensures: the_client_receives_run_state_and_recent_output(workbench, folder)
+    ensures: no_second_run_starts(folder)
+}
+
+rule AnAnswerFollowsTheRequestWhenTheClientChangesApps {
+    when: CommandEnded(command, ended_with)
+    requires: command.folder != command.workbench.app_folder
+
+    ensures: only_the_original_request_is_answered(command)
+    ensures: the_selected_apps_status_and_results_are_unchanged(command.workbench)
+}
+
+rule AStoppedTestRunLetsAllViewersStartAgain {
+    when: StopAsked(command)
+    requires: command.kind = testing
+
+    ensures: every_viewer_is_told_the_tests_finished(command.folder)
+    ensures: the_stopped_request_fails_once(command)
+}
+
+rule RestartUsesThePreviousRunOptions {
+    when: RestartAsked(workbench)
+    requires: has_run_options(workbench.app_folder)
+
+    ensures: the_previous_run_has_ended(workbench.app_folder)
+    ensures: the_same_place_device_port_and_breakpoints_are_used(workbench.app_folder)
+}
+
+rule ATestReportGivesEachResultAndTheTotals {
+    when: ReportReceived(command, report)
+    requires: command.kind = testing
+
+    ensures: each_result_reaches_viewers_of(command.folder, report)
+    ensures: passed_failed_and_skipped_counts_answer_the_original_request(command, report)
+}
+
+rule APackageIsReportedWhenItIsMade {
+    when: PackageMade(command, platform, path)
+    requires: command.kind = packaging
+
+    ensures: viewers_receive_the_platform_and_path(command.folder, platform, path)
+    ensures: the_answer_includes_the_package(command, platform, path)
+}
+
+rule AReleaseNeedsOwnerPermission {
+    when: ReleaseAsked(workbench)
+    requires: not is_owner(workbench)
+
+    ensures: no_package_process_is_started(workbench)
+}
+
+rule AnExpiredTestOrPackageCommandStops {
+    when: DeadlineReached(command)
+    requires: command.kind = testing or command.kind = packaging
+    requires: command.status = running
+
+    ensures: StopAsked(command)
+    ensures: the_request_fails_with_a_timeout(command)
 }
 
 rule WhatACommandPrintsIsShown {
     when: CommandPrinted(command, text)
 
     ensures: command.printed = append(command.printed, text)
+    ensures: only_viewers_of_the_command_folder_receive_output(command.folder, text)
 }
 
 rule ACommandThatEndsWithZeroIsFinished {
@@ -268,13 +337,14 @@ rule StoppingACommandStopsItsApp {
 
     ensures: command.status = stopped
     ensures: nothing_it_started_is_left(command)
+    ensures: other_kinds_and_other_apps_continue(command.folder, command.kind)
 }
 
-rule ClosingTheWindowStopsTheCommand {
+rule ClosingTheWindowLeavesServiceCommandsRunning {
     when: WindowClosed(workbench)
     requires: is_running_one(workbench)
 
-    ensures: StopAsked(running_command(workbench))
+    ensures: commands_continue_without_the_client(workbench)
 }
 
 ------------------------------------------------------------
@@ -496,6 +566,8 @@ surface TheWindow {
         WindowClosed(workbench)
         FolderChosen(workbench, folder)
         CommandAsked(workbench, kind, words)
+        RestartAsked(workbench)
+        ReleaseAsked(workbench)
         LineClicked(workbench, path, line)
         FileSaved(workbench, path)
         ScriptsChanged(workbench)
@@ -513,6 +585,9 @@ surface TheRunningCommand {
     provides:
         CommandPrinted(command, text)
         CommandEnded(command, status)
+        ReportReceived(command, report)
+        PackageMade(command, platform, path)
+        DeadlineReached(command)
         PortPrinted(command, port)
         StopAsked(command)
 }

@@ -18,8 +18,9 @@ workbench: make object! [
     tools: none
     folder: none
     file: none
-    kind: none
-    new-folder: none
+    pending: make map! []
+    running?: false
+    packaging?: false
     line: none
     files: copy []
     client: none
@@ -136,6 +137,7 @@ say-line: func [text [string!]] [
 
 receive-message: func [message /local rows] [
     if integer? first message [
+        if select workbench/pending message/1 [show-command-answer message exit]
         if message/1 = workbench/request-number [workbench/answer: message]
         exit
     ]
@@ -150,6 +152,16 @@ receive-message: func [message /local rows] [
             workbench/entry: message/6
             if strict-equal? workbench/folder message/2 [show-ai-settings exit]
             let-go-of-open-app
+            workbench/running?: false
+            workbench/packaging?: false
+            testing/running?: false
+            testing/is-wanted-again: false
+            clear testing/outcomes
+            show-list 'test-list []
+            if workbench/folder [
+                workbench/printed: copy/deep [""]
+                show-output
+            ]
             sharing/given-up: none
             sharing/settings-seen: none
             workbench/folder: message/2
@@ -162,6 +174,12 @@ receive-message: func [message /local rows] [
             show-list 'files collect [foreach file workbench/files [keep to string! file]]
         ]
         file-saved [workbench/files-changed?: true]
+        app-output-printed [show-run-output message/2]
+        app-state [show-app-state message]
+        packaging-started [workbench/packaging?: true tell-status "Packaging"]
+        packaging-output-printed [say message/2]
+        packaging-finished [workbench/packaging?: false]
+        tests-started test-passed test-failed tests-finished [show-test-event message]
     ]
 ]
 
@@ -278,24 +296,50 @@ has-tools: does [
     true
 ]
 
-start-command: func [kind [word!] words [block!]] [
-    if command/is-running [
-        tell-user "One command runs at a time. Stop the one that runs first."
-        return false
-    ]
+send-command: func [request /local number] [
     unless has-tools [return false]
-    workbench/kind: kind
-    say-line write-command-line words
-    command/start workbench/java workbench/tools words
-    tell-status pick ["Making the app" "Running: a save starts it again" "Packaging"] index? find [new run package] kind
-    true
+    commands/java: workbench/java
+    commands/tools: workbench/tools
+    number: workbench/request-number: workbench/request-number + 1
+    put workbench/pending number reduce [request/1 workbench/folder]
+    workbench/answer: none
+    service/take-message workbench/client messages/write-message head insert copy request number
+    not all [workbench/answer workbench/answer/2 = 'failed]
 ]
 
-start-new: func [folder [file!] title [string! none!] id [string! none!] platforms [block!]] [
-    workbench/new-folder: folder
-    start-command 'new make-new-words make map! reduce [
-        'folder folder 'title title 'id id 'platforms platforms
+show-command-answer: func [answer /local pending name] [
+    pending: select workbench/pending answer/1
+    name: pending/1
+    remove/key workbench/pending answer/1
+    if all [name <> 'create-app not strict-equal? pending/2 workbench/folder] [exit]
+    workbench/answer: answer
+    if answer/2 = 'failed [
+        either name = 'run-tests [finish-tests answer/4] [
+            unless find ["Stopped" "Restarted"] answer/4 [tell-user answer/4]
+        ]
+        exit
     ]
+    switch name [
+        create-app [open-app answer/3]
+        run-tests [finish-tests none]
+        package-app package-release [unless workbench/running? [tell-status "Done"]]
+    ]
+]
+
+platform-words: func [switches] [
+    collect [
+        foreach flag switches [
+            either flag = "--desktop" [keep [linux mac windows]] [keep to word! skip flag 2]
+        ]
+    ]
+]
+
+start-new: func [folder [file!] title [string! none!] id [string! none!] platforms [block!] /local request] [
+    request: reduce ['create-app folder 'platforms platform-words platforms]
+    if title [append request reduce ['title title]]
+    if id [append request reduce ['id id]]
+    if send-command request [tell-status "Making the app" return true]
+    false
 ]
 
 chosen-place: func [/local at] [
@@ -305,29 +349,29 @@ chosen-place: func [/local at] [
     'window
 ]
 
-start-run: func [] [
+start-run: func [/local request device port] [
     unless has-app [exit]
     if sharing/joined [
         tell-user "The app is open already. Stop it first to run it another way."
         exit
     ]
-    start-command 'run make-run-words make map! reduce [
-        'folder workbench/folder
-        'place chosen-place
-        'device get-face face-of 'device
-        'port get-face face-of 'port
-        'debugged is-chosen 'debugged
+    request: reduce ['run-app 'place chosen-place]
+    device: trim copy get-face face-of 'device
+    unless empty? device [append request reduce ['device device]]
+    port: trim copy get-face face-of 'port
+    unless empty? port [
+        unless parse port [some digits] [tell-user "Enter a port number." exit]
+        append request reduce ['port to integer! port]
     ]
+    send-command request
 ]
 
-start-package: func [] [
+start-package: func [/local request platforms] [
     unless has-app [exit]
-    start-command 'package make-package-words make map! reduce [
-        'folder workbench/folder
-        'platforms list-chosen-platforms [for-linux for-mac for-windows for-web for-android for-ios]
-        'service is-chosen 'as-service
-        'release is-chosen 'as-release
-    ]
+    platforms: list-chosen-platforms [for-linux for-mac for-windows for-web for-android for-ios]
+    request: reduce [either is-chosen 'as-release ['package-release] ['package-app] 'platforms platform-words platforms]
+    if is-chosen 'as-service [append request 'as-service]
+    send-command request
 ]
 
 has-app: does [
@@ -338,35 +382,31 @@ has-app: does [
 ]
 
 stop-command: does [
-    stop-open-app
-    if command/is-running [
-        command/stop
-        debugger/lose
-        end-command
+    case [
+        sharing/joined [stop-open-app]
+        workbench/running? [send-command [stop-app]]
+        workbench/packaging? [send-command [stop-packaging]]
     ]
 ]
 
-end-command: func [] [
-    forget-stop
-    tell-status case [
-        command/ended = 'stopped ["Stopped"]
-        command/ended = 0 ["Done"]
-        true ["Failed: the output says why"]
+show-app-state: func [message] [
+    workbench/running?: not none? find [starting running paused awaiting-browser] message/2
+    switch message/2 [
+        starting [tell-status "Running: a save starts it again"]
+        ended failed [
+            debugger/lose
+            forget-stop
+            tell-status either message/2 = 'failed ["Failed: the output says why"] [message/4]
+        ]
     ]
-    if all [workbench/kind = 'new command/ended = 0] [open-app workbench/new-folder]
 ]
 
-look-at-command: func [/local text port] [
-    unless command/is-running [exit]
-    text: command/look
-    unless empty? text [say text]
+show-run-output: func [text /local port] [
+    say text
     if all [
         parse text [thru "Debugging at 127.0.0.1:" copy port some digits to end]
         not debugger/connection
-    ] [
-        debugger/connect to integer! port
-    ]
-    if command/ended [end-command]
+    ] [debugger/connect to integer! port]
 ]
 
 forget-stop: does [
@@ -659,7 +699,6 @@ lay-out-window: does [
                     in-browser: radio "Browser"
                     on-android: radio "Android"
                     on-ios: radio "iOS simulator"
-                    debugged: check "Debug it" on
                 ]
                 group 4 [
                     text 50x20 "Device" options [valign: 'middle max-size: 50x20]
@@ -886,8 +925,7 @@ take-turn: func ["Handles what has happened in the window, the command and the d
     ]
     unless is-shown workbench/dialog [workbench/dialog: none]
     if workbench/is-open [
-        look-at-command
-        look-at-tests
+        commands/poll
         look-at-ai-command
         show-lasting-pause
         if 0:00:00.5 < difference now/precise workbench/looked-at [
@@ -902,6 +940,4 @@ take-turn: func ["Handles what has happened in the window, the command and the d
 
 run-window: does [
     while [workbench/is-open] [take-turn]
-    if command/is-running [command/stop]
-    if tests-command/is-running [tests-command/stop]
 ]

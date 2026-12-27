@@ -49,10 +49,12 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
                 workbench/java: dirize to-rebol-file {%s}
                 start-new clean-path %%counter/ "Counter" "dev.jebol.counter" ["--desktop"]
                 """.formatted(System.getProperty("java.home")));
-        app.waitUntil("not command/is-running");
-        assertThat(app.answerTo("command/ended"))
+        app.waitUntil("empty? workbench/pending");
+        assertThat(app.answerTo("workbench/folder"))
                 .as(() -> app.answerTo("reduce [asked-of-user workbench/printed workbench/tools workbench/java]"))
-                .isEqualTo("0");
+                .isEqualTo(app.answerTo("""
+                        dirize to-real-file %counter/
+                        """));
     }
 
     @AfterEach
@@ -81,9 +83,6 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     @Test
     @DisplayName("the window writes a new app with the dev tools and opens it, and what they print is shown")
     void aNewAppIsMadeAndOpened() {
-        assertThat(app.answerTo("""
-                equal? workbench/folder dirize to-real-file %counter/
-                """)).isEqualTo("#(true)");
         assertThat(app.answerTo("mold workbench/printed")).contains("Wrote Counter in");
         assertThat(scratch.resolve("counter/app.reb")).isRegularFile();
     }
@@ -165,7 +164,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     @DisplayName("Stop ends the app that runs, and nothing it started is left")
     void stopEndsTheApp() throws IOException {
         runToLineSix();
-        long started = Long.parseLong(app.answerTo("command/process"));
+        long started = Long.parseLong(app.answerTo("job: commands/find-job workbench/folder 'run job/process"));
         ProcessHandle command = ProcessHandle.of(started).orElseThrow();
         ProcessHandle running = command.children().findFirst().orElseThrow();
 
@@ -215,7 +214,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         llm.onExit().orTimeout(60, TimeUnit.SECONDS).join();
 
         assertThat(app.answerTo("is-chosen 'on-llm")).isEqualTo("#(true)");
-        assertThat(app.answerTo("command/is-running")).isEqualTo("#(true)");
+        assertThat(app.answerTo("workbench/running?")).isEqualTo("#(true)");
         assertThat(app.answerTo("get-face face-of 'status")).contains("Debugging: a save starts it again");
     }
 
@@ -259,12 +258,12 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         app.waitUntil("find mold workbench/printed {total 60}");
 
         app.answerTo("do-face face-of 'on-tests  press 'run-tests");
-        app.waitUntil("not tests-command/is-running");
+        app.waitUntil("not testing/running?");
 
         assertThat(app.answerTo("get-facet first select face-of 'test-list 'faces 'contents"))
                 .contains("1 passed, 1 failed", "tests/first.reb  it adds up", "tests/first.reb:4  it adds more");
         assertThat(app.answerTo("is-chosen 'on-tests")).isEqualTo("#(true)");
-        assertThat(app.answerTo("command/is-running")).isEqualTo("#(true)");
+        assertThat(app.answerTo("workbench/running?")).isEqualTo("#(true)");
         app.answerTo("""
                 repeat at length? testing/outcomes [
                     unless testing/outcomes/:at/passed [choose-test at + 1]
@@ -298,7 +297,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         Files.writeString(scratch.resolve("counter/app.reb"), "title: 1");
 
         app.answerTo("press 'run");
-        app.waitUntil("not command/is-running");
+        app.waitUntil("not workbench/running?");
 
         assertThat(app.answerTo("mold workbench/printed")).contains("app.reb is not right");
         assertThat(app.answerTo("get-face face-of 'status")).contains("Failed");

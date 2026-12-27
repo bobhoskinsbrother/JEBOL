@@ -40,10 +40,10 @@ class TheServiceChecksItsClientsRequestsTest {
         app.answerTo("""
                 owner-inbox: copy []
                 llm-inbox: copy []
-                request-name: 'unknown
+                request-names: make map! []
                 record-message: func [inbox message] [
                     either integer? first message [
-                        unless messages/is-answer request-name message [cause-error 'user 'message "Invalid answer"]
+                        unless messages/is-answer select request-names message/1 message [cause-error 'user 'message "Invalid answer"]
                     ] [
                         unless messages/is-event message [cause-error 'user 'message "Invalid event"]
                     ]
@@ -54,7 +54,7 @@ class TheServiceChecksItsClientsRequestsTest {
                 owner-client: service/connect "Window" 'all :send-owner
                 llm-client: service/connect "Claude Code" [run debug] :send-llm
                 submit: func [client request [block!]] [
-                    request-name: either word? request/2 [request/2] ['unknown]
+                    put request-names request/1 either word? request/2 [request/2] ['unknown]
                     service/take-message client messages/write-message request
                 ]
                 notes: dirize clean-path %apps/notes/
@@ -352,6 +352,184 @@ class TheServiceChecksItsClientsRequestsTest {
                     equal? owner-inbox/1 [14 succeeded]
                     owner-inbox/2/2 = 'failed
                     equal? settings/java clean-path %jdk/
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a run needs an open app and release packaging requires the owner even before launch")
+    void checksTheTargetAndPermissionBeforeLaunching() {
+        assertTrue("""
+                submit owner-client [60 run-app]
+                submit llm-client [61 package-release]
+                all [
+                    equal? last owner-inbox [60 failed reason "Open an app first."]
+                    equal? last llm-inbox [61 failed reason "package-release requires owner permission"]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("creating an app answers with its folder only after the jar succeeds")
+    void createsAnApp() {
+        recordCommands();
+        assertTrue("""
+                folder: clean-path %fresh/
+                submit owner-client reduce [62 'create-app folder 'title "Fresh" 'platforms [linux web]]
+                job: first commands/active
+                job/look: does [job/process: none job/ended: 0 copy ""]
+                commands/poll
+                all [
+                    equal? first started reduce ["new" to-local-file folder "--title" "Fresh" "--linux" "--web"]
+                    equal? owner-inbox reduce [reduce [62 'succeeded folder]]
+                ]
+                """);
+    }
+
+    private void recordCommands() {
+        app.answerTo("""
+                started: copy []
+                ended: copy []
+                end-process: func [pid] [append ended pid]
+                commands/launch: func [job words] [
+                    append/only started words
+                    job/process: length? started
+                    job/look: does [copy ""]
+                ]
+                open-notes owner-client
+                open-notes llm-client
+                clear owner-inbox
+                clear llm-inbox
+                """);
+    }
+
+    @Test
+    @DisplayName("a run, packaging and tests have independent processes, and another client can stop only the run")
+    void runsBesideTestsAndPackaging() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app place android device "Pixel"]
+                submit owner-client [11 package-app platforms [web] as-service]
+                submit owner-client [12 run-tests file %start.reb name "one"]
+                submit owner-client [13 package-release]
+                submit llm-client [14 stop-app]
+                all [
+                    3 = length? started
+                    equal? started/1 reduce ["run" "--android" "--device" "Pixel" "--debug-port" "0" to-local-file notes]
+                    equal? started/2 reduce ["package" "--web" "--service" to-local-file notes]
+                    find started/3 "--file"
+                    find started/3 "--name"
+                    find/only owner-inbox [packaging-started]
+                    find/only llm-inbox [tests-started]
+                    find/only owner-inbox [app-state starting place android device "Pixel"]
+                    find/only owner-inbox [13 failed reason "Packaging is already running."]
+                    equal? ended [1]
+                    equal? last llm-inbox [14 succeeded]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("two apps run independently, restarting reuses the options and shutdown ends both")
+    void restartsOneApp() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [20 run-app place page port 8080]
+                submit llm-client reduce [2 'open-app other]
+                submit llm-client [21 run-app]
+                submit owner-client [22 restart-app]
+                before-stop: copy ended
+                submit owner-client [23 stop-service]
+                all [
+                    3 = length? started
+                    equal? started/1 started/3
+                    equal? last started/2 to-local-file other
+                    equal? before-stop [1]
+                    equal? sort ended [1 2 3]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a client returning to the app receives its current run and output without starting another process")
+    void rejoinsTheRun() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [70 run-app until-output "ready"]
+                submit llm-client [71 leave-app]
+                job: first commands/active
+                job/look: does [copy "ready^/"]
+                commands/poll
+                clear llm-inbox
+                open-notes llm-client
+                all [
+                    1 = length? started
+                    find/only llm-inbox [app-state running place window]
+                    find/only llm-inbox [app-output-printed "ready^/"]
+                    find/only owner-inbox [70 succeeded app-state [running place window] output "ready^/" load-problems []]
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("stopping tests tells all viewers and answers both the original and the stop request once")
+    void stopsTests() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [80 run-tests]
+                submit owner-client [81 stop-tests]
+                commands/poll
+                all [
+                    equal? llm-inbox [[tests-started] [tests-finished passed 0 failed 0 skipped 0]]
+                    equal? skip owner-inbox 2 [[80 failed reason "Stopped"] [81 succeeded]]
+                    equal? ended [1]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("package output and the finished files reach both viewers and answer the original number")
+    void reportsPackages() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [30 package-release platforms [linux]]
+                job: first commands/active
+                job/look: does [
+                    job/process: none
+                    job/ended: 0
+                    ajoin ["made " to-local-file notes/build/jebol/linux/notes.deb newline]
+                ]
+                commands/poll
+                all [
+                    find started/1 "--release"
+                    find/only llm-inbox [package-created linux %build/jebol/linux/notes.deb]
+                    equal? last llm-inbox [packaging-finished]
+                    equal? last owner-inbox [30 succeeded [linux %build/jebol/linux/notes.deb]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a rejected launch leaves the slot free, and a timed out package can be started again")
+    void recoversFromFailure() {
+        recordCommands();
+        assertTrue("""
+                saved-launch: :commands/launch
+                commands/launch: func [job words] [cause-error 'user 'message "cannot start"]
+                submit owner-client [41 package-app]
+                commands/launch: :saved-launch
+                submit owner-client [42 package-app timeout 1]
+                job: first commands/active
+                job/deadline: now/precise - 0:00:01
+                commands/poll
+                submit owner-client [43 package-app]
+                submit owner-client [44 stop-packaging]
+                all [
+                    owner-inbox/1/2 = 'failed
+                    equal? ended [1 2]
+                    empty? commands/active
+                    equal? last owner-inbox [44 succeeded]
                 ]
                 """);
     }
