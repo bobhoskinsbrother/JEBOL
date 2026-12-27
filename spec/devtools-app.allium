@@ -118,6 +118,66 @@ rule AnAppIsOpenedByItsFolder {
     ensures: other_clients_keep_their_selection(workbench)
 }
 
+rule OneSessionPerApp {
+    when: FolderChosen(workbench, folder)
+    requires: has_a_declaration(folder)
+
+    ensures: the_first_open_records_a_baseline_outside_the_app(folder)
+    ensures: later_opens_keep_that_baseline_and_start_time(folder)
+    ensures: the_client_receives_changed_files_or_a_reason_they_are_unavailable(workbench)
+    ensures: the_apps_own_git_files_index_and_history_are_untouched(folder)
+    ensures: signing_material_private_settings_ignored_files_and_build_output_are_never_recorded(folder)
+}
+
+rule FilesChangedDuringTheSession {
+    when: FileSaved(workbench, path)
+
+    ensures: viewers_receive_created_modified_and_deleted_files_with_line_counts(workbench.app_folder)
+    ensures: binary_files_are_listed_without_line_counts(workbench.app_folder)
+    ensures: commits_in_the_app_do_not_hide_changes(workbench.app_folder)
+    ensures: non_script_saves_update_the_list_without_changing_the_script_list(workbench.app_folder)
+    ensures: ignored_files_never_enter_the_private_object_store(workbench.app_folder)
+}
+
+rule InvalidChangeRequestsLeaveTheSessionAlone {
+    when: ChangesRequested(workbench, path, context)
+    requires: context < 0 or outside_the_app(workbench, path)
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: the_baseline_and_files_are_unchanged(workbench)
+}
+
+rule OnlyTheOwnerCanReplaceTheBaseline {
+    when: SessionRequested(workbench)
+    requires: is_owner(workbench)
+    requires: has_open_app(workbench)
+
+    ensures: only_this_apps_session_starts_again_at_its_current_files(workbench.app_folder)
+    ensures: no_app_file_is_changed(workbench.app_folder)
+    ensures: all_viewers_receive_the_new_session_and_an_empty_list(workbench.app_folder)
+}
+
+rule AViewerCannotResetChanges {
+    when: SessionRequested(workbench)
+    requires: not is_owner(workbench)
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: the_baseline_and_files_are_unchanged(workbench)
+}
+
+rule ReadingSessionChanges {
+    when: ChangesRequested(workbench, path, context)
+    requires: has_open_app(workbench)
+    requires: context >= 0
+    requires: not outside_the_app(workbench, path)
+
+    ensures: only_the_selected_files_are_described_relative_to_the_app(workbench, path)
+    ensures: each_hunk_has_old_and_new_start_lines_and_the_requested_context(workbench, context)
+    ensures: binary_changes_have_no_hunks(workbench)
+    ensures: the_baseline_and_files_are_unchanged(workbench)
+    ensures: unavailable_git_fails_with_the_same_reason_as_the_event(workbench)
+}
+
 rule AFolderThatIsNoAppIsNotOpened {
     when: FolderChosen(workbench, folder)
     requires: not has_a_declaration(folder)
@@ -756,6 +816,8 @@ surface TheWindow {
         WindowOpened(workbench)
         WindowClosed(workbench)
         FolderChosen(workbench, folder)
+        SessionRequested(workbench)
+        ChangesRequested(workbench, path, context)
         CommandAsked(workbench, kind, words)
         RestartAsked(workbench)
         StatusRequested(workbench, until_output, timeout)

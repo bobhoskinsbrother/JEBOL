@@ -196,25 +196,11 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 | | Part | Requests | Where that work is today |
 | --- | --- | --- | --- |
-| e | What this session changed | `get-changes` `start-session` | nowhere |
 | f | The editor, and the LLM's permissions | `open-in-editor` `set-editor` `allow-llm` `block-llm` | `together.reb`, and `ai` in `DevtoolsCommand` |
 | g | The socket, both keys, the file that says where the service is, and the hour | | `serve-http` in `httpd.reb` |
 | h | The LLM's tools, one at a time | `list-windows` `perform-steps` `repeat-steps` `evaluate-code` `run-script` `describe-word` `describe-dialect` `check-dialect` | `tools/devtools/src/main/java/dev/jebol/devtools/llm/` |
 
 What to know before each:
-
-- **e. Git was tried on Linux only,** with a very small app: 6 to 13 ms. A bare repository in
-  the dev tools' folder, `--git-dir` to it and `--work-tree` to the app. At the start `add -A`
-  and `write-tree`; later `add -A` and `diff --cached --no-renames --no-ext-diff --no-color`
-  against that tree, with `--numstat` for the list. The app's own repository stayed as it was,
-  and what was committed in it still showed. Still to see to:
-  - A key must never be copied. An app with no `.gitignore` has nothing left out, so the
-    service leaves out what `NewApp.whatGitIgnores` names, and `left-out` in `files.reb`.
-  - The user's own git settings must not change the answer: line endings, hooks, a list of
-    files to ignore. Test with such settings.
-  - A Mac without Apple's developer tools has a `git` that only opens a dialog asking to
-    install them. Find out without running it, and try this on the Mac.
-  - `change` is a word of PARSE's own, so no rule can have that name.
 - **g. `serve-http` listens on 127.0.0.1 unless told otherwise,** takes `port: 0` for any free
   port, does web sockets, and checks a page's origin with `origins`. Read how it treats a
   message in several parts, and one over its size. The key is compared before the socket is

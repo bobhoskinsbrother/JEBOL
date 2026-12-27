@@ -8,6 +8,7 @@ do %files.reb
 do %commands.reb
 do %status.reb
 do %values.reb
+do %changes.reb
 
 service: make object! [
     clients: copy []
@@ -74,16 +75,26 @@ service: make object! [
         notify-clients none app-files/recent-apps
         client/send copy/deep app-files/current-app app
         client/send copy/deep app-files/scripts app
+        unless app/session [app/session: sessions/begin app]
+        client/send copy/deep sessions/event app/session
         client/send app/debug/list-breakpoints
         commands/send-state client app
         true
     ]
 
-    watch-files: func [/local before after changed listed declared] [
+    watch-files: func [/local before after changed listed declared others] [
         foreach app app-files/opened [
             before: app/files
-            after: app-files/scan app/folder
-            if strict-equal? before after [continue]
+            others: copy []
+            after: app-files/scan/record app/folder others
+            if strict-equal? before after [
+                unless strict-equal? app/other-files others [
+                    app/other-files: others
+                    sessions/report app
+                ]
+                continue
+            ]
+            app/other-files: others
             listed: app-files/scripts app
             app/files: after
             app/saved: now/precise
@@ -104,6 +115,7 @@ service: make object! [
                 notify-clients app app-files/scripts app
             ]
             foreach file changed [notify-clients app reduce ['file-saved file]]
+            sessions/report app
         ]
     ]
 
@@ -127,6 +139,7 @@ service: make object! [
             read-file [app-files/read-file client/current-app request/3]
             set-java [app-files/set-java request/3]
             get-app-status [statuses/request client request]
+            get-changes start-session [sessions/request client/current-app request]
             list-variables inspect-value set-variable [
                 unless client/current-app [return "Open an app first."]
                 paused-values/request client request

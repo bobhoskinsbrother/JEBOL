@@ -69,7 +69,7 @@ app-files: make object! [
         true
     ]
 
-    scan: func [folder /local walk files] [
+    scan: func [folder /record entries /local walk files] [
         files: copy []
         walk: func [under /local path real details] [
             foreach name sort any [attempt [read folder/:under] copy []] [
@@ -79,10 +79,11 @@ app-files: make object! [
                 either dir? name [
                     if strict-equal? dirize real folder/:path [walk path]
                 ] [
-                    if all [
-                        find [%.reb %.r3 %.r] suffix? name
-                        details: attempt [query real [date size]]
-                    ] [append files reduce [path details]]
+                    if details: attempt [query real [date size]] [
+                        either find [%.reb %.r3 %.r] suffix? name [
+                            append files reduce [path details]
+                        ] [if record [append entries reduce [path details]]]
+                    ]
                 ]
             ]
         ]
@@ -107,6 +108,8 @@ app-files: make object! [
             state: copy [idle]
             output: copy ""
             debug: none
+            session: none
+            other-files: copy []
             saved: none
             problems: copy []
             problems-run: none
@@ -114,7 +117,7 @@ app-files: make object! [
         ]
         app/folder: folder
         read-declaration app declared
-        app/files: scan folder
+        app/files: scan/record folder app/other-files
         app/debug: make debug-template []
         app/debug/attach-app app
         append opened app
