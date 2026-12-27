@@ -125,6 +125,7 @@ user can read that user's files, the key among them.</p>
 <tbody>
 <tr><td><code>run</code> (<code>in window</code>) (<code>device "Pixel 7"</code>) (<code>port 8080</code>) (<code>errors every</code>) (<code>until "ready"</code>) (<code>wait 60</code>)</td><td>Runs the app, with its debugger on. It is run in <code>window</code>, <code>page</code>, <code>browser</code>, <code>android</code> or <code>ios</code>. The answer is how it stands</td><td>run</td></tr>
 <tr><td><code>check</code> (<code>until "saved"</code>) (<code>wait 10</code>)</td><td>How the app stands with its files as they are now, never as they were before a save</td><td>run</td></tr>
+<tr><td><code>restart</code> (<code>until "ready"</code>) (<code>wait 60</code>)</td><td>Starts the app again where it is, with its breakpoints. The answer is how it stands</td><td>run</td></tr>
 <tr><td><code>stop</code></td><td>Ends the app, whoever started it</td><td>run</td></tr>
 </tbody>
 </table>
@@ -144,7 +145,10 @@ soon as the app stops, ends or waits for its user, or has printed the text given
 <tr><td><code>clear</code> (<code>%main.reb</code> (<code>12</code>))</td><td>Takes away every breakpoint, a file's, or one</td><td>debug</td></tr>
 <tr><td><code>errors uncaught</code></td><td>Which errors stop the app: <code>uncaught</code>, <code>every</code> or <code>none</code></td><td>debug</td></tr>
 <tr><td><code>pause</code></td><td>Stops the app where it is. The answer is how it stands</td><td>debug</td></tr>
-<tr><td><code>go on</code> (<code>until "done"</code>) (<code>wait 5</code>)</td><td>Lets it go <code>on</code>, <code>over</code> the call on this line, <code>into</code> it, or <code>out</code> of the open call. The answer is how it stands next</td><td>debug</td></tr>
+<tr><td><code>resume</code> (<code>until "done"</code>) (<code>wait 5</code>)</td><td>Lets a stopped app go on, until something stops it. The answer is how it stands next</td><td>debug</td></tr>
+<tr><td><code>step into</code> (<code>wait 5</code>)</td><td>Goes into the call on this line, and stops there</td><td>debug</td></tr>
+<tr><td><code>step over</code> (<code>wait 5</code>)</td><td>Does this line, calls and all, and stops at the next</td><td>debug</td></tr>
+<tr><td><code>step out</code> (<code>wait 5</code>)</td><td>Goes on to the end of the open call, and stops where it was called from</td><td>debug</td></tr>
 <tr><td><code>calls</code></td><td>The open calls, the newest first: <code>[[1 "save-note" %main.reb 12]]</code></td><td>debug</td></tr>
 <tr><td><code>values 1</code></td><td>The words of a call, in groups: <code>[["Local" [["text" {"Buy milk"}] ["notes" "[…]" 14]]]]</code>. A number at the end means that there is more inside</td><td>debug</td></tr>
 <tr><td><code>inside 14</code>, <code>inside "customer/address"</code> (<code>call 2</code>)</td><td>A value and what is in it, by its number, or by a word, path or code. The numbers hold until the app goes on</td><td>debug</td></tr>
@@ -234,7 +238,7 @@ text it gives an LLM now.</p>
 <tr><td><code>stop_app</code></td><td><code>stop</code> if <code>run_app</code> started it, and <code>close</code> if not</td></tr>
 <tr><td><code>see_app</code>, <code>use_app</code>, <code>test_app</code></td><td><code>see</code>, <code>use</code>, <code>test</code></td></tr>
 <tr><td><code>set_breakpoint</code>, <code>clear_breakpoints</code></td><td><code>break</code>, <code>clear</code></td></tr>
-<tr><td><code>resume</code></td><td><code>go</code>, or <code>pause</code></td></tr>
+<tr><td><code>resume</code></td><td><code>resume</code>, <code>step</code> or <code>pause</code></td></tr>
 <tr><td><code>look</code></td><td><code>calls</code>, <code>values</code> and <code>read</code>; or <code>inside</code> for one value</td></tr>
 <tr><td><code>evaluate</code>, <code>run_script</code></td><td><code>evaluate</code>, <code>script</code></td></tr>
 <tr><td><code>word</code>, <code>dialect</code>, <code>match</code></td><td><code>help</code>, <code>dialect</code>, <code>match</code></td></tr>

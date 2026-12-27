@@ -59,6 +59,8 @@ messages: make object! [
                              standing
         check       run      [any until-when]
                              standing
+        restart     run      [any until-when]
+                             standing
         stop        run      nothing
                              nothing
 
@@ -70,7 +72,9 @@ messages: make object! [
                              nothing
         pause       debug    nothing
                              standing
-        go          debug    [['on | 'over | 'into | 'out] any until-when]
+        resume      debug    [any until-when]
+                             standing
+        step        debug    [['into | 'over | 'out] any until-when]
                              standing
         calls       debug    nothing
                              [into [any [into [integer! string! file! integer!]]]]
