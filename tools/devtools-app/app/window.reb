@@ -556,7 +556,7 @@ evaluate-typed: func [/local source] [
     set-face face-of 'source-typed ""
 ]
 
-go-on: func [how [string!]] [if debugger/is-stopped [debugger/go-on how]]
+go-on: func [action [word!]] [if debugger/is-stopped [send-request reduce [action]]]
 
 choose-errors: does [
     if workbench/folder [
@@ -582,7 +582,7 @@ show-stop: func [reason [string!] text [string! none!]] [
 ask-to-pause: does [
     unless debugger/connection [exit]
     sharing/is-pause-wanted: true
-    debugger/pause
+    send-request [pause]
 ]
 
 debugger/when-ready: does [tell-debugging]
@@ -689,11 +689,11 @@ lay-out-window: does [
             ] options [min-size: 340x100 max-size: 340x2000]
             group 1 [
                 group [
-                    go: button "Continue" do [go-on "continue"]
+                    go: button "Continue" do [go-on 'resume]
                     pause: button "Pause" do [ask-to-pause]
-                    over: button "Step over" do [go-on "next"]
-                    into: button "Step into" do [go-on "stepIn"]
-                    out: button "Step out" do [go-on "stepOut"]
+                    over: button "Step over" do [go-on 'step-over]
+                    into: button "Step into" do [go-on 'step-into]
+                    out: button "Step out" do [go-on 'step-out]
                     again: button "Restart" do [debugger/start-again]
                 ]
                 group 2 [

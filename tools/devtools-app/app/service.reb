@@ -126,6 +126,10 @@ service: make object! [
             read-file [app-files/read-file client/current-app request/3]
             set-java [app-files/set-java request/3]
             get-app-status [statuses/request client request]
+            pause resume step-over step-into step-out run-to-line [
+                unless client/current-app [return "Open an app first."]
+                client/current-app/debug/move client request
+            ]
             list-calls [
                 unless client/current-app [return "Open an app first."]
                 client/current-app/debug/list-calls client request/1

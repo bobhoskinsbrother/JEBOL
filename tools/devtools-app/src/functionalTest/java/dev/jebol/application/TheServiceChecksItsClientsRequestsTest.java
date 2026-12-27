@@ -613,6 +613,183 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("running to a logpoint makes it stop privately and restores its message at the next pause anywhere")
+    void restoresTheLogpoint() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                submit owner-client [11 set-breakpoint %start.reb 4 message "hello"]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/is-stopped: true
+                clear llm-inbox
+                submit llm-client [12 run-to-line %start.reb 4]
+                hidden: all [empty? llm-inbox 1 = length? adapter/leaving]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"breakpoints":[{"verified":true,"id":2,"line":4}]}}
+                }
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":2,"success":true,"body":{}}
+                }
+                adapter/hear-event "stopped" make map! [reason "exception" text "Earlier error"]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":4,"success":true,"body":{"stackFrames":[]}}
+                }
+                commands/poll
+                all [
+                    hidden
+                    not find to string! adapter/leaving/1 "hello"
+                    find to string! adapter/leaving/2 "continue"
+                    find to string! adapter/leaving/3 "hello"
+                    equal? adapter/list-breakpoints [breakpoints [[%start.reb 4 pending message "hello"]]]
+                    equal? last llm-inbox [
+                        12 succeeded app-state [paused reason error "Earlier error"] output "" load-problems []
+                    ]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a refusal to continue removes the private breakpoint before the next request")
+    void restoresAfterRefusal() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/is-stopped: true
+                submit llm-client [11 run-to-line %start.reb 4]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"breakpoints":[{"verified":true,"id":2,"line":4}]}}
+                }
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":2,"success":false,"message":"Cannot continue"}
+                }
+                submit owner-client [12 step-over]
+                all [
+                    equal? last llm-inbox [11 failed reason "Cannot continue"]
+                    4 = length? adapter/leaving
+                    find to string! adapter/leaving/3 "setBreakpoints"
+                    find to string! adapter/leaving/4 "next"
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("invalid and unverified destinations never resume or leave a temporary breakpoint behind")
+    void refusesAnUnreachableLine() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/is-stopped: true
+                clear llm-inbox
+                submit llm-client [11 run-to-line %../other/main.reb 1]
+                submit llm-client [12 run-to-line %start.reb 0]
+                submit llm-client [13 run-to-line %start.reb 99]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"breakpoints":[{"verified":false,"id":2}]}}
+                }
+                all [
+                    parse llm-inbox [3 into [integer! 'failed 'reason string!]]
+                    2 = length? adapter/leaving
+                    find to string! adapter/leaving/1 "99"
+                    find to string! adapter/leaving/2 "setBreakpoints"
+                    not find to string! adapter/leaving/2 "99"
+                    equal? adapter/list-breakpoints [breakpoints []]
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a pause and a step answer with the new stop, then resume waits for the requested output")
+    void controlsTheRun() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                commands/poll
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                accept: func [number body] [
+                    adapter/receive make map! reduce [
+                        'type "response" 'request_seq number 'success true 'body body
+                    ]
+                ]
+                stop-at: func [reason number] [
+                    adapter/hear-event "stopped" make map! reduce ['reason reason]
+                    accept number make map! [stackFrames []]
+                    commands/poll
+                ]
+                clear llm-inbox
+                submit llm-client [11 pause]
+                accept 1 make map! []
+                stop-at "pause" 2
+                submit llm-client [12 step-over]
+                commands/poll
+                accept 3 make map! []
+                commands/poll
+                stop-at "step" 4
+                submit llm-client [13 resume until-output "ok"]
+                accept 5 make map! []
+                commands/output first commands/active "ok"
+                commands/poll
+                answers: collect [foreach item llm-inbox [if integer? item/1 [keep/only item]]]
+                all [
+                    equal? answers [
+                        [11 succeeded app-state [paused reason request] output "" load-problems []]
+                        [12 succeeded app-state [paused reason step] output "" load-problems []]
+                        [13 succeeded app-state [running place window] output "ok" load-problems []]
+                    ]
+                    find to string! adapter/leaving/1 "pause"
+                    find to string! adapter/leaving/3 "next"
+                    find to string! adapter/leaving/5 "continue"
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("invalid moves send nothing and a refused step preserves the stop for another client")
+    void refusesInvalidMoves() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                clear llm-inbox
+                submit llm-client [11 pause]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                submit llm-client [12 step-out]
+                adapter/is-stopped: true
+                submit llm-client [13 pause]
+                submit llm-client [14 step-into timeout -1]
+                submit llm-client [15 step-into]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":false,"message":"Cannot enter"}
+                }
+                submit owner-client [16 step-out]
+                all [
+                    parse llm-inbox [5 into [integer! 'failed 'reason string!]]
+                    equal? last llm-inbox [15 failed reason "Cannot enter"]
+                    2 = length? adapter/leaving
+                    find to string! adapter/leaving/1 "stepIn"
+                    find to string! adapter/leaving/2 "stepOut"
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("clients read independent copies of one stack trace in call order, only while stopped")
     void sharesThePausedCalls() {
         recordCommands();

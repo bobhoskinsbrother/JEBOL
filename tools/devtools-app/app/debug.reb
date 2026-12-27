@@ -10,6 +10,7 @@ debugger: make object! [
     run-number: 0
     stop-number: 0
     calls: none
+    destination: none
     asked: 0
     waiting: make map! []
     outstanding: make map! []
@@ -142,6 +143,7 @@ debugger: make object! [
     lose: func [/local port at] [
         if port: connection [
             connection: none
+            destination: none
             is-stopped: is-sending: false
             clear heard
             clear leaving
@@ -217,6 +219,7 @@ debugger: make object! [
                 either message/success [
                     if :action [action message/body]
                 ] [
+                    if all [destination destination/3 = message/request_seq] [restore-breakpoints]
                     either select outstanding message/request_seq [
                         reply message/request_seq any [message/message "The debugger refused."]
                     ] [when-refused message/message]
@@ -251,6 +254,7 @@ debugger: make object! [
                 ]
             ]
             "stopped" [
+                restore-breakpoints
                 is-stopped: true
                 calls: none
                 stop-number: stop-number + 1
@@ -359,24 +363,32 @@ debugger: make object! [
         foreach path list-paths [give-breakpoints-in path]
     ]
 
-    give-breakpoints-in: closure [path [file!] /answer requested /local wanted lines described sequence] [
-        unless connection [exit]
-        sequence: asked + 1
+    wanted-in: func [path /local wanted described] [
         wanted: copy []
-        lines: copy []
         foreach [each line stands id condition message] breakpoints [
-            if each = path [
-                append lines line
+            if strict-equal? each path [
                 described: make map! reduce ['line line]
                 if condition [described/condition: condition]
                 if message [described/logMessage: message]
                 append wanted described
             ]
         ]
-        send/then "setBreakpoints" make map! reduce [
+        if all [destination strict-equal? destination/1 path] [
+            remove-each point wanted [point/line = destination/2]
+            append wanted make map! reduce ['line destination/2]
+        ]
+        make map! reduce [
             'source make map! reduce ['path to-local-file path]
             'breakpoints wanted
-        ] func [body /local at point] [
+        ]
+    ]
+
+    give-breakpoints-in: closure [path [file!] /answer requested /local wanted lines sequence] [
+        unless connection [exit]
+        sequence: asked + 1
+        wanted: wanted-in path
+        lines: collect [foreach point wanted/breakpoints [keep point/line]]
+        send/then "setBreakpoints" wanted func [body /local at point] [
             repeat n length? lines [
                 if at: has-breakpoint path lines/:n [
                     at/3: body/breakpoints/:n/verified
@@ -399,8 +411,71 @@ debugger: make object! [
         send "setExceptionBreakpoints" make map! reduce ['filters filters]
     ]
 
-    go-on: func [how [string!]] [
-        send/then how make map! [threadId 1] func [body] [go-past-stop]
+    restore-breakpoints: func [/local path] [
+        if destination [
+            path: destination/1
+            destination: none
+            give-breakpoints-in path
+        ]
+    ]
+
+    run-to: closure [client request options /local path sequence] [
+        unless find/case/skip app/files request/3 2 [return "Choose a script in the app."]
+        if request/4 < 1 [return "A line number must be positive."]
+        path: join app/folder request/3
+        sequence: asked + 1
+        app/debug/destination: reduce [path request/4 sequence]
+        put outstanding sequence reduce [client request/1]
+        send/then "setBreakpoints" wanted-in path func [body /local point] [
+            point: last body/breakpoints
+            unless all [point point/verified app/debug/destination app/debug/is-stopped] [
+                restore-breakpoints
+                reply sequence "The app cannot stop there."
+                exit
+            ]
+            remove/key outstanding sequence
+            move-on client request/1 'resume options
+        ]
+        'pending
+    ]
+
+    move: func [client request /local action options] [
+        unless connection [return "Run the app first."]
+        action: request/2
+        either action = 'pause [
+            if is-stopped [return "The app is already paused."]
+        ] [
+            unless is-stopped [return "Pause the app first."]
+            if destination [return "The app is already running to a line."]
+        ]
+        options: commands/options-for skip request either action = 'run-to-line [4] [2]
+        if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
+        if action = 'run-to-line [return run-to client request options]
+        move-on client request/1 action options
+    ]
+
+    move-on: closure [client number action options /local sequence stopped-at] [
+        stopped-at: stop-number
+        either action = 'pause [pause] [
+            send switch action [
+                resume ["continue"]
+                step-over ["next"]
+                step-into ["stepIn"]
+                step-out ["stepOut"]
+            ] make map! [threadId 1]
+        ]
+        sequence: asked
+        if all [destination action = 'resume] [destination/3: sequence]
+        put outstanding sequence reduce [client number]
+        put waiting sequence func [body] [
+            remove/key outstanding sequence
+            if stopped-at = app/debug/stop-number [
+                app/waits?: false
+                if action <> 'pause [go-past-stop]
+            ]
+            statuses/await client number app options
+        ]
+        'pending
     ]
 
     pause: does [send "pause" make map! [threadId 1]]

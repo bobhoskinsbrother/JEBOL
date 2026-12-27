@@ -530,6 +530,39 @@ rule ChoosingACallShowsItsLineAndWords {
 }
 
 -- What was shown was true of the stop, and is not once the script goes on.
+rule ATemporaryBreakpointIsPrivateToTheService {
+    when: RunToLineRequested(debugger, path, line, timeout)
+    requires: debugger.status = stopped
+    requires: valid_destination(debugger, path, line)
+    requires: timeout >= 0
+
+    ensures: the_app_continues_only_after_the_line_is_verified(debugger, path, line)
+    ensures: no_temporary_breakpoint_is_shown_or_saved(debugger)
+    ensures: the_next_stop_anywhere_restores_the_users_breakpoints_and_options(debugger)
+    ensures: an_unverified_destination_leaves_the_app_stopped(debugger)
+    ensures: refusing_to_continue_restores_the_original_breakpoints_immediately(debugger)
+}
+
+rule AClientControlsTheCurrentRun {
+    when: MovementRequested(debugger, action, timeout)
+    requires: is_connected(debugger)
+    requires: can_move_from_this_state(debugger, action)
+    requires: timeout >= 0
+
+    ensures: the_adapter_receives_the_matching_pause_continue_or_step_once(debugger, action)
+    ensures: the_request_never_answers_with_the_previous_stop(debugger)
+    ensures: the_request_waits_for_status_after_the_movement(debugger, timeout)
+    ensures: a_debugger_refusal_fails_only_the_requesting_client(debugger)
+}
+
+rule InvalidMovementLeavesTheAppAlone {
+    when: MovementRequested(debugger, action, timeout)
+    requires: not is_connected(debugger) or not can_move_from_this_state(debugger, action) or timeout < 0
+
+    ensures: no_debugger_command_is_sent(debugger)
+    ensures: the_request_fails_without_exposing_old_calls(debugger)
+}
+
 rule GoingOnClearsWhatWasShown {
     when: ScriptWentOn(debugger)
 
@@ -702,6 +735,8 @@ surface TheDebuggerInTheWindow {
     provides:
         ScriptStopped(debugger)
         CallsRequested(debugger)
+        MovementRequested(debugger, action, timeout)
+        RunToLineRequested(debugger, path, line, timeout)
         RunBegan(debugger, run)
         DebuggerDisconnected(debugger)
         ScriptWentOn(debugger)

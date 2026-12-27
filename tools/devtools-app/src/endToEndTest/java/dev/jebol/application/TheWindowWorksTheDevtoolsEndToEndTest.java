@@ -164,6 +164,23 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("running to a line stops there without leaving a breakpoint in the window")
+    void runsToALine() throws IOException {
+        runToLineSix();
+        app.answerTo("""
+                click-line 6
+                send-request [run-to-line %main.reb 9]
+                """);
+        app.waitUntil("""
+                empty? workbench/pending
+                debugger/is-stopped
+                workbench/line = 9
+                """);
+        assertThat(app.answerTo("workbench/breakpoints")).isEqualTo("[]");
+        assertThat(app.answerTo("workbench/printed")).contains("adding 30");
+    }
+
+    @Test
     @DisplayName("a step goes to the next line")
     void aStepGoesOn() throws IOException {
         runToLineSix();
