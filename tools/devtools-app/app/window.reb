@@ -23,6 +23,8 @@ workbench: make object! [
     line: none
     files: copy []
     breakpoints: copy []
+    opening?: false
+    paused: none
     client: none
     request-number: 0
     answer: none
@@ -152,7 +154,13 @@ receive-message: func [message /local rows] [
             workbench/entry: message/6
             if strict-equal? workbench/folder message/2 [show-ai-settings exit]
             let-go-of-open-app
+            debugger/in-view?: false
+            forget-stop
+            sharing/is-stop-shown: sharing/is-pause-wanted: false
+            sharing/held-since: none
+            workbench/paused: none
             debugger: workbench/client/current-app/debug
+            debugger/in-view?: true
             set-face face-of 'every-error debugger/error-filter = 'every
             workbench/running?: false
             workbench/packaging?: false
@@ -196,10 +204,14 @@ ask-service: func [request /local answer] [
     skip answer 2
 ]
 
-open-app: func [folder [file!]] [
-    unless ask-service reduce ['open-app dirize clean-path folder] [return false]
+open-app: func [folder [file!] /local result] [
+    workbench/opening?: true
+    result: ask-service reduce ['open-app dirize clean-path folder]
+    workbench/opening?: false
+    unless result [return false]
     show-file find-entry
     tell-status "Ready"
+    if workbench/paused [show-pause workbench/paused]
     true
 ]
 
@@ -411,13 +423,27 @@ stop-command: does [
 
 show-app-state: func [message] [
     workbench/running?: not none? find [starting running paused awaiting-browser] message/2
+    workbench/paused: none
     switch message/2 [
         starting [tell-status "Running: a save starts it again"]
+        paused [
+            workbench/paused: message
+            unless workbench/opening? [show-pause message]
+        ]
         ended failed [
             forget-stop
             tell-status either message/2 = 'failed ["Failed: the output says why"] [message/4]
         ]
     ]
+]
+
+show-pause: func [message /local reason] [
+    reason: find message 'reason
+    debugger/when-stopped switch/default reason/2 [
+        error ["exception"]
+        request ["pause"]
+        start ["entry"]
+    ] [form reason/2] reason/3
 ]
 
 forget-stop: does [
@@ -896,6 +922,7 @@ take-turn: func ["Handles what has happened in the window, the command and the d
     wait [gui-event-port 0.1]
     unless is-shown workbench/window [
         workbench/is-open: false
+        debugger/in-view?: false
         service/disconnect workbench/client
     ]
     unless is-shown workbench/dialog [workbench/dialog: none]

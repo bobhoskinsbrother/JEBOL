@@ -66,6 +66,39 @@ class TheDevtoolsWindowTest {
     }
 
     @Test
+    @DisplayName("a background app's pause appears only when the window returns to that app")
+    void showsOnlyTheSelectedStop() throws IOException {
+        Path other = Files.createDirectories(scratch.resolve("other"));
+        Files.writeString(other.resolve("app.reb"), "title: {Other}");
+        Files.writeString(other.resolve("main.reb"), "1 + 1");
+        app.answerTo("""
+                open-app %mine/
+                press 'run
+                background: debugger
+                background/connection: 'connected
+                background/is-sending: true
+                open-app %other/
+                background/hear-event "stopped" make map! [reason "breakpoint"]
+                response: decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"stackFrames":[{"id":1,"name":"main","source":{},"line":3}]}}
+                }
+                response/body/stackFrames/1/source/path: to-local-file clean-path %mine/start.reb
+                background/receive response
+                """);
+
+        assertThat(app.answerTo("get-face face-of 'status")).contains("Ready");
+        assertThat(app.answerTo("workbench/file")).isEqualTo("%main.reb");
+        assertThat(app.answerTo("open-app %mine/")).isEqualTo("#(true)");
+        assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped: breakpoint");
+        assertThat(app.answerTo("workbench/line")).isEqualTo("3");
+        assertThat(app.answerTo("length? workbench/calls")).isEqualTo("1");
+        app.answerTo("open-app %other/");
+        assertThat(app.answerTo("workbench/calls")).isEqualTo("[]");
+        assertThat(app.answerTo("workbench/line")).isEqualTo("_");
+    }
+
+    @Test
     @DisplayName("the window opens and reads the selected script through its service connection")
     void theWindowUsesTheService() {
         assertThat(app.answerTo("""

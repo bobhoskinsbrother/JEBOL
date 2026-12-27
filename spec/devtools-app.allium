@@ -485,6 +485,14 @@ rule LosingTheDebuggerEndsOutstandingRequests {
     ensures: saved_breakpoints_are_pending_again(debugger)
 }
 
+rule BackgroundStopsStayWithTheirApp {
+    when: ScriptStopped(debugger)
+
+    ensures: windows_viewing_other_apps_keep_their_status_and_source(debugger)
+    ensures: reopening_the_stopped_app_shows_the_stop_and_the_current_calls(debugger)
+    ensures: leaving_the_stopped_app_clears_its_calls_and_values_from_the_window(debugger)
+}
+
 rule AStopShowsWhereTheScriptIs {
     when: ScriptStopped(debugger)
 

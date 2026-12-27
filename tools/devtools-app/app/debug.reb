@@ -4,6 +4,7 @@ import 'json
 
 debugger: make object! [
     app: none
+    in-view?: false
     error-filter: 'uncaught
     connection: none
     is-stopped: false
@@ -177,7 +178,7 @@ debugger: make object! [
             close error [
                 if connection [
                     lose
-                    when-lost
+                    if in-view? [when-lost]
                 ]
             ]
         ]
@@ -225,7 +226,7 @@ debugger: make object! [
                     if all [destination destination/3 = message/request_seq] [restore-breakpoints]
                     either select outstanding message/request_seq [
                         reply message/request_seq any [message/message "The debugger refused."]
-                    ] [when-refused message/message]
+                    ] [if in-view? [when-refused message/message]]
                 ]
             ]
             "event" [hear-event message/event message/body]
@@ -239,7 +240,7 @@ debugger: make object! [
                 apply-filter
                 send "configurationDone" make map! []
                 send/then "checkFiles" make map! [] func [body] [if app [statuses/checked app body]]
-                when-ready
+                if in-view? [when-ready]
             ]
             "runWaits" [if app [app/waits?: true]]
             "runEnded" [
@@ -267,11 +268,11 @@ debugger: make object! [
                 either all [app app/run-options] [
                     app/waits?: false
                     report-stop stop-number body/reason select body 'text
-                ] [when-stopped body/reason select body 'text]
+                ] [if in-view? [when-stopped body/reason select body 'text]]
             ]
             "continued" [go-past-stop]
-            "output" [when-printed body/output]
-            "workNoted" [when-worked body/by body/text]
+            "output" [if in-view? [when-printed body/output]]
+            "workNoted" [if in-view? [when-worked body/by body/text]]
             "breakpoint" [
                 when-breakpoint-moved body/breakpoint/id body/breakpoint/verified select body/breakpoint 'line
             ]
@@ -321,7 +322,6 @@ debugger: make object! [
                 "entry" ['start]
             ] ['request]
             commands/set-state app state
-            when-stopped reason text
         ]
     ]
 
@@ -332,7 +332,7 @@ debugger: make object! [
         if all [app app/run-options app/state/1 = 'paused] [
             commands/set-state app commands/run-state app/run-options 'running
         ]
-        when-going-on
+        if in-view? [when-going-on]
     ]
 
     greet: does [
