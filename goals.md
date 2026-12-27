@@ -148,7 +148,11 @@ The order:
 2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in
    `jebol-devtools.jar` starts the service and opens the window, which that jar then carries.
    With no screen, `open` and `run` serve a page and print the `ssh` line to paste on the other
-   machine. The page's port can be chosen.
+   machine. The page's port can be chosen. Every request can be made from the jar as well, by
+   its own name, as the owner works mostly over SSH: `java -jar jebol-devtools.jar
+   set-breakpoint main.reb 12`, then `step-over`, `list-variables 1` or `get-changes`. It asks
+   the service that is running, starts one if there is none, and prints the answer to be read,
+   or as REBOL for a script to use. `new`, `run`, `test` and `package` stay as they are.
 3. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
    browser's would show the wrong machine's folders.
 4. Code & debug, with Changes.
