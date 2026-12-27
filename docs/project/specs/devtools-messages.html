@@ -79,7 +79,7 @@ begins with the same number: <code>succeeded</code> and the result, or
 whichever of them caused it.</li>
 <li><strong>Answers can arrive in another order</strong> than the requests. Packaging takes minutes,
 and other requests are answered meanwhile.</li>
-<li><strong>A text that is not one block</strong> has no number to answer, so the client receives
+<li><strong>A text without one block beginning with a request number</strong> has no number to answer, so the client receives
 <code>message-rejected</code>.</li>
 <li><strong>A file of the app is named from the app's folder,</strong> as in <code>%lib/store.reb</code>.
 A folder has its full path, in REBOL's form on every system: <code>%/C/Users/Ada/notes/</code>.</li>
@@ -287,7 +287,7 @@ or prints the text of <code>until-output</code>. A busy app is answered for afte
 <tr><td><code>packaging-finished</code></td><td>Packaging finished</td></tr>
 <tr><td><code>llm-connected name "Claude Code"</code>, <code>llm-disconnected name "Claude Code"</code></td><td>An LLM connected or disconnected</td></tr>
 <tr><td><code>action-performed by "LLM" description "ran the tests"</code></td><td>Another client did something with this app</td></tr>
-<tr><td><code>message-rejected reason "…"</code></td><td>The client sent a text that is not one block</td></tr>
+<tr><td><code>message-rejected reason "…"</code></td><td>The message has no request number the service can answer</td></tr>
 <tr><td><code>service-stopped reason "…"</code></td><td>The service stopped. It is always last</td></tr>
 </tbody>
 </table>
