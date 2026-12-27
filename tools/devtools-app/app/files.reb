@@ -107,6 +107,9 @@ app-files: make object! [
             state: copy [idle]
             output: copy ""
             debug: none
+            saved: none
+            problems: copy []
+            waits?: false
         ]
         app/folder: folder
         read-declaration app declared

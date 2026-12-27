@@ -6,6 +6,7 @@ do %debug.reb
 debug-template: debugger
 do %files.reb
 do %commands.reb
+do %status.reb
 
 service: make object! [
     clients: copy []
@@ -23,7 +24,7 @@ service: make object! [
             permissions = 'all
             all [block? permissions parse permissions messages/abilities]
         ] [cause-error 'user 'message "Unknown client permissions"]
-        client: make object! [name: none permissions: none current-app: none send: none]
+        client: make object! [name: none permissions: none current-app: none send: none positions: make map! []]
         client/name: copy name
         client/permissions: either block? permissions [copy permissions] [permissions]
         client/send: :send
@@ -36,6 +37,7 @@ service: make object! [
     ]
 
     disconnect: func [client [object!] /local connected] [
+        remove-each waiter statuses/pending [same? waiter/client client]
         if connected: find/same clients client [remove connected]
     ]
 
@@ -83,6 +85,7 @@ service: make object! [
             if strict-equal? before after [continue]
             listed: app-files/scripts app
             app/files: after
+            app/saved: now/precise
             changed: collect [
                 foreach [file details] after [
                     unless equal? details select/case/skip before file 2 [keep file]
@@ -122,6 +125,7 @@ service: make object! [
             ]
             read-file [app-files/read-file client/current-app request/3]
             set-java [app-files/set-java request/3]
+            get-app-status [statuses/request client request]
             set-breakpoint clear-breakpoints pause-on-errors [
                 unless client/current-app [return "Open an app first."]
                 client/current-app/debug/configure client request

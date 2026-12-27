@@ -7,6 +7,8 @@ debugger: make object! [
     error-filter: 'uncaught
     connection: none
     is-stopped: false
+    run-number: 0
+    stop-number: 0
     asked: 0
     waiting: make map! []
     outstanding: make map! []
@@ -229,11 +231,31 @@ debugger: make object! [
                 give-breakpoints
                 apply-filter
                 send "configurationDone" make map! []
-                send "checkFiles" make map! []
+                send/then "checkFiles" make map! [] func [body] [if app [statuses/checked app body]]
                 when-ready
+            ]
+            "runWaits" [if app [app/waits?: true]]
+            "runEnded" [
+                if all [app any [not body/run body/run >= run-number]] [
+                    is-stopped: false
+                    commands/set-state app reduce ['ended 'reason any [body/ending "Done"]]
+                ]
+            ]
+            "runBegan" [
+                if all [app app/run-options body/run >= run-number] [
+                    run-number: body/run
+                    is-stopped: false
+                    statuses/start-run app
+                    commands/set-state app commands/run-state app/run-options 'running
+                ]
             ]
             "stopped" [
                 is-stopped: true
+                stop-number: stop-number + 1
+                if all [app app/run-options] [
+                    app/waits?: false
+                    report-stop stop-number body/reason select body 'text
+                ]
                 when-stopped body/reason select body 'text
             ]
             "continued" [go-past-stop]
@@ -246,8 +268,33 @@ debugger: make object! [
         ]
     ]
 
+    report-stop: closure [number reason text] [
+        ask-calls func [frames /local state frame path] [
+            unless all [is-stopped number = stop-number] [exit]
+            state: copy [paused]
+            if all [
+                frame: first frames
+                frame/source
+                frame/source/path
+                path: clean-path to-rebol-file frame/source/path
+                belongs-to-app path
+            ] [append state reduce [copy skip path length? app/folder frame/line]]
+            append state 'reason
+            append state switch/default reason [
+                "exception" [reduce ['error any [text "Error"]]]
+                "breakpoint" ['breakpoint]
+                "step" ['step]
+                "entry" ['start]
+            ] ['request]
+            commands/set-state app state
+        ]
+    ]
+
     go-past-stop: does [
         is-stopped: false
+        if all [app app/run-options app/state/1 = 'paused] [
+            commands/set-state app commands/run-state app/run-options 'running
+        ]
         when-going-on
     ]
 

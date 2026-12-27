@@ -128,8 +128,8 @@ commands: make object! [
         job/options: options
         job/results: join dirize join own-folder job/name %results.json
         if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
-        if any [options/timeout kind = 'run] [
-            job/deadline: now/precise + to time! any [options/timeout 3]
+        if all [options/timeout kind <> 'run] [
+            job/deadline: now/precise + to time! options/timeout
         ]
         if error? problem: try [
             if all [kind = 'test exists? job/results] [delete job/results]
@@ -144,7 +144,9 @@ commands: make object! [
                 remove/key app/run-options 'timeout
                 remove/key app/run-options 'until-output
                 remove/key app/run-options 'pause-on-errors
-                clear app/output
+                app/debug/run-number: 0
+                statuses/start-run app
+                statuses/await client request/1 app options
                 set-state app run-state options 'starting
                 service/notify-clients app reduce ['app-output-printed join write-command-line words newline]
             ]
@@ -162,10 +164,6 @@ commands: make object! [
             service/answer job/client job/number result
             job/number: none
         ]
-    ]
-
-    report-status: func [job] [
-        reply job reduce ['app-state copy job/app/state 'output copy job/app/output 'load-problems copy []]
     ]
 
     report-tests: func [job /local report event totals] [
@@ -229,7 +227,7 @@ commands: make object! [
                 job/app/debug/lose
                 set-state job/app reduce [either integer? job/ended [either zero? job/ended ['ended] ['failed]] ['ended]
                     'reason any [reason "Done"]]
-                report-status job
+                statuses/poll job/app
             ]
             new [reply job any [reason reduce [job/target]]]
             test [
@@ -264,12 +262,7 @@ commands: make object! [
                         either empty? job/printed ["Command failed."] [job/printed]
                     ]
                 ]
-                job/kind = 'run [
-                    if all [job/number any [expired all [job/options/until-output find job/printed job/options/until-output]]] [
-                        set-state job/app run-state job/options 'running
-                        report-status job
-                    ]
-                ]
+                job/kind = 'run [statuses/poll job/app]
                 expired [cancel job "Command timed out."]
             ]
         ]

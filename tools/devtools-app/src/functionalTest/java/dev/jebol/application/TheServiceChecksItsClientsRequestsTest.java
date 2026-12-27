@@ -507,6 +507,177 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("a status request needs an app and a nonnegative timeout, and an idle app answers immediately")
+    void checksStatusRequests() {
+        assertTrue("""
+                clear owner-inbox
+                submit owner-client [10 get-app-status]
+                refused: owner-inbox/1/2 = 'failed
+                open-notes owner-client
+                clear owner-inbox
+                submit owner-client [11 get-app-status timeout -1]
+                submit owner-client [12 get-app-status]
+                all [
+                    refused
+                    owner-inbox/1/2 = 'failed
+                    equal? owner-inbox/2 [12 succeeded app-state [idle] output "" load-problems []]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("run and status answers consume only their own client's unread output, even across app switches")
+    void keepsOutputForEachViewer() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app until-output "ready"]
+                job: first commands/active
+                commands/output job "ready"
+                commands/poll
+                submit owner-client reduce [11 'open-app other]
+                open-notes owner-client
+                clear owner-inbox
+                clear llm-inbox
+                submit owner-client [12 get-app-status until-output "ready"]
+                submit llm-client [13 get-app-status until-output "ready"]
+                commands/poll
+                waiting: empty? owner-inbox
+                commands/output job "ready again"
+                commands/poll
+                submit owner-client [14 get-app-status timeout 0]
+                commands/poll
+                all [
+                    waiting
+                    equal? llm-inbox/1 [13 succeeded app-state [running place window] output "ready" load-problems []]
+                    equal? owner-inbox/2 [12 succeeded app-state [running place window] output "ready again" load-problems []]
+                    equal? last owner-inbox [14 succeeded app-state [running place window] output "" load-problems []]
+                    1 = length? commands/active
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a restart ends every outstanding wait once and starts a fresh output history")
+    void answersBeforeRestarting() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                submit llm-client [11 get-app-status]
+                commands/output first commands/active "before"
+                submit owner-client [12 restart-app timeout 0]
+                commands/output first commands/active "after"
+                commands/poll
+                commands/poll
+                answers: collect [foreach item llm-inbox [if integer? item/1 [keep/only item]]]
+                all [
+                    equal? answers [[11 succeeded app-state [ended reason "Restarted"] output "before" load-problems []]]
+                    equal? last owner-inbox [12 succeeded app-state [running place window] output "after" load-problems []]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("status checks saved files with the debugger and reports load problems as soon as the app wants input")
+    void checksSavedFilesBeforeAnswering() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                write %apps/notes/start.reb "changed source"
+                service/watch-files
+                clear llm-inbox
+                submit llm-client [11 get-app-status]
+                adapter/hear-event "runWaits" make map! []
+                commands/poll
+                unanswered: true
+                foreach item llm-inbox [if integer? item/1 [unanswered: false]]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"run":1,"hasBegun":true,"isOpen":true,"problems":["Missing script"]}}
+                }
+                commands/poll
+                result: last llm-inbox
+                all [
+                    unanswered
+                    find to string! first adapter/leaving "checkFiles"
+                    equal? copy/part result 9 [
+                        11 succeeded app-state [running place window] output ""
+                        load-problems [["Missing script"]] seconds-since-save
+                    ]
+                    integer? result/10
+                    result/10 >= 0
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a run answers at an error with the first call's relative file, line and explanation")
+    void answersAtAnError() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/hear-event "stopped" make map! [reason "exception" text "Missing value"]
+                response: decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"stackFrames":[{"id":1,"name":"main","source":{},"line":7}]}}
+                }
+                response/body/stackFrames/1/source/path: to-local-file join notes %start.reb
+                adapter/receive response
+                commands/poll
+                all [
+                    equal? last llm-inbox [app-state paused %start.reb 7 reason error "Missing value"]
+                    equal? last owner-inbox [
+                        10 succeeded app-state [paused %start.reb 7 reason error "Missing value"]
+                        output "" load-problems []
+                    ]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a save waits for the requested run, ignoring the old ending and a late stack trace")
+    void waitsForTheSavedRun() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/hear-event "runBegan" make map! [run 1]
+                commands/output first commands/active "old"
+                adapter/hear-event "runEnded" make map! [run 1 ending "old ending"]
+                commands/poll
+                clear llm-inbox
+                submit llm-client [11 get-app-status]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"run":2,"hasBegun":false,"isOpen":true,"problems":[]}}
+                }
+                commands/poll
+                unanswered: empty? llm-inbox
+                adapter/hear-event "runBegan" make map! [run 2]
+                adapter/hear-event "runEnded" make map! [run 1 ending "old ending"]
+                adapter/hear-event "stopped" make map! [reason "step"]
+                adapter/hear-event "continued" make map! []
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":2,"success":true,"body":{"stackFrames":[]}}
+                }
+                commands/output first commands/active "new"
+                adapter/hear-event "runWaits" make map! []
+                commands/poll
+                all [
+                    unanswered
+                    equal? last llm-inbox [11 succeeded app-state [running place window] output "new" load-problems []]
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("creating an app answers with its folder only after the jar succeeds")
     void createsAnApp() {
         recordCommands();

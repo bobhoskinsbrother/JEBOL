@@ -305,6 +305,37 @@ rule AnExpiredTestOrPackageCommandStops {
     ensures: the_request_fails_with_a_timeout(command)
 }
 
+rule StatusBelongsToTheRequestingClient {
+    when: StatusRequested(workbench, until_output, timeout)
+    requires: has_open_app(workbench)
+    requires: timeout >= 0
+
+    ensures: the_service_checks_the_files_before_answering(workbench.app_folder)
+    ensures: the_answer_includes_the_current_state_and_load_problems(workbench)
+    ensures: only_output_since_this_clients_last_answer_for_this_run_is_included(workbench)
+    ensures: other_clients_and_apps_keep_their_unread_output(workbench)
+    ensures: the_age_of_the_last_save_is_included_if_known(workbench)
+}
+
+rule AStatusRequestWaitsOnlyWhileTheAppIsBusy {
+    when: StatusRequested(workbench, until_output, timeout)
+    requires: has_open_app(workbench)
+    requires: timeout >= 0
+
+    ensures: idle_paused_ended_and_waiting_apps_answer_immediately(workbench)
+    ensures: unread_output_matching_the_request_ends_the_wait(workbench, until_output)
+    ensures: the_deadline_ends_the_wait_without_stopping_the_app(workbench, timeout)
+    ensures: each_request_is_answered_once_even_when_the_run_is_restarted(workbench)
+}
+
+rule InvalidStatusRequestsLeaveOutputUnread {
+    when: StatusRequested(workbench, until_output, timeout)
+    requires: not has_open_app(workbench) or timeout < 0
+
+    ensures: the_client_receives_a_failure(workbench)
+    ensures: no_output_is_consumed(workbench)
+}
+
 rule WhatACommandPrintsIsShown {
     when: CommandPrinted(command, text)
 
@@ -458,9 +489,20 @@ rule AStopShowsWhereTheScriptIs {
     when: ScriptStopped(debugger)
 
     ensures: debugger.status = stopped
+    ensures: every_viewer_receives_the_reason_and_the_top_app_line_if_known(debugger)
+    ensures: pending_status_answers_include_the_stop_and_any_error_text(debugger)
+    ensures: a_late_stack_trace_cannot_restore_a_stop_after_continuing(debugger)
     ensures: debugger.chosen_call = 1
     ensures: the_calls_are_shown(debugger)
     ensures: the_line_and_words_are_shown_of(debugger, 1)
+}
+
+rule ANewRunSupersedesThePreviousStop {
+    when: RunBegan(debugger, run)
+
+    ensures: earlier_output_and_stops_are_forgotten(debugger)
+    ensures: status_waits_for_the_run_requested_by_the_file_check(debugger, run)
+    ensures: an_older_run_ending_cannot_end_this_run(debugger, run)
 }
 
 rule ChoosingACallShowsItsLineAndWords {
@@ -609,6 +651,7 @@ surface TheWindow {
         FolderChosen(workbench, folder)
         CommandAsked(workbench, kind, words)
         RestartAsked(workbench)
+        StatusRequested(workbench, until_output, timeout)
         ReleaseAsked(workbench)
         LineClicked(workbench, path, line)
         BreakpointRequested(workbench, path, line, condition, message)
@@ -642,6 +685,7 @@ surface TheDebuggerInTheWindow {
 
     provides:
         ScriptStopped(debugger)
+        RunBegan(debugger, run)
         DebuggerDisconnected(debugger)
         ScriptWentOn(debugger)
         CallChosen(debugger, call)

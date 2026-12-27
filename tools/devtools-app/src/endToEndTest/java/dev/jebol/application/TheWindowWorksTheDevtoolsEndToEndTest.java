@@ -98,6 +98,32 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a second client sees the paused line and reads the real app's output once")
+    void reportsTheStoppedApp() throws IOException {
+        runToLineSix();
+        app.answerTo("""
+                answers: copy []
+                hear-status: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        unless messages/is-answer 'get-app-status message [cause-error 'user 'message "Bad status"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run] :hear-status
+                service/take-message viewer mold reduce [1 'open-app workbench/folder]
+                service/take-message viewer "[2 get-app-status]"
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1/4")).isEqualTo("[paused %main.reb 6 reason breakpoint]");
+        assertThat(app.answerTo("answers/1/6")).contains("adding 10");
+        app.answerTo("""
+                service/take-message viewer "[3 get-app-status]"
+                """);
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("empty? answers/2/6")).isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("choosing the call below shows its line and words")
     void theCallBelowIsShown() throws IOException {
         runToLineSix();
