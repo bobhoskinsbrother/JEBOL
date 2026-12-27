@@ -34,7 +34,7 @@ class TheServicesMessagesAreMatchedAndNeverDoneTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "[1 list-folders %/home/ada/]",
+            "[1 list-dir %/home/ada/]",
             "[2 create-app %/home/ada/my-notes/]",
             "[2 create-app %/home/ada/my-notes/ title {My notes} id {org.ada.notes} platforms [mac web]]",
             "[3 open-app %/C/Users/Ada/My%20notes/]",
@@ -100,7 +100,7 @@ class TheServicesMessagesAreMatchedAndNeverDoneTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "list-folders [1 succeeded [[%apps/] [%notes/ app {My notes}]]]",
+            "list-dir [1 succeeded [[%apps/] [%notes/ app {My notes}] [%todo.txt]]]",
             "create-app [1 succeeded %/home/ada/my-notes/]",
             "open-app [1 succeeded]",
             "read-file [1 succeeded text {Rebol [title: {Notes}]}]",
@@ -209,7 +209,7 @@ class TheServicesMessagesAreMatchedAndNeverDoneTest {
     @Test
     @DisplayName("an answer for one request is not taken for another's")
     void anAnswerIsItsRequestsOwn() {
-        assertThat(app.answerTo("messages/is-answer 'list-folders [1 succeeded [[%apps/]]]")).isEqualTo(YES);
+        assertThat(app.answerTo("messages/is-answer 'list-dir [1 succeeded [[%apps/]]]")).isEqualTo(YES);
         assertThat(app.answerTo("messages/is-answer 'read-file [1 succeeded [[%apps/]]]")).isEqualTo(NO);
         assertThat(app.answerTo("messages/is-answer 'fly [1 succeeded]")).isEqualTo(NO);
     }

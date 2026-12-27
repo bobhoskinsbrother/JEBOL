@@ -39,7 +39,7 @@ messages: make object! [
     packaging-options: [any ['platforms into platforms | 'as-service | 'timeout integer!]]
 
     requests: [
-        list-folders      owner    [file!]
+        list-dir          owner   [file!]
                                    [into [any [into [file! opt ['app string!]]]]]
         create-app        package  [file! any ['title string! | 'id string! | 'platforms into platforms]]
                                    [file!]

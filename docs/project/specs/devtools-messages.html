@@ -120,7 +120,7 @@ same user can read that user's files, including the key.</p>
 <table>
 <thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>list-folders %/home/ada/</code></td><td>Lists the folders inside a folder, and which are apps: <code>[[%apps/] [%notes/ app "My notes"]]</code></td><td>owner</td></tr>
+<tr><td><code>list-dir %/home/ada/</code></td><td>Lists the files and folders in a folder, and which folders are apps: <code>[[%apps/] [%notes/ app "My notes"] [%todo.txt]]</code>. A folder's name ends in <code>/</code></td><td>owner</td></tr>
 <tr><td><code>create-app %/home/ada/notes/</code> (<code>title "My notes"</code>) (<code>id "org.ada.notes"</code>) (<code>platforms [mac web]</code>)</td><td>Creates an app in a new folder. The answer has the folder</td><td>package</td></tr>
 <tr><td><code>open-app %/home/ada/notes/</code></td><td>Makes this the client's current app. If the app is running, it keeps running</td><td>run</td></tr>
 <tr><td><code>leave-app</code></td><td>Leaves the client with no current app. The app keeps running</td><td>run</td></tr>
