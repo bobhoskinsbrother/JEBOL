@@ -159,6 +159,76 @@ The order:
 
 This goal is done when a whole pass of step 6 finds nothing and the owner agrees.
 
+**Next: how the service is built.** This is the plan for step 1, written 2026-12-27 from
+reading the code. None of it is built or tried except where it says so. Before starting, see
+that `git log ci/main..HEAD` is empty; if not, `ci status`, and `ci push` once CI is green.
+
+The service first runs inside the window's own process, called directly and with no socket.
+Then the window works all the way through, `TheDevtoolsWindowTest` and
+`TheWindowSharesTheAppTest` show it, and the socket comes last, when all behind it is proven.
+
+Its files go beside `messages.reb` in `tools/devtools-app/app/`. A client is an object with a
+name, its permissions, its current app and a `send` function. `service/take-message client
+text` reads the text, checks it with `check-request`, and answers through `send`. A test's
+client keeps what it was sent, so a test sends blocks, reads blocks and needs no window. Every
+answer and event a test sees is also checked with `is-answer` and `is-event`.
+
+For each part: its tests first, seen to fail; then the code; then the window's own functions
+for it are deleted and the window sends the request. Each is a commit of its own.
+
+| | Part | Requests | Where that work is today |
+| --- | --- | --- | --- |
+| a | Clients, permissions, answers. What cannot be read, is unknown or is not allowed is answered and does nothing | `stop-service` | `messages.reb` |
+| b | Apps and files. `read-file` refuses a path out of the app's folder, by `..`, a full path or a link | `list-dir` `open-app` `leave-app` `forget-app` `read-file` `set-java` | `window.reb`: `open-app`, `find-files`, `watch-files`. `tools.reb`: settings, `find-java` |
+| c | Commands, each a process of `jebol-devtools.jar` | `create-app` `run-app` `restart-app` `stop-app` `package-app` `package-release` `stop-packaging` `run-tests` `stop-tests` | `window.reb`: `start-command`, `look-at-command`. `tests.reb`. `tools.reb`: `make-run-words` and those beside it |
+| d | The debugger, and `get-app-status` with its waiting | all those of Debugging | `debug.reb`, which stays the service's line to the app. `StoppedApp` and `AppInHand` have the waiting |
+| e | What this session changed | `get-changes` `start-session` | nowhere |
+| f | The editor, and the LLM's permissions | `open-in-editor` `set-editor` `allow-llm` `block-llm` | `together.reb`, and `ai` in `DevtoolsCommand` |
+| g | The socket, both keys, the file that says where the service is, and the hour | | `serve-http` in `httpd.reb` |
+| h | The LLM's tools, one at a time | `list-windows` `perform-steps` `repeat-steps` `evaluate-code` `run-script` `describe-word` `describe-dialect` `check-dialect` | `tools/devtools/src/main/java/dev/jebol/devtools/llm/` |
+
+What to know before each:
+
+- **b. Two clients can have two apps open,** and the window keeps everything in one
+  `workbench`. Each open app needs an object of its own: files, breakpoints, debugger, command
+  and output. `debugger` is one object too, and becomes one made for each app.
+- **c. One command runs at a time today.** The list lets an app be packaged while it runs, so
+  each app has a process for each kind.
+- **d. The debugger has no "run to this line".** Set a breakpoint there for the service
+  alone, continue, and clear it at the next pause, wherever that is. It is never in
+  `breakpoints`, and one the user already has at that line stays. The steps are the debugger's
+  `next`, `stepIn` and `stepOut`, and `resume` is its `continue`.
+- **e. Git was tried on Linux only,** with a very small app: 6 to 13 ms. A bare repository in
+  the dev tools' folder, `--git-dir` to it and `--work-tree` to the app. At the start `add -A`
+  and `write-tree`; later `add -A` and `diff --cached --no-renames --no-ext-diff --no-color`
+  against that tree, with `--numstat` for the list. The app's own repository stayed as it was,
+  and what was committed in it still showed. Still to see to:
+  - A key must never be copied. An app with no `.gitignore` has nothing left out, so the
+    service leaves out what `NewApp.whatGitIgnores` names, and `left-out` in `window.reb`.
+  - The user's own git settings must not change the answer: line endings, hooks, a list of
+    files to ignore. Test with such settings.
+  - A Mac without Apple's developer tools has a `git` that only opens a dialog asking to
+    install them. Find out without running it, and try this on the Mac.
+  - `change` is a word of PARSE's own, so no rule can have that name.
+- **g. `serve-http` listens on 127.0.0.1 unless told otherwise,** takes `port: 0` for any free
+  port, does web sockets, and checks a page's origin with `origins`. Read how it treats a
+  message in several parts, and one over its size. The key is compared before the socket is
+  accepted. A page from another site, a wrong key, and a second service started beside the
+  first each need a test. An LLM's key must never do what the owner's does.
+- **h. The windows are reached through the debugger:** `AppUser` evaluates `app-user.reb` in the
+  app, which the service can do as well. `run-script` starts `jebol-dev.jar --confined`. The
+  words and dialects are described by Java, so `jebol-devtools.jar` gets a command that prints
+  them. The tests in `llm/` stay as they are and must pass after each tool moves. When the last
+  has moved, `open.json` and `look-for-open-app` go.
+
+The checks: `./gradlew publishJebol`, then `./gradlew -p tools :devtools-app:functionalTests`,
+and `:devtools:endToEndTests` for h. Processes, paths and git differ by system, so c, e and g
+are run with `ci try-windows` and `ci try-mac` before they are pushed.
+
+For the owner, when next here: is the hour right, after which an unused service stops? And
+does the fixed Intel Mac app, in `spikes/release/`, still freeze when the folder choice is
+cancelled? Nothing above waits for either.
+
 ### 35. Three tests of the page that failed once each
 
 Two are explained. All three waited for something in Chrome, and got silence and no error.
