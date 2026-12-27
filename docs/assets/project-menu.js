@@ -13,8 +13,7 @@ const menu = [
   ]],
   ['Specifications', [
     ['project/specs/obligations.html', 'Test obligations'],
-    ['project/specs/checker-notes.html', 'Notes on the checker'],
-    ['project/specs/devtools-messages.html', 'The dev tools’ messages']
+    ['project/specs/checker-notes.html', 'Notes on the checker']
   ]],
   ['Why it is the way it is', [
     ['project/decisions/index.html', 'Decisions', [

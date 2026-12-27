@@ -136,18 +136,18 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
-    @DisplayName("an owner's stop request succeeds before all connected clients are told the service stopped")
+    @DisplayName("the owner receives success before service-stopped, the last message for every client")
     void anOwnerCanStopTheService() {
         assertTrue("""
                 clear owner-inbox
                 clear llm-inbox
                 submit owner-client [91 stop-service]
                 submit owner-client [92 stop-service]
+                service/take-message llm-client {invalid}
                 all [
                     equal? owner-inbox [
                         [91 succeeded]
                         [service-stopped reason {stop-service was requested}]
-                        [92 failed reason {the service has stopped}]
                     ]
                     equal? llm-inbox reduce [owner-inbox/2]
                 ]

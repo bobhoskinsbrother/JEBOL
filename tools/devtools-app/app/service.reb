@@ -47,6 +47,7 @@ service: make object! [
         foreach connected copy clients [
             connected/send copy/deep [service-stopped reason "stop-service was requested"]
         ]
+        clear clients
     ]
 
     take-message: func [
@@ -54,7 +55,7 @@ service: make object! [
         text [string! binary!]
         /local request number name ability reason
     ] [
-        unless find/same clients client [exit]
+        if any [stopped? not find/same clients client] [exit]
         request: messages/read-message text
         unless all [request integer? first request] [
             client/send copy/deep [message-rejected reason "a request must be one block beginning with its number"]
@@ -66,7 +67,6 @@ service: make object! [
         reason: case [
             string? ability [ability]
             not can-request? client ability [ajoin [name " requires " ability " permission"]]
-            stopped? ["the service has stopped"]
             name = 'stop-service [stop-service client number exit]
             true [ajoin [name " is not available yet"]]
         ]

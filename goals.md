@@ -47,8 +47,8 @@ split from the window into a service written in REBOL, and the two talk REBOL an
   browser's own, so that the same `open ws://` works in both, and in everybody's apps.
 - **A message is a block,** such as `[2 run-app place window]`, and what happens
   comes back as blocks, as it happens. Each side reads one with TRANSCODE and matches it with
-  PARSE, and never does it. All of them are listed in
-  `docs/project/specs/devtools-messages.html`. Blocks are sent over a web socket, whose scheme
+  PARSE, and never does it. [The service messages](#the-service-messages) below specify
+  the protocol. Blocks are sent over a web socket, whose scheme
   and server JEBOL carries in REBOL.
 - **Names are declarative.** The owner, 2026-12-27: a request is a command, such as `pause`
   or `list-dir`. A state, such as `paused`, is only the answer to a question about it or news
@@ -163,9 +163,26 @@ The order:
 
 This goal is done when a whole pass of step 6 finds nothing and the owner agrees.
 
-**Next: how the service is built.** This is the plan for step 1, written 2026-12-27 from
-reading the code. None of it is built or tried except where it says so. Before starting, see
-that `git log ci/main..HEAD` is empty; if not, `ci status`, and `ci push` once CI is green.
+#### How to deliver each feature
+
+1. **Goal.** Identify the part of this goal the feature serves.
+2. **Specify the feature here.** Describe what the user or client does, what happens,
+   what can fail and what must stay intact. Include the messages and examples below.
+3. **Write failing tests.** Run them against the existing code and observe each failure.
+4. **Validate the tests before implementation.** Check them against the specification
+   and the test rules in `CLAUDE.md`. Cover boundaries, failures and side effects.
+   Verify each failure demonstrates the missing behaviour. Correct the tests and rerun
+   them if needed.
+5. **Implement the feature.** Move the work into the REBOL service, have the window
+   send the request and remove the old implementation from the window.
+6. **Validate the implementation.** Review the diff against the specification and the
+   coding principles in `CLAUDE.md`, including naming, responsibilities and reuse.
+   Run the affected suites and platform checks below. Commit each part separately.
+
+#### How the service is built
+
+Before starting, check `git log ci/main..HEAD`. If it lists commits, check `ci status`
+and run `ci push` once CI is green.
 
 The service first runs inside the window's own process, called directly and with no socket.
 Then the window works all the way through, `TheDevtoolsWindowTest` and
@@ -176,9 +193,6 @@ name, its permissions, its current app and a `send` function. `service/take-mess
 text` reads the text, checks it with `check-request`, and answers through `send`. A test's
 client keeps what it was sent, so a test sends blocks, reads blocks and needs no window. Every
 answer and event a test sees is also checked with `is-answer` and `is-event`.
-
-For each part: its tests first, seen to fail; then the code; then the window's own functions
-for it are deleted and the window sends the request. Each is a commit of its own.
 
 | | Part | Requests | Where that work is today |
 | --- | --- | --- | --- |
@@ -232,6 +246,280 @@ are run with `ci try-windows` and `ci try-mac` before they are pushed.
 For the owner, when next here: is the hour right, after which an unused service stops? And
 does the fixed Intel Mac app, in `spikes/release/`, still freeze when the folder choice is
 cancelled? Nothing above waits for either.
+
+#### The service messages
+
+The window, browser page, terminal and MCP adapter are clients of the same service.
+Both sides use the PARSE rules in `tools/devtools-app/app/messages.reb`.
+`TheServicesMessagesAreMatchedAndNeverDoneTest` checks the message forms.
+
+##### An example
+
+In this abbreviated exchange a window opens an app, runs it, and it pauses at an error. `>` marks what the
+window sends, and `<` what it receives.
+
+```
+< [service-version release "3.22.5.1" messages 1]
+< [permissions all]
+< [recent-apps [[%/home/ada/notes/ "My notes"]]]
+< [current-app none]
+> [1 open-app %/home/ada/notes/]
+< [current-app %/home/ada/notes/ title "My notes" entry %main.reb platforms [mac web]]
+< [script-files [%main.reb %lib/store.reb]]
+< [app-state idle]
+< [1 succeeded]
+> [2 run-app place window]
+< [app-state starting place window]
+< [app-state running place window]
+< [app-output-printed "3 notes^/"]
+< [app-state paused %lib/store.reb 12 reason error "store has no value"]
+< [2 succeeded app-state [paused %lib/store.reb 12 reason error "store has no value"] output "3 notes^/" load-problems []]
+> [3 list-calls]
+< [3 succeeded [[1 "save-note" %lib/store.reb 12] [2 "on-click" %main.reb 30]]]
+> [4 fly]
+< [4 failed reason "there is no request fly"]
+```
+
+##### How messages are named
+
+- **A request is a command:** a verb and what it acts on, as in
+`list-calls` and `set-breakpoint`. `pause`, `resume` and
+the steps act on the app, and have the names that debuggers give them.
+- **An event says what happened,** in the past tense, as in `file-saved`
+and `test-failed`.
+- **What is current is named by a noun,** as in `breakpoints` and
+`app-state`. It is sent on connecting, and again when it changes. Only a state is
+called `paused` or `running`: the commands are `pause` and
+`run-app`.
+- **A value that does not explain itself has a label,** as in
+`reason "no phone is attached"`.
+
+##### Format
+
+- **A message is one block,** sent as one text over a web socket. It is written with
+MOLD, on one line.
+- **A message is never evaluated.** TRANSCODE turns the text into values and runs
+nothing. PARSE then matches them. Only words, numbers, strings, file names, URLs, dates, pairs
+and binaries are accepted, each in its own place. A function, an object or a parenthesis is
+rejected.
+- **A request begins with a number** that the client chooses. It has one answer, which
+begins with the same number: `succeeded` and the result, or
+`failed reason "…"`, whose reason can be shown to a person.
+- **An event has no number.** It is sent to every client that has that app open,
+whichever of them caused it.
+- **Answers can arrive in another order** than the requests. Packaging takes minutes,
+and other requests are answered meanwhile.
+- **A text without one block beginning with a request number** has no number to answer, so the client receives
+`message-rejected`.
+- **A file of the app is named from the app's folder,** as in `%lib/store.reb`.
+A folder has its full path, in REBOL's form on every system: `%/C/Users/Ada/notes/`.
+
+##### Connecting
+
+The service listens on its own machine only, at an address with a key in it:
+`ws://127.0.0.1:<port>/<key>`. There are two keys, one for the owner and one
+for LLMs. The service writes its port and both keys to a file in the dev tools' own folder,
+which only its user can read.
+
+On connecting, a client receives `service-version`, `permissions`,
+`recent-apps` and `current-app none`. `open-app` then sends that
+app's `current-app`, `script-files`, `changed-files`,
+`load-problems`,
+`missing-settings`, `breakpoints`, `llm-permissions`,
+`app-state` and latest `app-output-printed`. So a window that lost its
+connection reconnects, opens the same app, and shows what it showed before.
+
+The service can have several apps open. Each client has one current app, and its requests are
+about that app.
+
+##### Permissions
+
+Each request needs a permission, shown in the third column below. The owner has them all. An LLM
+has those that the owner allowed for its current app, and the service checks every request. An LLM
+cannot be given *owner*, which covers a release, the editor, the LLM's own permissions and
+stopping the service.
+
+This restricts the LLM's tools, and nothing else it can do. An LLM that can run commands as the
+same user can read that user's files, including the key.
+
+##### Requests and their answers
+
+Parentheses mark optional arguments. Square brackets are part of the message. Where the table gives no answer, it is
+`succeeded` alone. `timeout` is in seconds.
+
+###### Apps and files
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `list-dir %/home/ada/` | Lists the files and folders in a folder, and which folders are apps: `[[%apps/] [%notes/ app "My notes"] [%todo.txt]]`. A folder's name ends in `/` | owner |
+| `create-app %/home/ada/notes/` (`title "My notes"`) (`id "org.ada.notes"`) (`platforms [mac web]`) | Creates an app in a new folder. The answer has the folder | package |
+| `open-app %/home/ada/notes/` | Makes this the client's current app. If the app is running, it keeps running | run |
+| `leave-app` | Leaves the client with no current app. The app keeps running | run |
+| `forget-app %/home/ada/old/` | Removes an app from the recent apps. Its files stay | owner |
+| `read-file %lib/store.reb` | Reads one of the app's files, and no other file: `text "…"` | run |
+| `open-in-editor %main.reb` (`12`) | Opens a file at a line in the owner's editor, on the service's machine | owner |
+| `set-editor "code -g"` | Sets the command that opens the editor | owner |
+| `set-java %/usr/lib/jvm/java-25/` | Sets the JDK to use | owner |
+| `stop-service` | Stops every app, then the service | owner |
+
+###### Changes in this session
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `get-changes` (`%main.reb`) (`context 3`) | The lines changed in this session, in every file or in one: `[[%main.reb [[old-line 4 new-line 4 lines [unchanged "a: 1" removed "b: 2" added "b: 3"]]]]]`. `context` is how many unchanged lines to give around each change, 3 if left out | run |
+| `start-session` | Starts a new session: changes are counted from the files as they are now. No file is changed | owner |
+
+**A session** starts when the service first opens the app, and lasts until
+`start-session` or until the service stops. It counts every change, whether an LLM or a
+person made it, and does not know which of them did. The changes are only for reading: no request
+undoes one. To change the code again, ask the LLM or open the file in an editor. The LLM has no tool
+for this, because it edits the files itself.
+
+**The service calls git** to compare the files. It has a repository of its own for
+each app, in the dev tools' folder, and records the app's files there when the session starts. So
+an app needs no repository, one that has its own is never touched, and changes that were committed
+during the session still show. What the app's `.gitignore` names is left out, and so is
+`build/`. A file that is not text has no lines to show, only that it changed. If git is
+not installed, `changed-files` says so, `get-changes` fails with the same
+reason, and everything else works.
+
+`changed-files`, below, says which files have changed and by how much, and is sent
+again after each save. So a window always has the list, and asks for the lines of the file it
+shows.
+
+###### Running
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `run-app` (`place window`) (`device "Pixel 7"`) (`port 8080`) (`pause-on-errors every`) (`until-output "ready"`) (`timeout 60`) | Runs the app with its debugger on, in a `window`, `page`, `browser`, `android` or `ios`. The answer is the app's status | run |
+| `get-app-status` (`until-output "saved"`) (`timeout 10`) | The answer is the app's status with its files as they are now, never as they were before a save | run |
+| `restart-app` (`until-output "ready"`) (`timeout 60`) | Starts the app again in the same place, with its breakpoints. The answer is the app's status | run |
+| `stop-app` | Stops the app, whichever client started it | run |
+
+**The app's status** is
+`app-state [running place window] output "…" load-problems []`. `output` is
+what the app printed since this client's last answer. `seconds-since-save 3` follows if
+a file was saved. The answer is sent as soon as the app pauses, ends, waits for its user,
+or prints the text of `until-output`. A busy app is answered for after
+`timeout`, which is 3 if left out.
+
+###### Debugging
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `set-breakpoint %main.reb 12` (`condition "x > 3"`) (`message "x is {x}"`) | Sets a breakpoint, or replaces the one at that line. With `message`, the app prints it and does not pause. The answer is `verified 13`, the line where it pauses, or `pending 12` while the app is not running | debug |
+| `clear-breakpoints` (`%main.reb` (`12`)) | Clears every breakpoint, those of a file, or one | debug |
+| `pause-on-errors uncaught` | Sets which errors pause the app: `uncaught`, `every` or `none` | debug |
+| `pause` | Pauses the app where it is. The answer is the app's status | debug |
+| `resume` (`until-output "done"`) (`timeout 5`) | Continues a paused app. The answer, here and for the next four, is the app's status after it | debug |
+| `run-to-line %main.reb 20` (`timeout 5`) | Continues, and pauses at that line with no breakpoint set | debug |
+| `step-into` (`timeout 5`) | Enters the call on this line, and pauses there | debug |
+| `step-over` (`timeout 5`) | Runs this line with its calls, and pauses at the next | debug |
+| `step-out` (`timeout 5`) | Finishes the current call, and pauses where it was called from | debug |
+| `list-calls` | Lists the calls, the newest first: `[[1 "save-note" %main.reb 12]]` | debug |
+| `list-variables 1` | Lists the variables of a call, in groups: `[["Local" [["text" {"Buy milk"}] ["notes" "[…]" 14]]]]`. The number at the end is a reference to a value with contents | debug |
+| `inspect-value 14` | Shows a value by its reference: `value "[…]" contents [["1" {"Buy milk"}]]`. References expire when the app continues | debug |
+| `inspect-value "customer/address"` (`call 2`) | Shows the value of a word, a path or code | debug |
+| `set-variable 14 "text" {"Buy bread"}` | Sets a word, in the value with that reference, to the result of some code: `value {"Buy bread"}` | code |
+
+###### Code and the language
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `evaluate-code "1 + 1"` (`call 2`) (`target app`) (`timeout 10`) | Evaluates code in the paused app, or in a `session` of its own: `value "2" type integer! output ""`. An error in the code is the reason of `failed` | code |
+| `run-script %found.reb` (`grant [read clock]`) (`folder %data/`) (`timeout 5`) | Runs an untrusted script, or code, with only the services granted: `outcome "…" output "…" service-requests ["read %/etc/"]` | code |
+| `describe-word "append"` | Describes a word of the language: `text "…"` | code |
+| `describe-dialect draw` (`"box"`) | Describes a dialect, or one of its commands: `text "…"` | code |
+| `check-dialect layout "button {Add}"` (`target session`) | Checks a block against a dialect, and says how each part was read or where it fails: `text "…"` | code |
+
+###### Using and testing the app
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `list-windows` (`window 1`) (`with-picture`) | Lists the app's windows and what is in them: `windows [[1 "My notes" size 400x300 front [[button name add text "Add" position 10x10 size 80x24]]]]`. `with-picture` adds a PNG after `picture` | use |
+| `perform-steps {click "Add"}` (`timeout 30`) | Clicks and types, in the steps that tests are written in. The answer has the windows afterwards | use |
+| `repeat-steps` (`timeout 30`) | Performs the last steps again | use |
+| `run-tests` (`file %tests/notes.reb`) (`name "a note is added"`) (`place browser`) (`device "Pixel 7"`) (`timeout 120`) | Runs the app's tests: `passed 7 failed 1 skipped 0`. Each result is also an event | test |
+| `stop-tests` | Stops the tests | test |
+
+###### Packaging, and the LLM's permissions
+
+| Request | Effect and answer | Permission |
+| --- | --- | --- |
+| `package-app` (`platforms [linux web]`) (`as-service`) (`timeout 600`) | Creates packages for trying the app: `[linux %build/jebol/linux/notes.deb]`. `as-service` packages an app that runs with no window | package |
+| `package-release` (`platforms [linux web]`) (`as-service`) (`timeout 600`) | Creates packages to publish, signed with the owner's key | owner |
+| `stop-packaging` | Stops the packaging | package |
+| `allow-llm [run debug]` | Sets what an LLM can do with this app: any of `run`, `debug`, `code`, `use`, `test` and `package` | owner |
+| `block-llm` | Blocks LLMs from this app | owner |
+
+##### What is current
+
+Each of these is sent on connecting or by `open-app`, and again when it changes.
+
+| Message | Meaning |
+| --- | --- |
+| `service-version release "3.22.5.1" messages 1` | The release of the dev tools, and the version of the message protocol. It is always first. A client written for another version says so and disconnects |
+| `permissions all`, `permissions [run debug]` | What this client can request |
+| `recent-apps [[%/home/ada/notes/ "My notes" running]]` | The apps opened before, the latest first, and which are running |
+| `current-app %/home/ada/notes/ title "My notes" entry %main.reb platforms [mac web]`, `current-app none` | The client's current app, as its `app.reb` declares it |
+| `script-files [%main.reb %lib/store.reb]` | The app's scripts |
+| `changed-files since 27-Dec-2026/9:15:00 [[%main.reb modified added 12 removed 3]]`, `changed-files unavailable reason "git is not installed"` | The files changed since the session started, and how many lines were added and removed. Each is `modified`, `created` or `deleted` |
+| `load-problems [["missing ]" %main.reb 14]]` | What prevents the app's files from loading. It is empty when they load |
+| `missing-settings [icon "the file icon.png is not there"]` | What `app.reb` needs before the app can be packaged |
+| `breakpoints [[%main.reb 12 verified condition "x > 3"]]` | Every breakpoint, whichever client set it |
+| `llm-permissions [run debug]`, `llm-permissions blocked` | What an LLM can do with this app |
+| `app-state idle` | The app is not running |
+| `app-state starting place android device "Pixel 7"` | The app is starting |
+| `app-state awaiting-browser place page address http://127.0.0.1:8080/4f/` | The app's page is served, and no browser has opened it |
+| `app-state running place window` | The app is running |
+| `app-state paused %main.reb 12 reason breakpoint` | The app is paused. The reason is `breakpoint`, `step`, `request`, `start` or `error "…"`. There is no file or line if none of its code has run |
+| `app-state ended reason "…"`, `app-state failed reason "…"` | The app ended, or could not start |
+
+##### What happened
+
+| Event | Meaning |
+| --- | --- |
+| `file-saved %main.reb` | One of the app's scripts was saved |
+| `app-output-printed "3 notes^/"` | The app printed a text |
+| `tests-started` | The tests started |
+| `test-passed %tests/notes.reb name "a note is added"` | A test passed |
+| `test-failed %tests/notes.reb name "a note is lost" reason "…" line 9` | A test failed. The line is left out if it is not known |
+| `tests-finished passed 7 failed 1 skipped 0` | The tests finished |
+| `packaging-started` | Packaging started |
+| `packaging-output-printed "…"` | Packaging printed a text |
+| `package-created linux %build/jebol/linux/notes.deb` | A package was created |
+| `packaging-finished` | Packaging finished |
+| `llm-connected name "Claude Code"`, `llm-disconnected name "Claude Code"` | An LLM connected or disconnected |
+| `action-performed by "LLM" description "ran the tests"` | Another client did something with this app |
+| `message-rejected reason "…"` | The message has no request number the service can answer |
+| `service-stopped reason "…"` | The service stopped. It is always last |
+
+##### The LLM's tools
+
+The `mcp` command translates each of its tools to requests, and their answers to the
+text it gives an LLM today.
+
+| Tool | Requests |
+| --- | --- |
+| `run_app` | `open-app`, then `run-app`, or `get-app-status` if it is running |
+| `check_app` | `get-app-status` |
+| `stop_app` | `stop-app` if `run_app` started it, or `leave-app` if not |
+| `see_app` | `list-windows` |
+| `use_app` | `perform-steps` or `repeat-steps` |
+| `test_app` | `run-tests` |
+| `set_breakpoint`, `clear_breakpoints` | `set-breakpoint`, `clear-breakpoints` |
+| `resume` | `resume`, `pause`, `step-into`, `step-over` or `step-out` |
+| `look` | `list-calls`, `list-variables` and `read-file`, or `inspect-value` |
+| `evaluate`, `run_script` | `evaluate-code`, `run-script` |
+| `word`, `dialect`, `match` | `describe-word`, `describe-dialect`, `check-dialect` |
+| `new_app`, `package_app` | `create-app`, `package-app` |
+
+##### When the service stops
+
+The service keeps running when a client disconnects. On `stop-service` it stops the apps,
+answers the owner, then sends `service-stopped` to every connected client. This is the last
+message even if another request arrives during shutdown. The service also stops by itself
+after an hour with no client connected and no app running.
 
 ### 35. Three tests of the page that failed once each
 
