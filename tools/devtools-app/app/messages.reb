@@ -1,4 +1,4 @@
-Rebol [title: "The messages between the dev tools' service and those that ask it"]
+Rebol [title: "The messages between the dev tools' service and its clients"]
 
 messages: make object! [
     version: 1
@@ -8,139 +8,161 @@ messages: make object! [
     place: ['window | 'page | 'browser | 'android | 'ios]
     platform: ['linux | 'mac | 'windows | 'web | 'android | 'ios]
     platforms: [any platform]
-    errors: ['uncaught | 'every | 'none]
-    options-of-breakpoint: [any ['if string! | 'print string!]]
-    until-when: ['until string! | 'wait integer!]
+    error-filter: ['uncaught | 'every | 'none]
+    breakpoint-options: [any ['condition string! | 'message string!]]
+    wait-options: ['until-printed string! | 'timeout integer!]
 
+    pause-reason: ['breakpoint | 'step | 'request | 'start | 'error string!]
     state: [
         'idle
-        | ['starting | 'running | 'waiting] 'in place any ['device string! | 'at url!]
-        | 'stopped opt [file! integer!] 'by ['breakpoint | 'step | 'pause | 'error string! | 'start]
-        | 'ended string!
-        | 'failed string!
+        | ['starting | 'running | 'awaiting-browser] 'place place any ['device string! | 'address url!]
+        | 'paused opt [file! integer!] 'reason pause-reason
+        | 'ended 'reason string!
+        | 'failed 'reason string!
     ]
     problem: [string! opt [file! integer!]]
-    value: [string! string! opt integer!]
-    face: [word! any ['name word! | 'says string! | 'value string! | 'at pair! | 'size pair!]]
+    variable: [string! string! opt integer!]
+    face: [word! any ['name word! | 'text string! | 'value string! | 'position pair! | 'size pair!]]
     window: [integer! string! 'size pair! opt 'front into [any [into face]]]
-    counts: ['passed integer! 'failed integer! 'left-out integer!]
 
-    nothing: []
-    text: [string!]
-    standing: [
-        'state into state
-        'printed string!
-        'problems into [any [into problem]]
-        opt ['saved integer!]
+    empty-answer: []
+    text-answer: ['text string!]
+    status-answer: [
+        'app-state into state
+        'output string!
+        'load-problems into [any [into problem]]
+        opt ['seconds-since-save integer!]
     ]
-    windows: ['windows into [any [into window]] opt ['picture binary!]]
+    windows-answer: ['windows into [any [into window]] opt ['picture binary!]]
+    packages-answer: [into [any [platform file!]]]
+    test-counts: ['passed integer! 'failed integer! 'skipped integer!]
+    packaging-options: [any ['platforms into platforms | 'as-service | 'timeout integer!]]
 
     requests: [
-        folders     owner    [file!]
-                             [into [any [into [file! opt ['app string!]]]]]
-        new         package  [file! any ['title string! | 'id string! | 'for into platforms]]
-                             [file!]
-        open        run      [file!]
-                             nothing
-        close       run      nothing
-                             nothing
-        forget      owner    [file!]
-                             nothing
-        read        run      [file!]
-                             text
-        edit        owner    [file! opt integer!]
-                             nothing
-        set         owner    ['editor string! | 'java file!]
-                             nothing
-        end         owner    nothing
-                             nothing
+        list-folders      owner    [file!]
+                                   [into [any [into [file! opt ['app string!]]]]]
+        create-app        package  [file! any ['title string! | 'id string! | 'platforms into platforms]]
+                                   [file!]
+        open-app          run      [file!]
+                                   empty-answer
+        leave-app         run      empty-answer
+                                   empty-answer
+        forget-app        owner    [file!]
+                                   empty-answer
+        read-file         run      [file!]
+                                   text-answer
+        open-in-editor    owner    [file! opt integer!]
+                                   empty-answer
+        set-editor        owner    [string!]
+                                   empty-answer
+        set-java          owner    [file!]
+                                   empty-answer
+        stop-service      owner    empty-answer
+                                   empty-answer
 
-        run         run      [any ['in place | 'device string! | 'port integer! | 'errors errors | until-when]]
-                             standing
-        check       run      [any until-when]
-                             standing
-        restart     run      [any until-when]
-                             standing
-        stop        run      nothing
-                             nothing
+        run-app           run      [any ['place place | 'device string! | 'port integer! | 'pause-on-errors error-filter | wait-options]]
+                                   status-answer
+        check-app         run      [any wait-options]
+                                   status-answer
+        restart-app       run      [any wait-options]
+                                   status-answer
+        stop-app          run      empty-answer
+                                   empty-answer
 
-        break       debug    [file! integer! options-of-breakpoint]
-                             ['stands integer! | 'kept integer!]
-        clear       debug    [opt [file! opt integer!]]
-                             nothing
-        errors      debug    errors
-                             nothing
-        pause       debug    nothing
-                             standing
-        resume      debug    [any until-when]
-                             standing
-        step        debug    [['into | 'over | 'out] any until-when]
-                             standing
-        calls       debug    nothing
-                             [into [any [into [integer! string! file! integer!]]]]
-        values      debug    [integer!]
-                             [into [any [into [string! into [any [into value]]]]]]
-        inside      debug    [integer! | string! opt ['call integer!]]
-                             [string! into [any [into value]]]
+        set-breakpoint    debug    [file! integer! breakpoint-options]
+                                   [['verified | 'pending] integer!]
+        clear-breakpoints debug    [opt [file! opt integer!]]
+                                   empty-answer
+        pause-on-errors   debug    error-filter
+                                   empty-answer
+        pause             debug    empty-answer
+                                   status-answer
+        resume            debug    [any wait-options]
+                                   status-answer
+        run-to-line       debug    [file! integer! any wait-options]
+                                   status-answer
+        step-into         debug    [any wait-options]
+                                   status-answer
+        step-over         debug    [any wait-options]
+                                   status-answer
+        step-out          debug    [any wait-options]
+                                   status-answer
+        list-calls        debug    empty-answer
+                                   [into [any [into [integer! string! file! integer!]]]]
+        list-variables    debug    [integer!]
+                                   [into [any [into [string! into [any [into variable]]]]]]
+        inspect-value     debug    [integer! | string! opt ['call integer!]]
+                                   ['value string! 'contents into [any [into variable]]]
 
-        change      code     [integer! string! string!]
-                             text
-        evaluate    code     [string! any ['call integer! | 'in ['app | 'session] | 'wait integer!]]
-                             [string! 'type word! opt ['inside integer!] opt ['printed string!]]
-        script      code     [[file! | string!] any ['give into [any ['read | 'write | 'clock | 'network]] | 'folder file! | 'wait integer!]]
-                             ['ended string! 'printed string! 'wanted into [any string!]]
-        help        code     [string!]
-                             text
-        dialect     code     [word! opt string!]
-                             text
-        match       code     [word! string! opt ['in ['app | 'session]]]
-                             text
+        set-variable      code     [integer! string! string!]
+                                   ['value string!]
+        evaluate          code     [string! any ['call integer! | 'target ['app | 'session] | 'timeout integer!]]
+                                   ['value string! 'type word! opt ['reference integer!] opt ['output string!]]
+        run-script        code     [[file! | string!] any ['grant into [any ['read | 'write | 'clock | 'network]] | 'folder file! | 'timeout integer!]]
+                                   ['outcome string! 'output string! 'services-requested into [any string!]]
+        describe-word     code     [string!]
+                                   text-answer
+        describe-dialect  code     [word! opt string!]
+                                   text-answer
+        check-dialect     code     [word! string! opt ['target ['app | 'session]]]
+                                   text-answer
 
-        see         use      [any ['window integer! | 'picture]]
-                             windows
-        use         use      [opt string! any ['wait integer!]]
-                             windows
+        list-windows      use      [any ['window integer! | 'with-picture]]
+                                   windows-answer
+        perform-steps     use      [string! any ['timeout integer!]]
+                                   windows-answer
+        repeat-steps      use      [any ['timeout integer!]]
+                                   windows-answer
 
-        test        test     [any ['file file! | 'name string! | 'in place | 'device string! | 'wait integer!]]
-                             counts
-        stop-tests  test     nothing
-                             nothing
+        run-tests         test     [any ['file file! | 'name string! | 'place place | 'device string! | 'timeout integer!]]
+                                   test-counts
+        stop-tests        test     empty-answer
+                                   empty-answer
 
-        package     package  [any ['for into platforms | 'service | 'wait integer!]]
-                             [into [any [platform file!]]]
-        release     owner    [any ['for into platforms | 'service | 'wait integer!]]
-                             [into [any [platform file!]]]
-        stop-package package nothing
-                             nothing
+        package-app       package  packaging-options
+                                   packages-answer
+        package-release   owner    packaging-options
+                                   packages-answer
+        stop-packaging    package  empty-answer
+                                   empty-answer
 
-        allow       owner    ['off | 'on into abilities]
-                             nothing
+        allow-llm         owner    [into abilities]
+                                   empty-answer
+        block-llm         owner    empty-answer
+                                   empty-answer
     ]
 
     events: [
-        service     [string! 'messages integer!]
-        may         ['all | into abilities]
-        apps        [into [any [into [file! string! opt 'running]]]]
-        app         ['none | file! string! 'starts file! 'for into platforms]
-        files       [into [any file!]]
-        saved       [file!]
-        problems    [into [any [into problem]]]
-        missing     [into [any [word! string!]]]
-        state       state
-        printed     [string!]
-        breakpoints [into [any [into [file! integer! ['stands | 'kept] options-of-breakpoint]]]]
-        tests       ['started | counts]
-        tested      [file! string! ['passed | 'failed string! opt integer!]]
-        packaging   ['started | string! | 'ended]
-        packaged    [platform file!]
-        llm         ['off | 'on into abilities opt ['joined string!]]
-        worked      [string! string!]
-        refused     [string!]
-        ending      [string!]
+        service-version          ['release string! 'messages integer!]
+        permissions              ['all | into abilities]
+        recent-apps              [into [any [into [file! string! opt 'running]]]]
+        current-app              ['none | file! 'title string! 'entry file! 'platforms into platforms]
+        script-files             [into [any file!]]
+        load-problems            [into [any [into problem]]]
+        missing-settings         [into [any [word! string!]]]
+        breakpoints              [into [any [into [file! integer! ['verified | 'pending] breakpoint-options]]]]
+        app-state                state
+        llm-permissions          ['blocked | into abilities]
+
+        file-saved               [file!]
+        app-output-printed       [string!]
+        tests-started            empty-answer
+        test-passed              [file! 'name string!]
+        test-failed              [file! 'name string! 'reason string! opt ['line integer!]]
+        tests-finished           test-counts
+        packaging-started        empty-answer
+        packaging-output-printed [string!]
+        package-created          [platform file!]
+        packaging-finished       empty-answer
+        llm-connected            ['name string!]
+        llm-disconnected         ['name string!]
+        action-performed         ['by string! 'description string!]
+        message-rejected         ['reason string!]
+        service-stopped          ['reason string!]
     ]
 
     read-message: func [
-        "Returns the block a text holds, or none where it is anything else. Nothing in it is done."
+        "Returns the block a text holds, or none where it is anything else. Nothing in it is evaluated."
         text [string! binary!]
         /local found
     ] [
@@ -157,40 +179,40 @@ messages: make object! [
 
     find-request: func [name [word!]] [find/skip requests name 4]
 
-    get-rule: func ["Returns a rule, which may be there by its name." rule [block! word!]] [
+    resolve-rule: func ["Returns a rule given as itself or by its name." rule [block! word!]] [
         either word? rule [get rule] [rule]
     ]
 
-    judge-request: func [
-        "Returns the ability a request needs, or a text that says what is wrong with it."
+    check-request: func [
+        "Returns the ability a request needs, or a text with the reason it is rejected."
         message [block!]
-        /local name kind
+        /local name request
     ] [
         case [
-            not parse message [integer! set name word! to end] ["a request is a number, a word and what it needs"]
-            not kind: find-request name [ajoin ["there is no request " name]]
-            not parse skip message 2 get-rule kind/3 [ajoin [name " is not asked for like that"]]
-            true [kind/2]
+            not parse message [integer! set name word! to end] ["a request is a number, a name and its arguments"]
+            not request: find-request name [ajoin ["there is no request " name]]
+            not parse skip message 2 resolve-rule request/3 [ajoin [name " does not take these arguments"]]
+            true [request/2]
         ]
     ]
 
     is-answer: func [
         "Says whether a message answers a request of this name."
         name [word!] message [block!]
-        /local kind
+        /local request
     ] [
-        kind: find-request name
+        request: find-request name
         true? any [
-            parse message [integer! 'failed string!]
-            all [kind parse message [integer! 'done to end] parse skip message 2 get-rule kind/4]
+            parse message [integer! 'failed 'reason string!]
+            all [request parse message [integer! 'succeeded to end] parse skip message 2 resolve-rule request/4]
         ]
     ]
 
-    is-event: func ["Says whether a message tells of something that happened." message [block!] /local name kind] [
+    is-event: func ["Says whether a message is an event." message [block!] /local name event] [
         true? all [
             parse message [set name word! to end]
-            kind: find/skip events name 2
-            parse next message get-rule kind/2
+            event: find/skip events name 2
+            parse next message resolve-rule event/2
         ]
     ]
 ]

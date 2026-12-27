@@ -15,58 +15,72 @@
 
 <p>The dev tools are being split in two. A <strong>service</strong> does the work, on the
 machine that has the app's files. The window, a page in a browser, the terminal and an
-LLM's <code>mcp</code> command only ask it. This page lists everything they can say to each
-other. The service is not written yet: this is what it is to be written to.</p>
+LLM's <code>mcp</code> command are its <strong>clients</strong>. This page lists every message
+between them. The service is not written yet: this is its specification.</p>
 
-<p>The same list, as rules for PARSE, is <code>tools/devtools-app/app/messages.reb</code>, which
-both sides are to load. <code>TheServicesMessagesAreMatchedAndNeverDoneTest</code> tries every
-kind of message on it.</p>
+<p><code>tools/devtools-app/app/messages.reb</code> has the same list as PARSE rules, for both sides
+to load. <code>TheServicesMessagesAreMatchedAndNeverDoneTest</code> checks messages of every kind
+against it.</p>
 
 <h2 id="example">An example</h2>
 
-<p>A window opens an app, runs it, and it stops at an error. <code>&gt;</code> marks what the
-window sends, and <code>&lt;</code> what it hears.</p>
+<p>A window opens an app, runs it, and it pauses at an error. <code>&gt;</code> marks what the
+window sends, and <code>&lt;</code> what it receives.</p>
 
-<pre><code>&lt; [service "3.22.5.1" messages 1]
-&lt; [may all]
-&lt; [apps [[%/home/ada/notes/ "My notes"]]]
-&lt; [app none]
-&gt; [1 open %/home/ada/notes/]
-&lt; [app %/home/ada/notes/ "My notes" starts %main.reb for [mac web]]
-&lt; [files [%main.reb %lib/store.reb]]
-&lt; [state idle]
-&lt; [1 done]
-&gt; [2 run in window]
-&lt; [state starting in window]
-&lt; [state running in window]
-&lt; [printed "3 notes^/"]
-&lt; [state stopped %lib/store.reb 12 by error "store has no value"]
-&lt; [2 done state [stopped %lib/store.reb 12 by error "store has no value"] printed "3 notes^/" problems []]
-&gt; [3 calls]
-&lt; [3 done [[1 "save-note" %lib/store.reb 12] [2 "on-click" %main.reb 30]]]
+<pre><code>&lt; [service-version release "3.22.5.1" messages 1]
+&lt; [permissions all]
+&lt; [recent-apps [[%/home/ada/notes/ "My notes"]]]
+&lt; [current-app none]
+&gt; [1 open-app %/home/ada/notes/]
+&lt; [current-app %/home/ada/notes/ title "My notes" entry %main.reb platforms [mac web]]
+&lt; [script-files [%main.reb %lib/store.reb]]
+&lt; [app-state idle]
+&lt; [1 succeeded]
+&gt; [2 run-app place window]
+&lt; [app-state starting place window]
+&lt; [app-state running place window]
+&lt; [app-output-printed "3 notes^/"]
+&lt; [app-state paused %lib/store.reb 12 reason error "store has no value"]
+&lt; [2 succeeded app-state [paused %lib/store.reb 12 reason error "store has no value"] output "3 notes^/" load-problems []]
+&gt; [3 list-calls]
+&lt; [3 succeeded [[1 "save-note" %lib/store.reb 12] [2 "on-click" %main.reb 30]]]
 &gt; [4 fly]
-&lt; [4 failed "there is no request fly"]</code></pre>
+&lt; [4 failed reason "there is no request fly"]</code></pre>
 
-<h2 id="form">How a message is written and read</h2>
+<h2 id="names">How messages are named</h2>
+
+<ul>
+<li><strong>A request is a command:</strong> a verb and what it acts on, as in
+<code>list-calls</code> and <code>set-breakpoint</code>. <code>pause</code>, <code>resume</code> and
+the steps act on the app, and have the names that debuggers give them.</li>
+<li><strong>An event says what happened,</strong> in the past tense, as in <code>file-saved</code>
+and <code>test-failed</code>.</li>
+<li><strong>What is current is named by a noun,</strong> as in <code>breakpoints</code> and
+<code>app-state</code>. It is sent on connecting, and again when it changes.</li>
+<li><strong>A value that does not explain itself has a label,</strong> as in
+<code>reason "no phone is attached"</code>.</li>
+</ul>
+
+<h2 id="form">Format</h2>
 
 <ul>
 <li><strong>A message is one block,</strong> sent as one text over a web socket. It is written with
 MOLD, on one line.</li>
-<li><strong>It is never done.</strong> TRANSCODE reads the text, which turns it into values and runs
-nothing. PARSE then matches it. Only words, numbers, texts, file names, addresses, pairs and
-binaries are let through, each in its own place. A function, an object or a parenthesis is
-refused.</li>
-<li><strong>A request begins with a number</strong> that the asker chooses. It has one answer, which
-begins with the same number: <code>done</code> and what was asked for, or <code>failed</code> and
-why, in words to show a person.</li>
-<li><strong>An event has no number.</strong> It says what happened, and goes to everyone who is looking
-at that app, whoever caused it.</li>
-<li><strong>Answers can come in another order</strong> than the requests. Packaging takes minutes, and
-the rest goes on meanwhile.</li>
-<li><strong>A text that is not one block</strong> has no number to answer, so it is told of with
-<code>[refused "why"]</code>.</li>
+<li><strong>A message is never evaluated.</strong> TRANSCODE turns the text into values and runs
+nothing. PARSE then matches them. Only words, numbers, strings, file names, URLs, pairs and
+binaries are accepted, each in its own place. A function, an object or a parenthesis is
+rejected.</li>
+<li><strong>A request begins with a number</strong> that the client chooses. It has one answer, which
+begins with the same number: <code>succeeded</code> and the result, or
+<code>failed reason "…"</code>, whose reason can be shown to a person.</li>
+<li><strong>An event has no number.</strong> It is sent to every client that has that app open,
+whichever of them caused it.</li>
+<li><strong>Answers can arrive in another order</strong> than the requests. Packaging takes minutes,
+and other requests are answered meanwhile.</li>
+<li><strong>A text that is not one block</strong> has no number to answer, so the client receives
+<code>message-rejected</code>.</li>
 <li><strong>A file of the app is named from the app's folder,</strong> as in <code>%lib/store.reb</code>.
-A folder is named in full, in REBOL's way on every system: <code>%/C/Users/Ada/notes/</code>.</li>
+A folder has its full path, in REBOL's form on every system: <code>%/C/Users/Ada/notes/</code>.</li>
 </ul>
 
 <h2 id="connecting">Connecting</h2>
@@ -74,183 +88,206 @@ A folder is named in full, in REBOL's way on every system: <code>%/C/Users/Ada/n
 <p>The service listens on its own machine only, at an address with a key in it:
 <code>ws://127.0.0.1:&lt;port&gt;/&lt;key&gt;</code>. There are two keys, one for the owner and one
 for LLMs. The service writes its port and both keys to a file in the dev tools' own folder,
-which only its user may read.</p>
+which only its user can read.</p>
 
-<p>Whoever connects is told how things are now: <code>service</code>, <code>may</code>,
-<code>apps</code> and <code>app none</code>. After <code>open</code> come that app's
-<code>app</code>, <code>files</code>, <code>problems</code>, <code>missing</code>,
-<code>breakpoints</code>, <code>llm</code>, <code>state</code>, and the last of what it
-<code>printed</code>. So a window that lost its line connects, opens the same app, and shows
-what it showed before.</p>
+<p>On connecting, a client receives <code>service-version</code>, <code>permissions</code>,
+<code>recent-apps</code> and <code>current-app none</code>. <code>open-app</code> then sends that
+app's <code>current-app</code>, <code>script-files</code>, <code>load-problems</code>,
+<code>missing-settings</code>, <code>breakpoints</code>, <code>llm-permissions</code>,
+<code>app-state</code> and latest <code>app-output-printed</code>. So a window that lost its
+connection reconnects, opens the same app, and shows what it showed before.</p>
 
-<p>The service can have several apps open. Each connection looks at one, and its requests are
-about that one.</p>
+<p>The service can have several apps open. Each client has one current app, and its requests are
+about that app.</p>
 
-<h2 id="who">Who may ask for what</h2>
+<h2 id="permissions">Permissions</h2>
 
-<p>Each request needs an ability, the third column below. The owner has them all. An LLM has
-those that were ticked for the app it is looking at, as now, and the service checks it for every
-request. What needs <em>owner</em> no LLM can be given: a release, the editor, its own permission,
-and ending the service.</p>
+<p>Each request needs a permission, shown in the third column below. The owner has them all. An LLM
+has those that the owner allowed for its current app, and the service checks every request. An LLM
+cannot be given <em>owner</em>, which covers a release, the editor, the LLM's own permissions and
+stopping the service.</p>
 
-<p>This limits the LLM's tools, and not its other means. An LLM that may run commands as the same
-user can read that user's files, the key among them.</p>
+<p>This restricts the LLM's tools, and nothing else it can do. An LLM that can run commands as the
+same user can read that user's files, including the key.</p>
 
 <h2 id="requests">Requests and their answers</h2>
 
-<p>What is in brackets here can be left out. An answer with nothing in it is only
-<code>done</code>.</p>
+<p>What is in brackets is optional. Where the table gives no answer, it is
+<code>succeeded</code> alone. <code>timeout</code> is in seconds.</p>
 
 <h3 id="apps">Apps and files</h3>
 
 <table>
-<thead><tr><th>Request</th><th>What it does, and what the answer has</th><th>Needs</th></tr></thead>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>folders %/home/ada/</code></td><td>Lists the folders in one, to pick from: <code>[[%apps/] [%notes/ app "My notes"]]</code></td><td>owner</td></tr>
-<tr><td><code>new %/home/ada/notes/</code> (<code>title "My notes"</code>) (<code>id "org.ada.notes"</code>) (<code>for [mac web]</code>)</td><td>Makes an app in a folder that is not there yet. The answer has the folder</td><td>package</td></tr>
-<tr><td><code>open %/home/ada/notes/</code></td><td>Makes this the app that the connection looks at. One that is running goes on, and is joined</td><td>run</td></tr>
-<tr><td><code>close</code></td><td>Looks at no app. The app goes on</td><td>run</td></tr>
-<tr><td><code>forget %/home/ada/old/</code></td><td>Takes an app off the list of those opened before. Its files stay</td><td>owner</td></tr>
-<tr><td><code>read %lib/store.reb</code></td><td>The text of one of the app's files, and of no other file</td><td>run</td></tr>
-<tr><td><code>edit %main.reb</code> (<code>12</code>)</td><td>Opens a file in the editor, on the service's machine, at the line</td><td>owner</td></tr>
-<tr><td><code>set editor "code -g"</code>, <code>set java %/usr/lib/jvm/java-25/</code></td><td>Chooses the editor or the JDK, and keeps it</td><td>owner</td></tr>
-<tr><td><code>end</code></td><td>Stops every app and ends the service</td><td>owner</td></tr>
+<tr><td><code>list-folders %/home/ada/</code></td><td>Lists the folders inside a folder, and which are apps: <code>[[%apps/] [%notes/ app "My notes"]]</code></td><td>owner</td></tr>
+<tr><td><code>create-app %/home/ada/notes/</code> (<code>title "My notes"</code>) (<code>id "org.ada.notes"</code>) (<code>platforms [mac web]</code>)</td><td>Creates an app in a new folder. The answer has the folder</td><td>package</td></tr>
+<tr><td><code>open-app %/home/ada/notes/</code></td><td>Makes this the client's current app. If the app is running, it keeps running</td><td>run</td></tr>
+<tr><td><code>leave-app</code></td><td>Leaves the client with no current app. The app keeps running</td><td>run</td></tr>
+<tr><td><code>forget-app %/home/ada/old/</code></td><td>Removes an app from the recent apps. Its files stay</td><td>owner</td></tr>
+<tr><td><code>read-file %lib/store.reb</code></td><td>Reads one of the app's files, and no other file: <code>text "…"</code></td><td>run</td></tr>
+<tr><td><code>open-in-editor %main.reb</code> (<code>12</code>)</td><td>Opens a file at a line in the owner's editor, on the service's machine</td><td>owner</td></tr>
+<tr><td><code>set-editor "code -g"</code></td><td>Sets the command that opens the editor</td><td>owner</td></tr>
+<tr><td><code>set-java %/usr/lib/jvm/java-25/</code></td><td>Sets the JDK to use</td><td>owner</td></tr>
+<tr><td><code>stop-service</code></td><td>Stops every app, then the service</td><td>owner</td></tr>
 </tbody>
 </table>
 
 <h3 id="running">Running</h3>
 
 <table>
-<thead><tr><th>Request</th><th>What it does, and what the answer has</th><th>Needs</th></tr></thead>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>run</code> (<code>in window</code>) (<code>device "Pixel 7"</code>) (<code>port 8080</code>) (<code>errors every</code>) (<code>until "ready"</code>) (<code>wait 60</code>)</td><td>Runs the app, with its debugger on. It is run in <code>window</code>, <code>page</code>, <code>browser</code>, <code>android</code> or <code>ios</code>. The answer is how it stands</td><td>run</td></tr>
-<tr><td><code>check</code> (<code>until "saved"</code>) (<code>wait 10</code>)</td><td>How the app stands with its files as they are now, never as they were before a save</td><td>run</td></tr>
-<tr><td><code>restart</code> (<code>until "ready"</code>) (<code>wait 60</code>)</td><td>Starts the app again where it is, with its breakpoints. The answer is how it stands</td><td>run</td></tr>
-<tr><td><code>stop</code></td><td>Ends the app, whoever started it</td><td>run</td></tr>
+<tr><td><code>run-app</code> (<code>place window</code>) (<code>device "Pixel 7"</code>) (<code>port 8080</code>) (<code>pause-on-errors every</code>) (<code>until-printed "ready"</code>) (<code>timeout 60</code>)</td><td>Runs the app with its debugger on, in a <code>window</code>, <code>page</code>, <code>browser</code>, <code>android</code> or <code>ios</code>. The answer is the app's status</td><td>run</td></tr>
+<tr><td><code>check-app</code> (<code>until-printed "saved"</code>) (<code>timeout 10</code>)</td><td>The answer is the app's status with its files as they are now, never as they were before a save</td><td>run</td></tr>
+<tr><td><code>restart-app</code> (<code>until-printed "ready"</code>) (<code>timeout 60</code>)</td><td>Starts the app again in the same place, with its breakpoints. The answer is the app's status</td><td>run</td></tr>
+<tr><td><code>stop-app</code></td><td>Stops the app, whichever client started it</td><td>run</td></tr>
 </tbody>
 </table>
 
-<p><strong>How it stands</strong> is <code>state [running in window] printed "…" problems []</code>.
-<code>printed</code> is what the app printed since this connection last asked, and
-<code>saved 3</code> after it says that a file was saved three seconds ago. The answer comes as
-soon as the app stops, ends or waits for its user, or has printed the text given with
-<code>until</code>. If it is busy, the answer comes after <code>wait</code> seconds, or 3.</p>
+<p><strong>The app's status</strong> is
+<code>app-state [running place window] output "…" load-problems []</code>. <code>output</code> is
+what the app printed since this client's last answer. <code>seconds-since-save 3</code> follows if
+a file was saved. The answer is sent as soon as the app pauses, ends, waits for its user,
+or prints the text of <code>until-printed</code>. A busy app is answered for after
+<code>timeout</code>, which is 3 if left out.</p>
 
 <h3 id="debugging">Debugging</h3>
 
 <table>
-<thead><tr><th>Request</th><th>What it does, and what the answer has</th><th>Needs</th></tr></thead>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>break %main.reb 12</code> (<code>if "x &gt; 3"</code>) (<code>print "x is {x}"</code>)</td><td>Sets a breakpoint, in place of one that is there. With <code>print</code> it prints and goes on. The answer is <code>stands 13</code>, the line it stops at, or <code>kept 12</code> if the app is not running</td><td>debug</td></tr>
-<tr><td><code>clear</code> (<code>%main.reb</code> (<code>12</code>))</td><td>Takes away every breakpoint, a file's, or one</td><td>debug</td></tr>
-<tr><td><code>errors uncaught</code></td><td>Which errors stop the app: <code>uncaught</code>, <code>every</code> or <code>none</code></td><td>debug</td></tr>
-<tr><td><code>pause</code></td><td>Stops the app where it is. The answer is how it stands</td><td>debug</td></tr>
-<tr><td><code>resume</code> (<code>until "done"</code>) (<code>wait 5</code>)</td><td>Lets a stopped app go on, until something stops it. The answer is how it stands next</td><td>debug</td></tr>
-<tr><td><code>step into</code> (<code>wait 5</code>)</td><td>Goes into the call on this line, and stops there</td><td>debug</td></tr>
-<tr><td><code>step over</code> (<code>wait 5</code>)</td><td>Does this line, calls and all, and stops at the next</td><td>debug</td></tr>
-<tr><td><code>step out</code> (<code>wait 5</code>)</td><td>Goes on to the end of the open call, and stops where it was called from</td><td>debug</td></tr>
-<tr><td><code>calls</code></td><td>The open calls, the newest first: <code>[[1 "save-note" %main.reb 12]]</code></td><td>debug</td></tr>
-<tr><td><code>values 1</code></td><td>The words of a call, in groups: <code>[["Local" [["text" {"Buy milk"}] ["notes" "[…]" 14]]]]</code>. A number at the end means that there is more inside</td><td>debug</td></tr>
-<tr><td><code>inside 14</code>, <code>inside "customer/address"</code> (<code>call 2</code>)</td><td>A value and what is in it, by its number, or by a word, path or code. The numbers hold until the app goes on</td><td>debug</td></tr>
-<tr><td><code>change 14 "text" {"Buy bread"}</code></td><td>Sets a word in what has that number, to the value of some code. The answer has the value</td><td>code</td></tr>
+<tr><td><code>set-breakpoint %main.reb 12</code> (<code>condition "x &gt; 3"</code>) (<code>message "x is {x}"</code>)</td><td>Sets a breakpoint, or replaces the one at that line. With <code>message</code>, the app prints it and does not pause. The answer is <code>verified 13</code>, the line where it pauses, or <code>pending 12</code> while the app is not running</td><td>debug</td></tr>
+<tr><td><code>clear-breakpoints</code> (<code>%main.reb</code> (<code>12</code>))</td><td>Clears every breakpoint, those of a file, or one</td><td>debug</td></tr>
+<tr><td><code>pause-on-errors uncaught</code></td><td>Sets which errors pause the app: <code>uncaught</code>, <code>every</code> or <code>none</code></td><td>debug</td></tr>
+<tr><td><code>pause</code></td><td>Pauses the app where it is. The answer is the app's status</td><td>debug</td></tr>
+<tr><td><code>resume</code> (<code>until-printed "done"</code>) (<code>timeout 5</code>)</td><td>Continues a paused app. The answer, here and for the next four, is the app's status after it</td><td>debug</td></tr>
+<tr><td><code>run-to-line %main.reb 20</code> (<code>timeout 5</code>)</td><td>Continues, and pauses at that line with no breakpoint set</td><td>debug</td></tr>
+<tr><td><code>step-into</code> (<code>timeout 5</code>)</td><td>Enters the call on this line, and pauses there</td><td>debug</td></tr>
+<tr><td><code>step-over</code> (<code>timeout 5</code>)</td><td>Runs this line with its calls, and pauses at the next</td><td>debug</td></tr>
+<tr><td><code>step-out</code> (<code>timeout 5</code>)</td><td>Finishes the current call, and pauses where it was called from</td><td>debug</td></tr>
+<tr><td><code>list-calls</code></td><td>Lists the calls, the newest first: <code>[[1 "save-note" %main.reb 12]]</code></td><td>debug</td></tr>
+<tr><td><code>list-variables 1</code></td><td>Lists the variables of a call, in groups: <code>[["Local" [["text" {"Buy milk"}] ["notes" "[…]" 14]]]]</code>. The number at the end is a reference to a value with contents</td><td>debug</td></tr>
+<tr><td><code>inspect-value 14</code></td><td>Shows a value by its reference: <code>value "[…]" contents [["1" {"Buy milk"}]]</code>. References expire when the app continues</td><td>debug</td></tr>
+<tr><td><code>inspect-value "customer/address"</code> (<code>call 2</code>)</td><td>Shows the value of a word, a path or code</td><td>debug</td></tr>
+<tr><td><code>set-variable 14 "text" {"Buy bread"}</code></td><td>Sets a word, in the value with that reference, to the result of some code: <code>value {"Buy bread"}</code></td><td>code</td></tr>
 </tbody>
 </table>
 
 <h3 id="code">Code and the language</h3>
 
 <table>
-<thead><tr><th>Request</th><th>What it does, and what the answer has</th><th>Needs</th></tr></thead>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>evaluate "1 + 1"</code> (<code>call 2</code>) (<code>in app</code>) (<code>wait 10</code>)</td><td>Runs code in the app where it is stopped, or in a session of its own: <code>"2" type integer! printed ""</code>. An error in the code is <code>failed</code></td><td>code</td></tr>
-<tr><td><code>script %found.reb</code> (<code>give [read clock]</code>) (<code>folder %data/</code>) (<code>wait 5</code>)</td><td>Runs a script, or code, that is not trusted, with only what it is given: <code>ended "…" printed "…" wanted ["read %/etc/"]</code></td><td>code</td></tr>
-<tr><td><code>help "append"</code></td><td>What a word is and takes, as text</td><td>code</td></tr>
-<tr><td><code>dialect draw</code> (<code>"box"</code>)</td><td>The commands of a dialect, or one of them, as text</td><td>code</td></tr>
-<tr><td><code>match layout "button {Add}"</code> (<code>in session</code>)</td><td>How a dialect reads a block, or where it stops and why, as text</td><td>code</td></tr>
+<tr><td><code>evaluate "1 + 1"</code> (<code>call 2</code>) (<code>target app</code>) (<code>timeout 10</code>)</td><td>Evaluates code in the paused app, or in a <code>session</code> of its own: <code>value "2" type integer! output ""</code>. An error in the code is the reason of <code>failed</code></td><td>code</td></tr>
+<tr><td><code>run-script %found.reb</code> (<code>grant [read clock]</code>) (<code>folder %data/</code>) (<code>timeout 5</code>)</td><td>Runs an untrusted script, or code, with only the services granted: <code>outcome "…" output "…" services-requested ["read %/etc/"]</code></td><td>code</td></tr>
+<tr><td><code>describe-word "append"</code></td><td>Describes a word of the language: <code>text "…"</code></td><td>code</td></tr>
+<tr><td><code>describe-dialect draw</code> (<code>"box"</code>)</td><td>Describes a dialect, or one of its commands: <code>text "…"</code></td><td>code</td></tr>
+<tr><td><code>check-dialect layout "button {Add}"</code> (<code>target session</code>)</td><td>Checks a block against a dialect, and says how each part was read or where it fails: <code>text "…"</code></td><td>code</td></tr>
 </tbody>
 </table>
 
 <h3 id="using">Using and testing the app</h3>
 
 <table>
-<thead><tr><th>Request</th><th>What it does, and what the answer has</th><th>Needs</th></tr></thead>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>see</code> (<code>window 1</code>) (<code>picture</code>)</td><td>What is in the app's windows: <code>windows [[1 "My notes" size 400x300 front [[button name add says "Add" at 10x10 size 80x24]]]]</code>, and a PNG after <code>picture</code> if one was asked for</td><td>use</td></tr>
-<tr><td><code>use</code> (<code>{click "Add"}</code>) (<code>wait 30</code>)</td><td>Clicks and types, in the steps that tests are written in, or does the last steps again. The answer has the windows after it</td><td>use</td></tr>
-<tr><td><code>test</code> (<code>file %tests/notes.reb</code>) (<code>name "a note is added"</code>) (<code>in browser</code>) (<code>device "Pixel 7"</code>) (<code>wait 120</code>)</td><td>Runs the app's tests: <code>passed 7 failed 1 left-out 0</code>. Each result is an event</td><td>test</td></tr>
-<tr><td><code>stop-tests</code></td><td>Ends them</td><td>test</td></tr>
+<tr><td><code>list-windows</code> (<code>window 1</code>) (<code>with-picture</code>)</td><td>Lists the app's windows and what is in them: <code>windows [[1 "My notes" size 400x300 front [[button name add text "Add" position 10x10 size 80x24]]]]</code>. <code>with-picture</code> adds a PNG after <code>picture</code></td><td>use</td></tr>
+<tr><td><code>perform-steps {click "Add"}</code> (<code>timeout 30</code>)</td><td>Clicks and types, in the steps that tests are written in. The answer has the windows afterwards</td><td>use</td></tr>
+<tr><td><code>repeat-steps</code> (<code>timeout 30</code>)</td><td>Performs the last steps again</td><td>use</td></tr>
+<tr><td><code>run-tests</code> (<code>file %tests/notes.reb</code>) (<code>name "a note is added"</code>) (<code>place browser</code>) (<code>device "Pixel 7"</code>) (<code>timeout 120</code>)</td><td>Runs the app's tests: <code>passed 7 failed 1 skipped 0</code>. Each result is also an event</td><td>test</td></tr>
+<tr><td><code>stop-tests</code></td><td>Stops the tests</td><td>test</td></tr>
 </tbody>
 </table>
 
-<h3 id="packaging">Packaging, and the LLM's permission</h3>
+<h3 id="packaging">Packaging, and the LLM's permissions</h3>
 
 <table>
-<thead><tr><th>Request</th><th>What it does, and what the answer has</th><th>Needs</th></tr></thead>
+<thead><tr><th>Request</th><th>Effect and answer</th><th>Permission</th></tr></thead>
 <tbody>
-<tr><td><code>package</code> (<code>for [linux web]</code>) (<code>service</code>) (<code>wait 600</code>)</td><td>Makes packages to try: <code>[linux %build/jebol/linux/notes.deb]</code>. With <code>service</code>, the app is one that runs with no window</td><td>package</td></tr>
-<tr><td><code>release</code>, with the same after it</td><td>Makes packages to publish, signed with the owner's key</td><td>owner</td></tr>
-<tr><td><code>stop-package</code></td><td>Ends the packaging</td><td>package</td></tr>
-<tr><td><code>allow on [run debug]</code>, <code>allow off</code></td><td>What an LLM may do with this app: any of <code>run</code>, <code>debug</code>, <code>code</code>, <code>use</code>, <code>test</code> and <code>package</code></td><td>owner</td></tr>
+<tr><td><code>package-app</code> (<code>platforms [linux web]</code>) (<code>as-service</code>) (<code>timeout 600</code>)</td><td>Creates packages for trying the app: <code>[linux %build/jebol/linux/notes.deb]</code>. <code>as-service</code> packages an app that runs with no window</td><td>package</td></tr>
+<tr><td><code>package-release</code> (<code>platforms [linux web]</code>) (<code>as-service</code>) (<code>timeout 600</code>)</td><td>Creates packages to publish, signed with the owner's key</td><td>owner</td></tr>
+<tr><td><code>stop-packaging</code></td><td>Stops the packaging</td><td>package</td></tr>
+<tr><td><code>allow-llm [run debug]</code></td><td>Sets what an LLM can do with this app: any of <code>run</code>, <code>debug</code>, <code>code</code>, <code>use</code>, <code>test</code> and <code>package</code></td><td>owner</td></tr>
+<tr><td><code>block-llm</code></td><td>Blocks LLMs from this app</td><td>owner</td></tr>
 </tbody>
 </table>
 
-<h2 id="events">Events</h2>
+<h2 id="current">What is current</h2>
+
+<p>Each of these is sent on connecting or by <code>open-app</code>, and again when it changes.</p>
 
 <table>
-<thead><tr><th>Event</th><th>What happened</th></tr></thead>
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>service "3.22.5.1" messages 1</code></td><td>The first thing said: which release this is, and which version of this list. A window that knows another version says so and goes no further</td></tr>
-<tr><td><code>may all</code>, <code>may [run debug]</code></td><td>What this connection may ask for. It comes again when that changes</td></tr>
-<tr><td><code>apps [[%/home/ada/notes/ "My notes" running]]</code></td><td>The apps opened before, the last one first, and which are running</td></tr>
-<tr><td><code>app %/home/ada/notes/ "My notes" starts %main.reb for [mac web]</code>, <code>app none</code></td><td>The app this connection looks at. It comes again when <code>app.reb</code> changes</td></tr>
-<tr><td><code>files [%main.reb %lib/store.reb]</code></td><td>The app's scripts, when one is added or deleted</td></tr>
-<tr><td><code>saved %main.reb</code></td><td>A script was saved</td></tr>
-<tr><td><code>problems [["missing ]" %main.reb 14]]</code></td><td>What stops the files from loading. Empty when all is well</td></tr>
-<tr><td><code>missing [icon "the file icon.png is not there"]</code></td><td>What <code>app.reb</code> still needs before the app can be packaged</td></tr>
-<tr><td><code>state idle</code></td><td>The app is not running</td></tr>
-<tr><td><code>state starting in android device "Pixel 7"</code></td><td>It is being started</td></tr>
-<tr><td><code>state waiting in page at http://127.0.0.1:8080/4f/</code></td><td>Its page is served, and nobody has opened it</td></tr>
-<tr><td><code>state running in window</code></td><td>It is running</td></tr>
-<tr><td><code>state stopped %main.reb 12 by breakpoint</code></td><td>It is stopped, by <code>breakpoint</code>, <code>step</code>, <code>pause</code>, <code>start</code> or <code>error "why"</code>. There is no file or line if none of its code has run</td></tr>
-<tr><td><code>state ended "how"</code>, <code>state failed "why"</code></td><td>It ended, or could not be started</td></tr>
-<tr><td><code>printed "3 notes^/"</code></td><td>The app printed this</td></tr>
-<tr><td><code>breakpoints [[%main.reb 12 stands if "x &gt; 3"]]</code></td><td>Every breakpoint, when one changes, whoever changed it</td></tr>
-<tr><td><code>tests started</code>, <code>tests passed 7 failed 1 left-out 0</code></td><td>The tests began, and how they ended</td></tr>
-<tr><td><code>tested %tests/notes.reb "a note is added" passed</code></td><td>One test ended: <code>passed</code>, or <code>failed "why" 9</code> with its line</td></tr>
-<tr><td><code>packaging started</code>, <code>packaging "…"</code>, <code>packaging ended</code></td><td>Packaging began, says something, and ended</td></tr>
-<tr><td><code>packaged linux %build/jebol/linux/notes.deb</code></td><td>One package is made</td></tr>
-<tr><td><code>llm on [run debug] joined "Claude Code"</code>, <code>llm off</code></td><td>What an LLM may do with this app, and which one is connected</td></tr>
-<tr><td><code>worked "LLM" "runs the tests"</code></td><td>What an LLM, or somebody else, just did with this app</td></tr>
-<tr><td><code>refused "why"</code></td><td>What was sent was no message</td></tr>
-<tr><td><code>ending "why"</code></td><td>The service is ending. Nothing comes after it</td></tr>
+<tr><td><code>service-version release "3.22.5.1" messages 1</code></td><td>The release of the dev tools, and the version of this list. It is always first. A client written for another version says so and disconnects</td></tr>
+<tr><td><code>permissions all</code>, <code>permissions [run debug]</code></td><td>What this client can request</td></tr>
+<tr><td><code>recent-apps [[%/home/ada/notes/ "My notes" running]]</code></td><td>The apps opened before, the latest first, and which are running</td></tr>
+<tr><td><code>current-app %/home/ada/notes/ title "My notes" entry %main.reb platforms [mac web]</code>, <code>current-app none</code></td><td>The client's current app, as its <code>app.reb</code> declares it</td></tr>
+<tr><td><code>script-files [%main.reb %lib/store.reb]</code></td><td>The app's scripts</td></tr>
+<tr><td><code>load-problems [["missing ]" %main.reb 14]]</code></td><td>What prevents the app's files from loading. It is empty when they load</td></tr>
+<tr><td><code>missing-settings [icon "the file icon.png is not there"]</code></td><td>What <code>app.reb</code> needs before the app can be packaged</td></tr>
+<tr><td><code>breakpoints [[%main.reb 12 verified condition "x &gt; 3"]]</code></td><td>Every breakpoint, whichever client set it</td></tr>
+<tr><td><code>llm-permissions [run debug]</code>, <code>llm-permissions blocked</code></td><td>What an LLM can do with this app</td></tr>
+<tr><td><code>app-state idle</code></td><td>The app is not running</td></tr>
+<tr><td><code>app-state starting place android device "Pixel 7"</code></td><td>The app is starting</td></tr>
+<tr><td><code>app-state awaiting-browser place page address http://127.0.0.1:8080/4f/</code></td><td>The app's page is served, and no browser has opened it</td></tr>
+<tr><td><code>app-state running place window</code></td><td>The app is running</td></tr>
+<tr><td><code>app-state paused %main.reb 12 reason breakpoint</code></td><td>The app is paused. The reason is <code>breakpoint</code>, <code>step</code>, <code>request</code>, <code>start</code> or <code>error "…"</code>. There is no file or line if none of its code has run</td></tr>
+<tr><td><code>app-state ended reason "…"</code>, <code>app-state failed reason "…"</code></td><td>The app ended, or could not start</td></tr>
+</tbody>
+</table>
+
+<h2 id="events">What happened</h2>
+
+<table>
+<thead><tr><th>Event</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>file-saved %main.reb</code></td><td>One of the app's scripts was saved</td></tr>
+<tr><td><code>app-output-printed "3 notes^/"</code></td><td>The app printed a text</td></tr>
+<tr><td><code>tests-started</code></td><td>The tests started</td></tr>
+<tr><td><code>test-passed %tests/notes.reb name "a note is added"</code></td><td>A test passed</td></tr>
+<tr><td><code>test-failed %tests/notes.reb name "a note is lost" reason "…" line 9</code></td><td>A test failed. The line is left out if it is not known</td></tr>
+<tr><td><code>tests-finished passed 7 failed 1 skipped 0</code></td><td>The tests finished</td></tr>
+<tr><td><code>packaging-started</code></td><td>Packaging started</td></tr>
+<tr><td><code>packaging-output-printed "…"</code></td><td>Packaging printed a text</td></tr>
+<tr><td><code>package-created linux %build/jebol/linux/notes.deb</code></td><td>A package was created</td></tr>
+<tr><td><code>packaging-finished</code></td><td>Packaging finished</td></tr>
+<tr><td><code>llm-connected name "Claude Code"</code>, <code>llm-disconnected name "Claude Code"</code></td><td>An LLM connected or disconnected</td></tr>
+<tr><td><code>action-performed by "LLM" description "ran the tests"</code></td><td>Another client did something with this app</td></tr>
+<tr><td><code>message-rejected reason "…"</code></td><td>The client sent a text that is not one block</td></tr>
+<tr><td><code>service-stopped reason "…"</code></td><td>The service stopped. It is always last</td></tr>
 </tbody>
 </table>
 
 <h2 id="llm">The LLM's tools</h2>
 
-<p>The <code>mcp</code> command turns each of its tools into requests, and their answers into the
-text it gives an LLM now.</p>
+<p>The <code>mcp</code> command translates each of its tools to requests, and their answers to the
+text it gives an LLM today.</p>
 
 <table>
 <thead><tr><th>Tool</th><th>Requests</th></tr></thead>
 <tbody>
-<tr><td><code>run_app</code></td><td><code>open</code>, then <code>run</code>, or <code>check</code> if it is running</td></tr>
-<tr><td><code>check_app</code></td><td><code>check</code></td></tr>
-<tr><td><code>stop_app</code></td><td><code>stop</code> if <code>run_app</code> started it, and <code>close</code> if not</td></tr>
-<tr><td><code>see_app</code>, <code>use_app</code>, <code>test_app</code></td><td><code>see</code>, <code>use</code>, <code>test</code></td></tr>
-<tr><td><code>set_breakpoint</code>, <code>clear_breakpoints</code></td><td><code>break</code>, <code>clear</code></td></tr>
-<tr><td><code>resume</code></td><td><code>resume</code>, <code>step</code> or <code>pause</code></td></tr>
-<tr><td><code>look</code></td><td><code>calls</code>, <code>values</code> and <code>read</code>; or <code>inside</code> for one value</td></tr>
-<tr><td><code>evaluate</code>, <code>run_script</code></td><td><code>evaluate</code>, <code>script</code></td></tr>
-<tr><td><code>word</code>, <code>dialect</code>, <code>match</code></td><td><code>help</code>, <code>dialect</code>, <code>match</code></td></tr>
-<tr><td><code>new_app</code>, <code>package_app</code></td><td><code>new</code>, <code>package</code></td></tr>
+<tr><td><code>run_app</code></td><td><code>open-app</code>, then <code>run-app</code>, or <code>check-app</code> if it is running</td></tr>
+<tr><td><code>check_app</code></td><td><code>check-app</code></td></tr>
+<tr><td><code>stop_app</code></td><td><code>stop-app</code> if <code>run_app</code> started it, or <code>leave-app</code> if not</td></tr>
+<tr><td><code>see_app</code></td><td><code>list-windows</code></td></tr>
+<tr><td><code>use_app</code></td><td><code>perform-steps</code> or <code>repeat-steps</code></td></tr>
+<tr><td><code>test_app</code></td><td><code>run-tests</code></td></tr>
+<tr><td><code>set_breakpoint</code>, <code>clear_breakpoints</code></td><td><code>set-breakpoint</code>, <code>clear-breakpoints</code></td></tr>
+<tr><td><code>resume</code></td><td><code>resume</code>, <code>pause</code>, <code>step-into</code>, <code>step-over</code> or <code>step-out</code></td></tr>
+<tr><td><code>look</code></td><td><code>list-calls</code>, <code>list-variables</code> and <code>read-file</code>, or <code>inspect-value</code></td></tr>
+<tr><td><code>evaluate</code>, <code>run_script</code></td><td><code>evaluate</code>, <code>run-script</code></td></tr>
+<tr><td><code>word</code>, <code>dialect</code>, <code>match</code></td><td><code>describe-word</code>, <code>describe-dialect</code>, <code>check-dialect</code></td></tr>
+<tr><td><code>new_app</code>, <code>package_app</code></td><td><code>create-app</code>, <code>package-app</code></td></tr>
 </tbody>
 </table>
 
-<h2 id="ending">When the service ends</h2>
+<h2 id="stopping">When the service stops</h2>
 
-<p>It outlives the window and the terminal that started it, so that a lost line loses nothing. It
-ends when it is asked to, or by itself after an hour with nobody connected and nothing running.
-The hour is a proposal, to be agreed.</p>
+<p>The service keeps running when a client disconnects, so a lost connection loses nothing. It stops
+on <code>stop-service</code>, or by itself after an hour with no client connected and no app
+running.</p>
 
 </main>
 

@@ -43,11 +43,11 @@ split from the window into a service written in REBOL, and the two talk REBOL an
 - **A page needs web sockets first.** `websocket` opens a TCP port, which no browser
   allows, and the web build has nothing in its place. There the scheme is to use the
   browser's own, so that the same `open ws://` works in both, and in everybody's apps.
-- **A message is a block,** such as `[2 run in window]`, and what happens
+- **A message is a block,** such as `[2 run-app place window]`, and what happens
   comes back as blocks, as it happens. Each side reads one with TRANSCODE and matches it with
   PARSE, and never does it. All of them are listed in
-  `docs/project/specs/devtools-messages.html`, for the owner to agree: the hour after which
-  an unused service ends, above all. Blocks are sent over a web socket, whose scheme and server
+  `docs/project/specs/devtools-messages.html`. The owner, 2026-12-27: a request is a command, an
+  event says what happened, and no name is vague. Blocks are sent over a web socket, whose scheme and server
   JEBOL carries in REBOL.
 - **It answers its own machine only,** and only whoever has its key.
 - **The LLM's tools are the service's operations.** The owner, 2026-12-26. The `mcp`
