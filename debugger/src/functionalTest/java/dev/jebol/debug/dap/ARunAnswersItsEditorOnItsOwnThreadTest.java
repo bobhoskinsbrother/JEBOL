@@ -95,11 +95,22 @@ class ARunAnswersItsEditorOnItsOwnThreadTest {
         String command = message.text("command").orElseThrow();
         if (!message.isSet("success")) {
             heard.add(command + " refused: " + message.text("message").orElseThrow());
+        } else if (command.equals("followRun")) {
+            heard.add("following");
+            session.tellOfWork("another editor", "clicks Add");
         } else if (command.equals("evaluate")) {
             heard.add("evaluate " + message.part("body").text("result").orElseThrow());
         } else if (command.equals("stackTrace")) {
             heard.add("line " + message.part("body").parts("stackFrames").get(0).number("line").orElseThrow());
         }
+    }
+
+    @Test
+    @DisplayName("the editor hears work announced as soon as it receives the answer to followRun")
+    void hearsWorkAtOnce() {
+        asks("followRun").run();
+
+        assertThat(heard).containsExactly("following", "workNoted");
     }
 
     private Runnable asks(String command, Message arguments) {

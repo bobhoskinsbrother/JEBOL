@@ -249,7 +249,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
             case "pause" -> pause(request);
             case "restart" -> startAgain(request);
             case "checkFiles" -> checkFiles(request);
-            case FOLLOW_RUN -> followRun(request);
+            case FOLLOW_RUN -> followRuns(request, Message.empty());
             case "noteWork" -> noteWork(request, asked.text("text").orElse(""));
             case DISCONNECT -> leave(request, asked);
             default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
@@ -486,13 +486,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
 
     private void checkFiles(Message request) {
         RunningCopy copy = app.checkFiles(this);
-        respond(request, describe(copy));
-        followRuns();
-    }
-
-    private void followRun(Message request) {
-        respond(request, Message.empty());
-        followRuns();
+        followRuns(request, describe(copy));
     }
 
     private void noteWork(Message request, String text) {
@@ -506,9 +500,13 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         }
     }
 
-    private void followRuns() {
-        if (!followsRuns) {
+    private void followRuns(Message request, Message answer) {
+        boolean first = !followsRuns;
+        synchronized (line) {
             followsRuns = true;
+            respond(request, answer);
+        }
+        if (first) {
             debugging.tellAgainThatRunWaits();
         }
     }

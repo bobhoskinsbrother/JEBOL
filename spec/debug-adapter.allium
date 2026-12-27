@@ -313,9 +313,17 @@ rule AnEditorIsToldWhichRunHasTheFiles {
     when: FilesAskedAbout(session)
 
     ensures: FilesLookedAt()
+    ensures: session.follows_runs = true
     ensures: RunTold(session, run: the_run_with_the_files_as_they_are(),
         ending: how_it_ended(), problems: what_does_not_load())
+}
+
+-- A second editor can announce work as soon as the answer reaches the first.
+rule TheEditorAlreadyFollowsRunsWhenItReceivesTheAnswer {
+    when: FollowRunsAsked(session)
+
     ensures: session.follows_runs = true
+    ensures: FollowingAcknowledged(session)
 }
 
 -- An app on a page or a phone takes a while to start, and another file can be saved
@@ -490,6 +498,7 @@ surface TheEditor {
         BreakpointsSet(session, path, breakpoints)
         EvaluationAsked(session, source, evaluated_for)
         FilesAskedAbout(session)
+        FollowRunsAsked(session)
         WorkNoted(session, text)
         GoingOnOrPauseAsked(session)
         SessionLeft(session, asks_to_end)
