@@ -313,15 +313,15 @@ send-command: func [request] [
     send-request request
 ]
 
-send-request: func [request /local number] [
+send-request: func [request /then action [any-function!] /local number] [
     number: workbench/request-number: workbench/request-number + 1
-    put workbench/pending number reduce [request/1 workbench/folder]
+    put workbench/pending number reduce [request/1 workbench/folder :action]
     workbench/answer: none
     service/take-message workbench/client messages/write-message head insert copy request number
     not all [workbench/answer workbench/answer/2 = 'failed]
 ]
 
-show-command-answer: func [answer /local pending name] [
+show-command-answer: func [answer /local pending name action] [
     pending: select workbench/pending answer/1
     name: pending/1
     remove/key workbench/pending answer/1
@@ -331,6 +331,11 @@ show-command-answer: func [answer /local pending name] [
         either name = 'run-tests [finish-tests answer/4] [
             unless find ["Stopped" "Restarted"] answer/4 [tell-user answer/4]
         ]
+        exit
+    ]
+    if :pending/3 [
+        action: :pending/3
+        action skip answer 2
         exit
     ]
     switch name [
@@ -446,12 +451,15 @@ choose-call: func [number [integer!] /local frame] [
     show-values frame/1
 ]
 
-show-values: func [frame [integer!]] [
+show-values: closure [frame [integer!]] [
     clear workbench/values
     workbench/value: none
-    debugger/ask-scopes frame func [scopes] [
-        foreach scope scopes [
-            append/only workbench/values make-value-row 0 none scope/name none scope/variablesReference
+    send-request/then reduce ['list-variables frame 'with-references] func [answer /local row] [
+        unless frame = workbench/call [exit]
+        foreach scope answer/1 [
+            row: make-value-row 0 none scope/1 none scope/3
+            row/contents: scope/2
+            append/only workbench/values row
         ]
         draw-values
         unless empty? workbench/values [open-value 1]
@@ -476,20 +484,24 @@ draw-values: does [
     if workbench/value [choose-row 'values workbench/value]
 ]
 
+show-parts: func [row parts /local at] [
+    unless at: find/only workbench/values row [exit]
+    row/is-open: true
+    at: next at
+    foreach part parts [
+        at: insert/only at make-value-row row/depth + 1 row/parts part/1 part/2 any [part/3 0]
+    ]
+    draw-values
+]
+
 open-value: closure [number [integer!] /local row] [
     row: workbench/values/:number
     either row/is-open [
         close-value number
         draw-values
     ] [
-        debugger/ask-parts row/parts func [parts /local at] [
-            unless at: find/only workbench/values row [exit]
-            row/is-open: true
-            at: next at
-            foreach part parts [
-                at: insert/only at make-value-row row/depth + 1 row/parts part/name part/value part/variablesReference
-            ]
-            draw-values
+        either row/contents [show-parts row row/contents] [
+            send-request/then reduce ['inspect-value row/parts] func [answer] [show-parts row answer/4]
         ]
     ]
 ]
@@ -511,8 +523,8 @@ choose-value: func [number [integer! none!] /local row] [
 change-value: func [/local row] [
     unless row: all [workbench/value pick workbench/values workbench/value] [exit]
     unless row/holder [exit]
-    debugger/change-value row/holder row/name get-face face-of 'new-value func [body] [
-        choose-call index? find-call workbench/call
+    send-request/then reduce ['set-variable row/holder row/name get-face face-of 'new-value] func [answer] [
+        if workbench/call [choose-call index? find-call workbench/call]
     ]
 ]
 

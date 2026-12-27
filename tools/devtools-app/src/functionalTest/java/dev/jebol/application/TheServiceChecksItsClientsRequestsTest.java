@@ -789,6 +789,131 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    private void pauseWithVariables() {
+        recordCommands();
+        app.answerTo("""
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/is-stopped: true
+                respond: func [number json] [
+                    adapter/receive make map! reduce [
+                        'type "response" 'request_seq number 'success true 'body decode 'json json
+                    ]
+                ]
+                scopes: {{"scopes":[{"name":"Local","variablesReference":50}]}}
+                words: {{"variables":[{"name":"sum","value":"3","variablesReference":0},
+                    {"name":"notes","value":"[...]","variablesReference":75}]}}
+                """);
+    }
+
+    @Test
+    @DisplayName("a viewer opens a value from a call's local group and sees its named contents")
+    void opensAValue() {
+        pauseWithVariables();
+        assertTrue("""
+                submit llm-client [10 list-variables 2]
+                respond 1 scopes
+                respond 2 words
+                answer: last llm-inbox
+                answer/2 = 'succeeded
+                """);
+        assertTrue("""
+                group: answer/3/1
+                reference: group/2/2/3
+                submit llm-client reduce [11 'inspect-value reference]
+                respond 3 {{"variables":[{"name":"1","value":"milk","variablesReference":0}]}}
+                all [
+                    2 = length? group
+                    equal? group/1 "Local"
+                    equal? group/2/1 ["sum" "3"]
+                    equal? copy/part group/2/2 2 ["notes" "[...]"]
+                    integer? reference
+                    equal? last llm-inbox [11 succeeded value "[...]" contents [["1" "milk"]]]
+                    find to string! adapter/leaving/3 "75"
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("only a client allowed to run code can change a local word through its requested group reference")
+    void changesALocalWord() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 list-variables 1 with-references]
+                respond 1 scopes
+                respond 2 words
+                answer: last owner-inbox
+                answer/2 = 'succeeded
+                """);
+        assertTrue("""
+                holder: answer/3/1/3
+                submit llm-client reduce [11 'set-variable holder "sum" "1 + 3"]
+                submit owner-client reduce [12 'set-variable holder "sum" "1 + 3"]
+                respond 3 {{"value":"4","variablesReference":0}}
+                all [
+                    llm-inbox/1/2 = 'failed
+                    equal? last owner-inbox [12 succeeded value "4"]
+                    3 = length? adapter/leaving
+                    find to string! adapter/leaving/3 "setVariable"
+                    find to string! adapter/leaving/3 "50"
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("inspecting code uses the chosen call, and a debugger refusal reaches the requester only")
+    void inspectsCode() {
+        pauseWithVariables();
+        assertTrue("""
+                submit llm-client [10 inspect-value "sum + 1" call 2]
+                respond 1 {{"result":"4","variablesReference":0}}
+                submit llm-client [11 inspect-value "missing"]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":2,"success":false,"message":"Missing word"}
+                }
+                all [
+                    equal? llm-inbox [[10 succeeded value "4" contents []] [11 failed reason "Missing word"]]
+                    empty? owner-inbox
+                    find to string! adapter/leaving/1 {"frameId":2}
+                    find to string! adapter/leaving/2 {"frameId":1}
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("continuing expires a reference and its pending inspection even if the next stop reuses the number")
+    void expiresReferences() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 list-variables 1]
+                respond 1 scopes
+                respond 2 words
+                answer: last owner-inbox
+                answer/2 = 'succeeded
+                """);
+        assertTrue("""
+                old: answer/3/1/2/2/3
+                submit llm-client reduce [11 'inspect-value old]
+                adapter/hear-event "continued" make map! []
+                respond 3 words
+                submit llm-client [12 list-variables 1]
+                adapter/is-stopped: true
+                submit owner-client [13 list-variables 1]
+                respond 4 scopes
+                respond 5 words
+                submit llm-client reduce [14 'inspect-value old]
+                all [
+                    parse llm-inbox [3 into [integer! 'failed 'reason string!]]
+                    5 = length? adapter/leaving
+                    owner-inbox/2/2 = 'succeeded
+                ]
+                """);
+    }
+
     @Test
     @DisplayName("clients read independent copies of one stack trace in call order, only while stopped")
     void sharesThePausedCalls() {

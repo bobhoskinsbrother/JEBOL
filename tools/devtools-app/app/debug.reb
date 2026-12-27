@@ -10,6 +10,7 @@ debugger: make object! [
     run-number: 0
     stop-number: 0
     calls: none
+    references: make map! []
     destination: none
     asked: 0
     waiting: make map! []
@@ -48,6 +49,7 @@ debugger: make object! [
 
     attach-app: func [selected] [
         app: selected
+        references: make map! []
         breakpoints: copy []
         waiting: make map! []
         outstanding: make map! []
@@ -143,6 +145,7 @@ debugger: make object! [
     lose: func [/local port at] [
         if port: connection [
             connection: none
+            clear references
             destination: none
             is-stopped: is-sending: false
             clear heard
@@ -241,12 +244,14 @@ debugger: make object! [
             "runWaits" [if app [app/waits?: true]]
             "runEnded" [
                 if all [app any [not body/run body/run >= run-number]] [
+                    paused-values/expire app/debug
                     is-stopped: false
                     commands/set-state app reduce ['ended 'reason any [body/ending "Done"]]
                 ]
             ]
             "runBegan" [
                 if all [app app/run-options body/run >= run-number] [
+                    paused-values/expire app/debug
                     run-number: body/run
                     is-stopped: false
                     statuses/start-run app
@@ -254,6 +259,7 @@ debugger: make object! [
                 ]
             ]
             "stopped" [
+                if app [paused-values/expire app/debug]
                 restore-breakpoints
                 is-stopped: true
                 calls: none
@@ -320,6 +326,7 @@ debugger: make object! [
     ]
 
     go-past-stop: does [
+        if app [paused-values/expire app/debug]
         is-stopped: false
         calls: none
         if all [app app/run-options app/state/1 = 'paused] [
@@ -484,18 +491,6 @@ debugger: make object! [
 
     ask-calls: closure [action [any-function!]] [
         send/then "stackTrace" make map! [threadId 1] func [body] [action body/stackFrames]
-    ]
-
-    ask-scopes: closure [frame [integer!] action [any-function!]] [
-        send/then "scopes" make map! reduce ['frameId frame] func [body] [action body/scopes]
-    ]
-
-    ask-parts: closure [reference [integer!] action [any-function!]] [
-        send/then "variables" make map! reduce ['variablesReference reference] func [body] [action body/variables]
-    ]
-
-    change-value: func [reference [integer!] name [string!] value [string!] action [any-function!]] [
-        send/then "setVariable" make map! reduce ['variablesReference reference 'name name 'value value] :action
     ]
 
     evaluate: func [source [string!] frame [integer!] action [any-function!]] [

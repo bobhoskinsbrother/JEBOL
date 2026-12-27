@@ -95,8 +95,8 @@ messages: make object! [
                                    status-answer
         list-calls        debug    empty-answer
                                    [into [any [into [integer! string! file! integer!]]]]
-        list-variables    debug    [integer!]
-                                   [into [any [into [string! into [any [into variable]]]]]]
+        list-variables    debug    [integer! opt 'with-references]
+                                   [into [any [into [string! into [any [into variable]] opt integer!]]]]
         inspect-value     debug    [integer! | string! opt ['call integer!]]
                                    ['value string! 'contents into [any [into variable]]]
 

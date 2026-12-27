@@ -414,7 +414,7 @@ or prints the text of `until-output`. A busy app is answered for after
 | `step-over` (`timeout 5`) | Runs this line with its calls, and pauses at the next | debug |
 | `step-out` (`timeout 5`) | Finishes the current call, and pauses where it was called from | debug |
 | `list-calls` | Lists the calls, the newest first: `[[1 "save-note" %main.reb 12]]` | debug |
-| `list-variables 1` | Lists the variables of a call, in groups: `[["Local" [["text" {"Buy milk"}] ["notes" "[…]" 14]]]]`. The number at the end is a reference to a value with contents | debug |
+| `list-variables 1` (`with-references`) | Lists the variables of a call in groups such as `[["Local" [["text" {"Buy milk"}] ["notes" "[…]" 14]]]]`. The number after a value refers to its contents. With `with-references`, each group also ends with its own reference so a client can use `set-variable` on a local word | debug |
 | `inspect-value 14` | Shows a value by its reference: `value "[…]" contents [["1" {"Buy milk"}]]`. References expire when the app continues | debug |
 | `inspect-value "customer/address"` (`call 2`) | Shows the value of a word, a path or code | debug |
 | `set-variable 14 "text" {"Buy bread"}` | Sets a word, in the value with that reference, to the result of some code: `value {"Buy bread"}` | code |

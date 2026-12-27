@@ -521,6 +521,39 @@ rule CallsAreOnlyAvailableAtAStop {
     ensures: the_request_fails_without_exposing_old_calls(debugger)
 }
 
+rule VariablesAreGroupedByScope {
+    when: VariablesRequested(debugger, call, with_references)
+    requires: debugger.status = stopped
+
+    ensures: the_answer_groups_names_and_displayed_values_by_scope_in_order(debugger, call)
+    ensures: only_values_with_contents_have_references(debugger)
+    ensures: scope_references_are_included_only_when_requested(debugger, with_references)
+}
+
+rule AValueCanBeOpenedByReferenceOrExpression {
+    when: ValueInspected(debugger, value, call)
+    requires: debugger.status = stopped
+
+    ensures: the_answer_includes_the_displayed_value_and_its_named_contents(debugger, value)
+    ensures: expressions_use_the_requested_call_or_the_newest_call(debugger, call)
+}
+
+rule ChangingAVariableNeedsCodePermission {
+    when: VariableChanged(debugger, reference, name, source)
+    requires: debugger.status = stopped
+    requires: the_client_can_run_code(debugger)
+
+    ensures: the_word_in_that_scope_or_value_is_updated_once(debugger, reference, name, source)
+    ensures: the_answer_is_the_new_displayed_value(debugger)
+}
+
+rule OldValuesCannotBeReadOrChanged {
+    when: ScriptWentOn(debugger)
+
+    ensures: all_references_expire_even_if_the_adapter_reuses_a_number(debugger)
+    ensures: pending_inspections_fail_once(debugger)
+}
+
 rule ChoosingACallShowsItsLineAndWords {
     when: CallChosen(debugger, call)
     requires: debugger.status = stopped
@@ -735,6 +768,9 @@ surface TheDebuggerInTheWindow {
     provides:
         ScriptStopped(debugger)
         CallsRequested(debugger)
+        VariablesRequested(debugger, call, with_references)
+        ValueInspected(debugger, value, call)
+        VariableChanged(debugger, reference, name, source)
         MovementRequested(debugger, action, timeout)
         RunToLineRequested(debugger, path, line, timeout)
         RunBegan(debugger, run)
