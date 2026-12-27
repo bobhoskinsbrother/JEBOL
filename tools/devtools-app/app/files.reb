@@ -91,9 +91,9 @@ app-files: make object! [
         files
     ]
 
-    open-folder: func [path /restricted /local folder declared app] [
+    open-folder: func [path /restricted explicit? /local folder declared app] [
         folder: attempt [dirize to-real-file path]
-        if all [restricted folder not llm-access/permits folder 'run] [
+        if all [restricted folder not llm-access/permits folder 'run explicit?] [
             return "open-app requires run permission"
         ]
         unless all [folder declared: declaration folder] [

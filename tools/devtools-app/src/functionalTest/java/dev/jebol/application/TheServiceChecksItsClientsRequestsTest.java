@@ -136,6 +136,48 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("a brief reconnection starts a fresh hour, and the unused service stops at its boundary")
+    void stopsAfterAnUninterruptedHour() {
+        assertTrue("""
+                service/disconnect owner-client
+                service/disconnect llm-client
+                start: 27-Dec-2026/10:00:00
+                service/check-idle start
+                service/check-idle start + 0:59:59
+                viewer: service/connect "Viewer" [run] :send-owner
+                service/disconnect viewer
+                service/check-idle start + 1:00:00
+                service/check-idle start + 1:59:59
+                running: not service/stopped?
+                service/check-idle start + 2:00:00
+                all [running service/stopped? error? try [service/connect "Too late" 'all :send-owner]]
+                """);
+    }
+
+    @Test
+    @DisplayName("neither a connected viewer nor a running app counts towards the idle hour")
+    void keepsServingARunWithoutViewers() {
+        recordCommands();
+        assertTrue("""
+                start: 27-Dec-2026/10:00:00
+                service/check-idle start
+                service/check-idle start + 2:00:00
+                submit owner-client [10 run-app]
+                service/disconnect owner-client
+                service/disconnect llm-client
+                service/check-idle start + 2:00:00
+                service/check-idle start + 4:00:00
+                active: 1 = length? commands/active
+                commands/stop-all
+                service/check-idle start + 4:00:00
+                service/check-idle start + 4:59:59
+                running: not service/stopped?
+                service/check-idle start + 5:00:00
+                all [active running service/stopped?]
+                """);
+    }
+
+    @Test
     @DisplayName("a disconnected client cannot stop the service and receives no further events")
     void disconnectedClientsCannotSendOrReceive() {
         assertTrue("""

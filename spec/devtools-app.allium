@@ -98,6 +98,71 @@ rule OnlyTheOwnerCanStopTheService {
     ensures: no_further_messages_are_sent()
 }
 
+rule OnePrivateConnectionFilePerService {
+    when: ListenerStarted(workbench)
+    requires: no_service_owns_the_connection_file()
+
+    ensures: the_service_listens_on_an_unused_loopback_port()
+    ensures: two_fresh_distinct_keys_are_generated_from_secure_random_bytes()
+    ensures: only_the_user_can_read_the_port_and_keys_in_the_dev_tools_folder()
+    ensures: stopping_removes_only_the_file_owned_by_this_service()
+    ensures: the_listener_serves_requests_until_shutdown_and_delivers_the_final_event_before_closing()
+}
+
+rule AnotherServiceCannotReplaceTheConnectionFile {
+    when: ListenerStarted(workbench)
+    requires: not no_service_owns_the_connection_file()
+
+    ensures: startup_fails_without_overwriting_the_running_services_port_or_keys()
+}
+
+rule AServiceAcceptsOnlyLocalAuthorisedConnections {
+    when: ConnectionRequested(workbench, path, origin)
+    requires: local_request_with_matching_origin_or_no_origin(origin)
+    requires: exactly_matches_one_service_key(path)
+
+    ensures: the_key_selects_owner_or_restricted_permissions(workbench, path)
+    ensures: the_llm_key_alone_never_grants_access_to_an_app(workbench)
+    ensures: only_an_explicit_grant_for_the_selected_folder_allows_an_llm_request(workbench)
+    ensures: ClientConnected(workbench)
+    ensures: each_answer_or_event_is_one_text_message(workbench)
+}
+
+rule TheHandshakeRefusesUnknownKeysAndOtherOrigins {
+    when: ConnectionRequested(workbench, path, origin)
+    requires: not local_request_with_matching_origin_or_no_origin(origin) or not exactly_matches_one_service_key(path)
+
+    ensures: the_connection_is_refused_before_upgrade(workbench)
+    ensures: no_client_is_created_and_no_app_information_is_sent(workbench)
+    ensures: no_key_is_written_to_the_access_log(workbench)
+}
+
+rule FragmentsBelongToOneTextMessage {
+    when: MessageFragmentReceived(workbench, bytes, final)
+
+    ensures: no_request_runs_until_the_final_fragment(workbench, final)
+    ensures: the_limit_applies_to_the_whole_message_across_fragments(workbench, bytes)
+    ensures: binary_or_oversized_messages_are_refused_without_running_a_request(workbench)
+    ensures: the_completed_text_is_checked_like_a_local_request(workbench)
+}
+
+rule AnUnusedServiceStopsAfterOneHour {
+    when: ServiceClockChecked(workbench, instant)
+    requires: no_clients_are_connected()
+    requires: no_app_is_running()
+    requires: continuously_idle_for_at_least_one_hour(instant)
+
+    ensures: the_service_stops_and_refuses_new_clients()
+}
+
+rule AConnectionOrRunRestartsTheIdlePeriod {
+    when: ServiceClockChecked(workbench, instant)
+    requires: not no_clients_are_connected() or not no_app_is_running()
+
+    ensures: the_service_keeps_running()
+    ensures: the_next_idle_period_starts_after_this_activity(instant)
+}
+
 rule ADirectoryListingIdentifiesApps {
     when: DirectoryRequested(workbench, folder)
     requires: is_owner(workbench)
@@ -876,6 +941,10 @@ surface TheWindow {
         ClientConnected(workbench)
         MessageReceived(workbench, text)
         ServiceStopRequested(workbench)
+        ServiceClockChecked(workbench, instant)
+        ListenerStarted(workbench)
+        ConnectionRequested(workbench, path, origin)
+        MessageFragmentReceived(workbench, bytes, final)
         DirectoryRequested(workbench, folder)
         AppLeft(workbench)
         AppForgotten(workbench, folder)

@@ -142,9 +142,8 @@ Changes, in the same tab:
 
 The order:
 
-1. **The service.** Its messages are written down, and `messages.reb` checks them. Next, what
-   the window does today moves behind them, then what this session changed, and then the LLM's
-   tools. Its tests send blocks and read blocks, with no window.
+1. **The service.** Move the LLM's tools behind the service messages one at a time.
+   The service tests send blocks and read blocks, with no window.
 2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in
    `jebol-devtools.jar` starts the service and opens the window, which that jar then carries.
    With no screen, `open` and `run` serve a page and print the `ssh` line to paste on the other
@@ -196,24 +195,18 @@ answer and event a test sees is also checked with `is-answer` and `is-event`.
 
 | | Part | Requests | Where that work is today |
 | --- | --- | --- | --- |
-| g | The socket, both keys, the file that says where the service is, and the hour | | `serve-http` in `httpd.reb` |
 | h | The LLM's tools, one at a time | `list-windows` `perform-steps` `repeat-steps` `evaluate-code` `run-script` `describe-word` `describe-dialect` `check-dialect` | `tools/devtools/src/main/java/dev/jebol/devtools/llm/` |
 
-What to know before each:
-- **g. `serve-http` listens on 127.0.0.1 unless told otherwise,** takes `port: 0` for any free
-  port, does web sockets, and checks a page's origin with `origins`. Read how it treats a
-  message in several parts, and one over its size. The key is compared before the socket is
-  accepted. A page from another site, a wrong key, and a second service started beside the
-  first each need a test. An LLM's key must never do what the owner's does.
 - **h. The windows are reached through the debugger:** `AppUser` evaluates `app-user.reb` in the
   app, which the service can do as well. `run-script` starts `jebol-dev.jar --confined`. The
   words and dialects are described by Java, so `jebol-devtools.jar` gets a command that prints
   them. The tests in `llm/` stay as they are and must pass after each tool moves. When the last
   has moved, `open.json` and `look-for-open-app` go.
 
-The checks: `./gradlew publishJebol`, then `./gradlew -p tools :devtools-app:functionalTests`,
-and `:devtools:endToEndTests` for h. Processes, paths and git differ by system, so e and g
-are run with `ci try-windows` and `ci try-mac` before they are pushed.
+Run `./gradlew publishJebol`, then
+`./gradlew -p tools :devtools-app:functionalTests :devtools:endToEndTests`.
+Before committing, try each change directly on every system it affects. Use
+`ci try-windows` and `ci try-mac` for the Windows and Mac checks.
 
 For the owner, when next here: is the hour right, after which an unused service stops? And
 does the fixed Intel Mac app, in `spikes/release/`, still freeze when the folder choice is

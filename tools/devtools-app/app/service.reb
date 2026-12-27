@@ -10,16 +10,19 @@ do %status.reb
 do %values.reb
 do %changes.reb
 do %access.reb
+do %socket.reb
 
 service: make object! [
     clients: copy []
     stopped?: false
+    idle-since: none
     release: form system/version
 
     connect: func [
         name [string!]
         permissions [word! block!]
         send [any-function!]
+        /llm
         /local client
     ] [
         if stopped? [cause-error 'user 'message "The service has stopped"]
@@ -31,11 +34,14 @@ service: make object! [
             name: none permissions: none current-app: none send: none
             positions: make map! []
             requests: make map! []
+            llm?: false
         ]
         client/name: copy name
+        client/llm?: true? llm
         client/permissions: either block? permissions [copy permissions] [permissions]
         client/send: :send
         append clients client
+        idle-since: none
         client/send reduce ['service-version 'release release 'messages messages/version]
         client/send reduce ['permissions either block? permissions [copy permissions] [permissions]]
         client/send app-files/recent-apps
@@ -51,22 +57,32 @@ service: make object! [
     can-request?: func [client [object!] ability [word!] name] [
         any [
             client/permissions = 'all
+            all [client/llm? name = 'open-app]
+            all [client/llm? name = 'leave-app]
             all [
                 ability <> 'owner find client/permissions ability
                 any [
                     name = 'open-app
                     not client/current-app
-                    llm-access/permits client/current-app/folder ability
+                    llm-access/permits client/current-app/folder ability client/llm?
                 ]
             ]
         ]
     ]
 
-    stop-service: func [client [object!] number [integer!] /local connected] [
+    check-idle: func [instant [date!]] [
+        if stopped? [exit]
+        if not empty? clients [idle-since: none exit]
+        foreach job commands/active [if job/kind = 'run [idle-since: none exit]]
+        unless idle-since [idle-since: instant]
+        if instant >= (idle-since + 1:00:00) [stop-service none none]
+    ]
+
+    stop-service: func [client [object! none!] number [integer! none!] /local connected] [
         stopped?: true
         commands/stop-all
         llm-access/stop
-        client/send reduce [number 'succeeded]
+        if client [client/send reduce [number 'succeeded]]
         foreach connected copy clients [
             connected/send copy/deep [service-stopped reason "stop-service was requested"]
         ]
@@ -83,12 +99,13 @@ service: make object! [
     open-app: func [client path /local app result] [
         app: either client/permissions = 'all [
             app-files/open-folder path
-        ] [app-files/open-folder/restricted path]
+        ] [app-files/open-folder/restricted path client/llm?]
         if string? app [return app]
         result: app-files/update-history app/folder true
         if string? result [return result]
         llm-access/refresh app
         client/current-app: app
+        if client/llm? [llm-access/show-choice client app/access]
         notify-clients none app-files/recent-apps
         client/send copy/deep app-files/current-app app
         client/send copy/deep app-files/scripts app
@@ -147,6 +164,7 @@ service: make object! [
             open-app [open-app client request/3]
             leave-app [
                 client/current-app: none
+                if client/llm? [llm-access/show-choice client none]
                 client/send copy [current-app none]
                 true
             ]
@@ -188,7 +206,7 @@ service: make object! [
         unless find/same clients client [exit]
         if asked: select client/requests number [
             remove/key client/requests number
-            unless llm-access/permits asked/1 asked/2 [
+            unless llm-access/permits asked/1 asked/2 client/llm? [
                 result: ajoin [asked/3 " requires " asked/2 " permission"]
             ]
         ]
@@ -218,7 +236,7 @@ service: make object! [
             not can-request? client ability name [ajoin [name " requires " ability " permission"]]
             name = 'stop-service [stop-service client number exit]
             true [
-                if all [client/permissions <> 'all client/current-app name <> 'open-app] [
+                if all [client/permissions <> 'all client/current-app not find [open-app leave-app] name] [
                     put client/requests number reduce [client/current-app/folder ability name]
                 ]
                 perform-request client request
