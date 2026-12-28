@@ -758,7 +758,8 @@ rule ABlockIsReadInTheChosenDialect {
     ensures: the_reader_uses_the_selected_app_or_the_clients_session(client, target)
     ensures: layout_checks_outside_the_app_use_a_private_session_with_screen_measurements_and_show_no_window(client)
     ensures: the_answer_names_each_command_read_and_the_source_line_where_reading_stopped(client, source)
-    ensures: the_answer_reports_values_passed_over_and_never_evaluates_parentheses_in_the_block(client)
+    ensures: the_answer_reports_values_passed_over_and_never_evaluates_parentheses_in_graphics_or_text(client)
+    ensures: a_layout_reads_parentheses_as_view_does_in_the_selected_process(client)
     ensures: an_unknown_dialect_is_refused_before_any_code_runs(client, dialect)
 }
 

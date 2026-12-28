@@ -164,6 +164,11 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
                 """);
         app.waitUntil("5 = length? answers");
         assertThat(app.answerTo("answers/5")).contains("box 10x10 20x20");
+        app.answerTo("""
+                ask [7 check-dialect layout {label (rejoin ["Hel" "lo"])}]
+                """);
+        app.waitUntil("6 = length? answers");
+        assertThat(app.answerTo("answers/6")).contains("layout reads all of it", "Hello");
         app.answerTo("service/disconnect viewer");
     }
 
