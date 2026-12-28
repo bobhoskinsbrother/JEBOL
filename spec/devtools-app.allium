@@ -706,6 +706,7 @@ rule AnAppDescribesItsOwnWindows {
     ensures: the_text_given_to_an_llm_describes_the_same_controls_in_the_same_order(debugger)
     ensures: an_app_without_windows_answers_with_an_empty_list_and_no_picture(debugger)
     ensures: only_a_requested_picture_is_drawn_by_the_app_as_png_of_the_numbered_or_front_window(debugger, number, with_picture)
+    ensures: a_successful_read_after_a_temporary_pause_waits_for_the_debugger_to_confirm_continuation(debugger)
     ensures: the_app_is_left_running_or_stopped_as_it_was(debugger)
 }
 

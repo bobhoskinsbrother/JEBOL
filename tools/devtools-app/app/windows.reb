@@ -22,14 +22,23 @@ app-windows: make object! [
         forget query
         query/adapter/window-read: none
         if all [query/resume? query/adapter/connection query/adapter/is-stopped] [
+            if block? result [
+                resume/answer query/adapter query/adapter/stop-number query result
+                exit
+            ]
             resume query/adapter query/adapter/stop-number
         ]
         service/answer query/client query/number result
     ]
 
-    resume: closure [adapter stop] [
+    resume: closure [adapter stop /answer query result /local sequence] [
+        if answer [
+            sequence: adapter/asked + 1
+            put adapter/outstanding sequence reduce [query/client query/number]
+        ]
         adapter/send/then "continue" make map! [threadId 1] func [body] [
             if all [adapter/is-stopped adapter/stop-number = stop] [adapter/go-past-stop]
+            if answer [adapter/reply sequence result]
         ]
     ]
 

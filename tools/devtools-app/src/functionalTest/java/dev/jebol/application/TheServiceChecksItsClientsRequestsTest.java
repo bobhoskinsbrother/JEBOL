@@ -1108,8 +1108,10 @@ class TheServiceChecksItsClientsRequestsTest {
                 adapter/hear-event "stopped" make map! [reason "pause"]
                 respond 2 {{"result":"12"}}
                 respond 3 encode 'json make map! reduce ['result mold "[windows []]"]
+                only-refusal: single? owner-inbox
                 respond 4 {{}}
                 all [
+                    only-refusal
                     not adapter/is-stopped
                     equal? last owner-inbox [10 succeeded windows []]
                     owner-inbox/1/1 = 11
