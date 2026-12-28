@@ -184,7 +184,7 @@ service: make object! [
             get-changes start-session [sessions/request client/current-app request]
             list-windows [app-windows/request client request]
             perform-steps repeat-steps [app-steps/request client request]
-            list-variables inspect-value set-variable [
+            list-variables inspect-value set-variable evaluate-code [
                 unless client/current-app [return "Open an app first."]
                 paused-values/request client request
             ]

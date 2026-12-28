@@ -59,7 +59,14 @@ app-windows: make object! [
         forget query
         query/waiting?: false
         query/resume?: reason = "pause"
-        either query/steps [app-steps/give query] [describe query]
+        case [
+            query/question [
+                query/adapter/window-read: none
+                paused-values/evaluate query/client query/question query/adapter query/resume?
+            ]
+            query/steps [app-steps/give query]
+            true [describe query]
+        ]
         query/resume?
     ]
 
@@ -116,12 +123,13 @@ app-windows: make object! [
         adapter: client/current-app/debug
         unless adapter/connection [return "The app is not running."]
         if adapter/window-read [return "The app is already describing its windows."]
+        if adapter/evaluation [return "The app is already evaluating code."]
         number: select message 'window
         if all [number number < 1] [return "No such window."]
         query: make object! [
             client: none number: none adapter: none text: copy "" size: 0 sequence: none
             waiting?: false resume?: false window: none picture?: false
-            deadline: none
+            deadline: none question: none
             steps: none acting?: false until: none
         ]
         query/client: client
@@ -129,6 +137,7 @@ app-windows: make object! [
         query/adapter: adapter
         query/window: number
         query/picture?: not none? find message 'with-picture
+        if message/2 = 'evaluate-code [query/question: message]
         if perform [
             query/steps: steps
             query/until: now/precise + to time! timeout

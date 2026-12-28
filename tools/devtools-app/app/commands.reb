@@ -254,6 +254,7 @@ commands: make object! [
     poll: func [/local text expired] [
         llm-access/poll
         app-windows/poll now/precise
+        paused-values/poll now/precise
         foreach job copy active [
             text: job/look
             unless empty? text [output job text]

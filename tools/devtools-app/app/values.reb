@@ -7,7 +7,8 @@ paused-values: make object! [
         clear adapter/references
         foreach sequence keys-of adapter/outstanding [
             pending: select adapter/outstanding sequence
-            if pending/3 = 'value [
+            if find [value evaluation] pending/3 [
+                if pending/3 = 'evaluation [adapter/evaluation/resume?: false]
                 remove/key adapter/waiting sequence
                 adapter/reply sequence "The app continued."
             ]
@@ -69,8 +70,46 @@ paused-values: make object! [
         ]
     ]
 
+    poll: func [instant /local adapter question] [
+        foreach app app-files/opened [
+            adapter: app/debug
+            if all [question: adapter/evaluation instant >= question/deadline] [
+                remove/key adapter/waiting question/sequence
+                adapter/pause
+                adapter/reply question/sequence "The code timed out."
+            ]
+        ]
+    ]
+
+    evaluate: closure [client message adapter resume? /local timeout question] [
+        timeout: any [select message 'timeout 10]
+        question: make object! [sequence: none deadline: none output: copy "" resume?: false]
+        question/resume?: resume?
+        question/sequence: adapter/asked + 1
+        question/deadline: now/precise + to time! timeout
+        adapter/evaluation: question
+        put adapter/outstanding question/sequence reduce [client message/1 'evaluation]
+        adapter/evaluate message/3 any [select message 'call 1] func [body /local result] [
+            result: reduce ['value body/result 'type to word! body/type]
+            if all [not question/resume? body/variablesReference > 0] [
+                append result reduce ['reference remember adapter body/variablesReference body/result]
+            ]
+            append result reduce ['output question/output]
+            adapter/reply question/sequence result
+        ]
+        'pending
+    ]
+
     request: func [client message /local query adapter held frame] [
         adapter: client/current-app/debug
+        if message/2 = 'evaluate-code [
+            if (select message 'target) = 'session [return "A separate session is not available yet."]
+            if 0 > any [select message 'timeout 10] [return "A timeout cannot be negative."]
+            if adapter/evaluation [return "The app is already evaluating code."]
+            if adapter/window-read [return "The app is already describing its windows."]
+            if all [adapter/connection adapter/is-stopped] [return evaluate client message adapter false]
+            if (select message 'target) = 'app [return app-windows/request client message]
+        ]
         unless all [adapter/connection adapter/is-stopped] [return "Pause the app first."]
         query: make object! [
             client: none number: none adapter: none scopes: none groups: copy []

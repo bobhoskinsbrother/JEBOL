@@ -750,6 +750,31 @@ rule ANewRunCanRepeatSuccessfulSteps {
     ensures: a_successful_repeat_updates_the_run_in_which_the_steps_were_done(debugger)
 }
 
+rule AQuestionCanTemporarilyHoldARunningApp {
+    when: RunningAppCodeRequested(debugger, source, timeout)
+    requires: the_client_may_run_code(debugger)
+    requires: the_client_explicitly_chose_the_running_app(debugger)
+
+    ensures: the_app_evaluates_in_the_newest_call_after_it_stops(debugger, source)
+    ensures: the_service_resumes_only_a_pause_it_requested_even_on_failure(debugger)
+    ensures: an_intervening_breakpoint_or_error_remains_stopped(debugger)
+    ensures: reaching_the_deadline_interrupts_the_code_and_discards_late_answers(debugger, timeout)
+}
+
+rule CodeRunsInTheSelectedCallAtAStop {
+    when: AppCodeRequested(debugger, source, call, timeout)
+    requires: the_client_may_run_code(debugger)
+    requires: debugger.status = stopped
+
+    ensures: the_app_evaluates_in_the_requested_call_or_the_newest_call(debugger, source, call)
+    ensures: the_answer_includes_the_value_type_and_only_output_from_this_evaluation(debugger)
+    ensures: a_value_with_parts_can_be_opened_until_the_app_continues(debugger)
+    ensures: a_refusal_reports_the_debuggers_reason(debugger)
+    ensures: only_one_evaluation_can_collect_the_apps_output_at_a_time(debugger)
+    ensures: reaching_the_deadline_interrupts_the_code_and_discards_late_answers(debugger, timeout)
+    ensures: the_app_remains_at_its_original_stop(debugger)
+}
+
 rule AllViewersReadTheSameCallsAtAStop {
     when: CallsRequested(debugger)
     requires: debugger.status = stopped
@@ -1058,6 +1083,8 @@ surface TheDebuggerInTheWindow {
         WindowsRequested(debugger, number, with_picture)
         StepsRequested(debugger, steps, timeout)
         StepsRepeated(debugger, timeout)
+        AppCodeRequested(debugger, source, call, timeout)
+        RunningAppCodeRequested(debugger, source, timeout)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)

@@ -124,6 +124,28 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a question at a breakpoint sees the local word and only what the question printed")
+    void asksAboutALocalWord() throws IOException {
+        runToLineSix();
+        app.answerTo("""
+                answers: copy []
+                hear-value: func [message] [
+                    if message/1 = 2 [
+                        unless messages/is-answer 'evaluate-code message [cause-error 'user 'message "Bad answer"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run code] :hear-value
+                service/take-message viewer mold reduce [1 'open-app workbench/folder]
+                service/take-message viewer {[2 evaluate-code "print amount amount + 1"]}
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("copy/part answers/1 7")).isEqualTo("[2 succeeded value \"11\" type integer! output]");
+        assertThat(app.answerTo("answers/1/8")).isEqualTo("\"10^/\"");
+        assertThat(app.answerTo("workbench/line")).isEqualTo("6");
+    }
+
+    @Test
     @DisplayName("a second client sees the running app's own controls and picture and the app goes on")
     void showsTheRunningWindow() throws IOException {
         save("""

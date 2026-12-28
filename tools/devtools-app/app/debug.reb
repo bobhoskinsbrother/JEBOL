@@ -12,6 +12,7 @@ debugger: make object! [
     stop-number: 0
     calls: none
     window-read: none
+    evaluation: none
     last-steps: none
     steps-done?: false
     references: make map! []
@@ -143,6 +144,10 @@ debugger: make object! [
         if pending: select outstanding sequence [
             remove/key outstanding sequence
             if pending/3 = 'files [statuses/forget pending/4]
+            if pending/3 = 'evaluation [
+                if all [evaluation/resume? connection is-stopped] [app-windows/resume app/debug stop-number]
+                evaluation: none
+            ]
             if pending/3 = 'windows [app-windows/finish pending/4 result exit]
             service/answer pending/1 pending/2 result
         ]
@@ -279,7 +284,10 @@ debugger: make object! [
                 ] [if in-view? [when-stopped body/reason select body 'text]]
             ]
             "continued" [go-past-stop]
-            "output" [if in-view? [when-printed body/output]]
+            "output" [
+                if evaluation [append evaluation/output body/output]
+                if in-view? [when-printed body/output]
+            ]
             "workNoted" [if in-view? [when-worked body/by body/text]]
             "breakpoint" [
                 when-breakpoint-moved body/breakpoint/id body/breakpoint/verified select body/breakpoint 'line

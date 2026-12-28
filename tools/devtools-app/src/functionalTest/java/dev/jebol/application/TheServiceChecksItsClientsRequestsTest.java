@@ -1284,6 +1284,111 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    @Test
+    @DisplayName("a question at a stop uses the selected call and returns its own output and an expandable result")
+    void evaluatesInTheSelectedCall() {
+        pauseWithVariables();
+        assertTrue("""
+                adapter/hear-event "output" make map! [output "before"]
+                submit owner-client [10 evaluate-code "print sum notes" call 2]
+                adapter/hear-event "output" make map! [output "three"]
+                adapter/hear-event "output" make map! [output "!"]
+                respond 1 {{"result":"[...]","type":"block!","variablesReference":75}}
+                adapter/hear-event "output" make map! [output "after"]
+                all [
+                    parse owner-inbox [into [integer! 'succeeded 'value "[...]" 'type 'block! 'reference integer! 'output "three!"]]
+                    owner-inbox/1/1 = 10
+                    find to string! adapter/leaving/1 {"frameId":2}
+                    find to string! adapter/leaving/1 {"expression":"print sum notes"}
+                    find to string! adapter/leaving/1 {"context":"repl"}
+                    adapter/is-stopped
+                ]
+                """);
+        assertTrue("""
+                submit owner-client reduce [11 'inspect-value owner-inbox/1/8]
+                respond 2 {{"variables":[{"name":"1","value":"milk","variablesReference":0}]}}
+                equal? last owner-inbox [11 succeeded value "[...]" contents [["1" "milk"]]]
+                """);
+    }
+
+    @Test
+    @DisplayName("a refused question reports the reason and releases the call for another question")
+    void reportsTheEvaluationError() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 evaluate-code "missing" target app]
+                submit owner-client [11 evaluate-code "1"]
+                adapter/receive make map! [type "response" request_seq 1 success #(false) message "missing has no value"]
+                submit owner-client [12 evaluate-code "1 + 1"]
+                respond 2 {{"result":"2","type":"integer!","variablesReference":0}}
+                all [
+                    equal? owner-inbox/1 [11 failed reason "The app is already evaluating code."]
+                    equal? owner-inbox/2 [10 failed reason "missing has no value"]
+                    equal? owner-inbox/3 [12 succeeded value "2" type integer! output ""]
+                    find to string! adapter/leaving/2 {"frameId":1}
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("an overdue question interrupts only the evaluation and cannot answer a second time")
+    void interruptsAnOverdueQuestion() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 evaluate-code "forever []" timeout 0]
+                commands/poll
+                respond 1 {{"result":"1","type":"integer!","variablesReference":0}}
+                all [
+                    equal? owner-inbox [[10 failed reason "The code timed out."]]
+                    empty? adapter/outstanding
+                    empty? adapter/waiting
+                    2 = length? adapter/leaving
+                    find to string! adapter/leaving/2 {"pause"}
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("only an explicit app question pauses a running app and continues it even on a code error")
+    void asksTheRunningApp() {
+        pauseWithVariables();
+        assertTrue("""
+                adapter/is-stopped: false
+                submit owner-client [10 evaluate-code "missing" target app]
+                adapter/hear-event "stopped" make map! [reason "pause"]
+                adapter/receive make map! [type "response" request_seq 2 success #(false) message "missing has no value"]
+                respond 3 {{}}
+                all [
+                    equal? owner-inbox [[10 failed reason "missing has no value"]]
+                    find to string! adapter/leaving/1 {"pause"}
+                    find to string! adapter/leaving/2 {"evaluate"}
+                    find to string! adapter/leaving/3 {"continue"}
+                    not adapter/is-stopped
+                    empty? adapter/outstanding
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a breakpoint reached before the question stays stopped after the answer")
+    void keepsAnInterveningBreakpoint() {
+        pauseWithVariables();
+        assertTrue("""
+                adapter/is-stopped: false
+                submit owner-client [10 evaluate-code "1 + 1" target app]
+                adapter/hear-event "stopped" make map! [reason "breakpoint"]
+                respond 2 {{"result":"2","type":"integer!","variablesReference":0}}
+                all [
+                    equal? owner-inbox [[10 succeeded value "2" type integer! output ""]]
+                    2 = length? adapter/leaving
+                    adapter/is-stopped
+                    empty? adapter/outstanding
+                ]
+                """);
+    }
+
     private void pauseWithVariables() {
         recordCommands();
         app.answerTo("""
