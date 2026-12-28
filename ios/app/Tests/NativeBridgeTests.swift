@@ -4,6 +4,32 @@ import UIKit
 import JebolEngine
 @testable import JebolRuntime
 
+private struct ScriptRecord: Hashable {
+    let time: Date
+    let thread: UInt64
+    let text: String
+    let level: OSLogEntryLog.Level
+}
+
+func scriptEntries(since start: Date) throws -> [OSLogEntryLog] {
+    let store = try OSLogStore(scope: .currentProcessIdentifier)
+    let script = NSPredicate(format: "subsystem == %@ AND category == %@",
+                             Bundle.main.bundleIdentifier ?? "JEBOL", "script")
+    let entries = try store.getEntries(at: store.position(date: start), matching: script)
+        .compactMap { $0 as? OSLogEntryLog }
+        .filter { $0.date >= start }
+    return distinctRecords(entries)
+}
+
+private func distinctRecords(_ entries: [OSLogEntryLog]) -> [OSLogEntryLog] {
+    var seen = Set<ScriptRecord>()
+    return entries.filter { entry in
+        let record = ScriptRecord(time: entry.date, thread: entry.threadIdentifier,
+                                  text: entry.composedMessage, level: entry.level)
+        return seen.insert(record).inserted
+    }
+}
+
 final class NativeBridgeTests: XCTestCase {
     func testCopiesBytesBeforeReturningAndDeliversOnMainThread() {
         let received = expectation(description: "copied native bytes arrive on the main thread")
@@ -79,14 +105,12 @@ final class NativeBridgeTests: XCTestCase {
         }
         defer { runtime.removeObserver(token) }
         let started = Date()
-        run = try runtime.submit("print {hello, log} prin {held } print {until it ends}")
+        run = try runtime.submit("print {hello, log} print {hello, log} prin {held } print {until it ends}")
         wait(for: [finished], timeout: 15)
-        let store = try OSLogStore(scope: .currentProcessIdentifier)
-        let scriptLines = NSPredicate(format: "subsystem == %@ AND category == %@",
-                                      Bundle.main.bundleIdentifier ?? "JEBOL", "script")
-        let logged = try store.getEntries(at: store.position(date: started), matching: scriptLines)
-            .compactMap { ($0 as? OSLogEntryLog)?.composedMessage }
-        XCTAssertEqual(logged, ["hello, log", "held until it ends"])
+        let logged = try scriptEntries(since: started)
+        let expected = ["hello, log", "hello, log", "held until it ends"]
+        XCTAssertEqual(logged.map(\.composedMessage), expected)
+        XCTAssertEqual(distinctRecords(logged + logged).map(\.composedMessage), expected)
     }
 
     @MainActor

@@ -176,6 +176,13 @@ rule AnEndedRunLeavesNothingOpen {
 -- and the category `script`. An error that ended its script is logged there as an
 -- error: the app has nowhere else to show it. A script that quit, was stopped or
 -- came to its end is none.
+rule EachPrintedLineIsOneLogEntry {
+    when: a_script_ends(run, conclusion)
+
+    ensures: lines_are_logged_once_in_order_under_the_apps_script_category(run)
+    ensures: printing_the_same_line_twice_produces_two_distinct_entries(run)
+}
+
 rule AnUncaughtErrorIsInTheLog {
     when: a_script_ends(run, conclusion)
     requires: conclusion = failed

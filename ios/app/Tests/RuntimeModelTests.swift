@@ -358,10 +358,6 @@ final class RuntimeModelTests: XCTestCase {
         model.source = source
         model.foreground()
         wait(for: [finished], timeout: 15)
-        let store = try OSLogStore(scope: .currentProcessIdentifier)
-        return try store.getEntries(at: store.position(date: started),
-                                    matching: NSPredicate(format: "category == %@", "script"))
-            .compactMap { $0 as? OSLogEntryLog }
-            .filter { $0.date >= started }
+        return try scriptEntries(since: started)
     }
 }
