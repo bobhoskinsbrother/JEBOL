@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-record MatchedBlock(String dialect, String code) {
+public record MatchedBlock(String dialect, String code) {
 
     private static final Pattern TOLD = Pattern.compile("^match (read|over|stop|takes) (\\S+) (\\S+) (.*)$",
             Pattern.MULTILINE);
@@ -39,7 +39,7 @@ record MatchedBlock(String dialect, String code) {
         return Resource.read("match.txt") + " '" + dialect + " load/all " + Molder.mold(StringValue.of(code));
     }
 
-    String describe(String printed) {
+    public String describe(String printed) {
         List<Told> told = TOLD.matcher(printed.replace("\r", "")).results().map(MatchedBlock::readTold)
                 .map(MatchedBlock::passOverForeignCommand).toList();
         String read = told.stream().filter(each -> each.is("read"))

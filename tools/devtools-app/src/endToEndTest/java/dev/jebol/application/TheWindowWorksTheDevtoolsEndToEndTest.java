@@ -124,6 +124,50 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a block is checked with the client's words and the line inside a panel that stops a layout is reported")
+    void checksADialect() {
+        app.answerTo("""
+                answers: copy []
+                hear-check: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        request: either message/1 = 2 ['evaluate-code] ['check-dialect]
+                        unless messages/is-answer request message [cause-error 'user 'message "Bad check"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run code] :hear-check
+                ask: func [request] [service/take-message viewer mold request]
+                ask reduce [1 'open-app workbench/folder]
+                ask [2 evaluate-code "corner: 10x10"]
+                """);
+        app.waitUntil("not empty? answers");
+        app.answerTo("""
+                ask [3 check-dialect draw "box corner 20x20" target session]
+                """);
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("answers/2")).contains("draw reads all of it", "box 10x10 20x20");
+        app.answerTo("""
+                ask [4 check-dialect layout {panel 2 [
+                    label "Name"
+                    buttn "Go"
+                ]}]
+                """);
+        app.waitUntil("3 = length? answers");
+        assertThat(app.answerTo("answers/3")).contains("It stops at line 3: buttn", "line 2: label");
+        app.answerTo("""
+                ask [5 check-dialect draw "box (quit) 2x2"]
+                """);
+        app.waitUntil("4 = length? answers");
+        assertThat(app.answerTo("answers/4")).contains("(quit) is not evaluated here");
+        app.answerTo("""
+                ask [6 check-dialect draw "box corner 20x20"]
+                """);
+        app.waitUntil("5 = length? answers");
+        assertThat(app.answerTo("answers/5")).contains("box 10x10 20x20");
+        app.answerTo("service/disconnect viewer");
+    }
+
+    @Test
     @DisplayName("a language word is compared with Rebol until the client defines a different function")
     void describesTheClientsWord() {
         app.answerTo("""

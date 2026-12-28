@@ -52,7 +52,16 @@ commands: make object! [
             foreach platform any [options/platforms []] [keep join "--" form platform]
         ]
         switch job/kind [
-            description [options/words]
+            description [
+                if options/reading [
+                    job/folder: dirize own-folder/(job/name)
+                    make-dir/deep job/folder
+                    write job/file-named %source.txt options/source
+                    write job/file-named %reading.txt options/reading
+                    append options/words to-local-file job/folder
+                ]
+                options/words
+            ]
             new [make-new-words asked]
             run [
                 asked/debugged: true
@@ -94,9 +103,15 @@ commands: make object! [
                 compare-word [
                     make map! reduce ['timeout 10 'words reduce ["compare-word" request/3] 'help request/4]
                 ]
+                describe-match [
+                    make map! reduce [
+                        'timeout 10 'words reduce ["describe-match" form request/3]
+                        'source request/4 'reading request/5
+                    ]
+                ]
             ] [options-for skip request 2]
             kind: switch request/2 [
-                describe-dialect compare-word ['description]
+                describe-dialect compare-word describe-match ['description]
                 run-app restart-app stop-app ['run]
                 run-tests stop-tests ['test]
                 package-app package-release stop-packaging ['package]
@@ -240,6 +255,10 @@ commands: make object! [
             ]
             new [reply job any [reason reduce [job/target]]]
             description [
+                if job/options/reading [
+                    delete job/file-named %source.txt
+                    delete job/file-named %reading.txt
+                ]
                 result: trim/tail job/printed
                 if job/options/help [result: ajoin [job/options/help newline newline result]]
                 reply job any [reason reduce ['text result]]

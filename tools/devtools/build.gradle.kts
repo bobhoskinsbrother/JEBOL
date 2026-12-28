@@ -180,7 +180,8 @@ sourceSets.main {
 }
 
 tasks.processResources {
-    from(tools.file("devtools-app/app/app-user.reb")) {
+    from(tools.file("devtools-app/app")) {
+        include("app-user.reb", "match.txt")
         into("dev/jebol/devtools/llm")
     }
 }

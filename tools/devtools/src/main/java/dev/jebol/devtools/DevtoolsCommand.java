@@ -5,6 +5,7 @@ import dev.jebol.devtools.llm.AgainstRebol;
 import dev.jebol.devtools.llm.AiSettings;
 import dev.jebol.devtools.llm.ConnectingFile;
 import dev.jebol.devtools.llm.LlmsTools;
+import dev.jebol.devtools.llm.MatchedBlock;
 import dev.jebol.devtools.llm.TestedApp;
 import dev.jebol.devtools.llm.ToolFailed;
 
@@ -145,6 +146,7 @@ public final class DevtoolsCommand {
                 case "mcp" -> serveLlm();
                 case "manual" -> printManual(words);
                 case "describe-dialect" -> printDialect(words);
+                case "describe-match" -> printMatch(words);
                 case "compare-word" -> {
                     if (words.size() != 1) {
                         throw new PackagingRefused("give one function name");
@@ -307,6 +309,20 @@ public final class DevtoolsCommand {
         String text = CommandWords.read(words, Set.of(), Set.of()).folder().map(manual::read)
                 .orElseGet(manual::readWhole);
         new PrintStream(out, true, StandardCharsets.UTF_8).println(text);
+    }
+
+    private void printMatch(List<String> words) {
+        if (words.size() != 2) {
+            throw new PackagingRefused("give a dialect and the folder containing the source and reading");
+        }
+        Path folder = here.resolve(words.getLast());
+        try {
+            MatchedBlock block = new MatchedBlock(words.getFirst(), Files.readString(folder.resolve("source.txt")));
+            String description = block.describe(Files.readString(folder.resolve("reading.txt")));
+            new PrintStream(out, true, StandardCharsets.UTF_8).println(description);
+        } catch (IOException unreadable) {
+            throw new PackagingRefused("Cannot read the dialect check: " + unreadable.getMessage());
+        }
     }
 
     private void printDialect(List<String> words) {

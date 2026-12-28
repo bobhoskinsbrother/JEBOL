@@ -1765,6 +1765,22 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("an unknown dialect is refused before reaching the app and a draw check uses the paused call")
+    void checksTheDialectAtAStop() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 check-dialect unknown "quit"]
+                submit owner-client [11 check-dialect draw "box corner 2x2" target app]
+                all [
+                    parse owner-inbox [into [integer! 'failed 'reason string!]]
+                    single? adapter/leaving
+                    find to string! first adapter/leaving "box corner 2x2"
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a word is one word and help at a breakpoint uses the app's own definition")
     void asksForOneWordAtAStop() {
         pauseWithVariables();

@@ -24,9 +24,13 @@ scratch-runtime: make object! [
 ]
 
 questions: make object! [
-    start: func [client /local job program script] [
+    active: copy []
+
+    start: func [client kind /local job program script] [
         job: make jar-command [
             debug: make debug-template []
+            owner: none
+            purpose: none
             question: none
             deadline: none
             printed: copy ""
@@ -37,42 +41,56 @@ questions: make object! [
         write script ajoin ["Rebol []^/change-dir " mold client/current-app/folder "^/none^/"]
         job/debug/breakpoints: reduce [script 3 true none none none]
         job/given: make map! reduce [%output.txt 0 %errors.txt 0]
-        job/process: call/output/error append program reduce [
-            "--debug-port" "0" "--with-editor" to-local-file script
-        ] job/file-named %output.txt job/file-named %errors.txt
+        append program ["--debug-port" "0" "--with-editor"]
+        if kind = 'layout [append program "--screen=window"]
+        append program to-local-file script
+        job/process: call/output/error program job/file-named %output.txt job/file-named %errors.txt
         job/deadline: now/precise + 0:01:00
-        client/questions: job
+        job/owner: client
+        job/purpose: kind
+        append active job
+        job
     ]
 
-    request: func [client message /local job] [
-        job: any [client/questions start client]
+    request: func [client message /local job kind] [
+        kind: either all [message/2 = 'check-dialect message/3 = 'layout] ['layout] ['code]
+        job: any [find-session client kind start client kind]
         if string? job [return job]
         if any [job/question job/debug/evaluation] [return "The session is already evaluating code."]
         job/question: message
         'pending
     ]
 
-    end-session: func [client /local job] [
-        if job: client/questions [
-            client/questions: none
-            if job/question [service/answer client job/question/1 "The session ended before the code could run."]
-            job/debug/lose
-            job/stop
-            attempt [delete-dir job/folder]
+    find-session: func [client kind] [
+        foreach job active [
+            if all [same? client job/owner kind = job/purpose] [return job]
         ]
+        none
     ]
 
-    poll: func [instant /local job adapter port question] [
-        foreach client copy service/clients [
-            unless job: client/questions [continue]
+    end-session: func [client] [
+        foreach job copy active [if same? client job/owner [finish job]]
+    ]
+
+    finish: func [job] [
+        remove find/same active job
+        if job/question [service/answer job/owner job/question/1 "The session ended before the code could run."]
+        job/debug/lose
+        job/stop
+        attempt [delete-dir job/folder]
+    ]
+
+    poll: func [instant /local client adapter port question] [
+        foreach job copy active [
+            client: job/owner
             adapter: job/debug
             unless all [client/current-app service/can-request? client 'code 'evaluate-code] [
-                end-session client
+                finish job
                 continue
             ]
             if all [question: adapter/evaluation instant >= question/deadline] [
                 adapter/reply question/sequence "The code timed out. The session ended and its words were lost."
-                end-session client
+                finish job
                 continue
             ]
             unless question: job/question [continue]
@@ -84,7 +102,7 @@ questions: make object! [
                 instant >= job/deadline [
                     service/answer client question/1 ajoin ["The session did not start. " job/printed]
                     job/question: none
-                    end-session client
+                    finish job
                 ]
                 not adapter/connection [
                     append job/printed job/look

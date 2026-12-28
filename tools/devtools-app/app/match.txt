@@ -39,18 +39,25 @@ do func [name code /local walk tell name-type list-types is-unread find-why desc
             ]
         ]
     ]
-    walk: func [name block path /local spec here after taken failed at command inner before] [
+    walk: func [name block path /local spec here after taken failed at command inner before safe cursor] [
         spec: either name = 'layout [guie/dialect] [select system/dialects either name = 'shape ['draw] [name]]
+        safe: copy block
+        forall safe [
+            if any [paren? first safe all [name <> 'layout is-unread first safe]] [
+                change/only safe #unread
+            ]
+        ]
         here: block
         while [all [not stopped not tail? here]] [
             taken: copy []
             failed: none
-            after: try [delect spec here taken]
+            cursor: skip safe (index? here) - 1
+            after: try [delect spec cursor taken]
             if error? after [
                 failed: after
-                after: either all [block? failed/arg1 same? head failed/arg1 head here] [failed/arg1] [here]
+                after: either all [block? failed/arg1 same? head failed/arg1 head safe] [failed/arg1] [cursor]
             ]
-            if none? after [after: tail here]
+            after: either none? after [tail here] [skip block (index? after) - 1]
             if all [name = 'layout 'look = first here] [
                 either find the-looks second here [
                     failed: none

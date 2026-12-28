@@ -1,6 +1,7 @@
 Rebol [title: "The calls' words and the contents of their values"]
 
 paused-values: make object! [
+    reader: read/string %match.txt
     next-reference: 0
 
     expire: func [adapter /local pending] [
@@ -106,8 +107,17 @@ paused-values: make object! [
         question/deadline: now/precise + to time! timeout
         adapter/evaluation: question
         put adapter/outstanding question/sequence reduce [client message/1 'evaluation]
-        source: either message/2 = 'describe-word [help-source message/3] [message/3]
+        source: switch/default message/2 [
+            describe-word [help-source message/3]
+            check-dialect [ajoin [reader " '" message/3 " load/all " mold message/4]]
+        ] [message/3]
         adapter/evaluate source any [select message 'call 1] func [body /local result] [
+            if message/2 = 'check-dialect [
+                adapter/reply question/sequence commands/submit client reduce [
+                    message/1 'describe-match message/3 message/4 question/output
+                ]
+                exit
+            ]
             if message/2 = 'describe-word [
                 adapter/reply question/sequence describe-word client message question/output body/result
                 exit
@@ -131,7 +141,10 @@ paused-values: make object! [
                 single? held word? held/1 strict-equal? mold held/1 message/3
             ] [return "Give one word, such as append."]
         ]
-        if find [evaluate-code describe-word] message/2 [
+        if all [message/2 = 'check-dialect not find [draw shape text layout effect] message/3] [
+            return "Choose draw, shape, text, layout or effect."
+        ]
+        if find [evaluate-code describe-word check-dialect] message/2 [
             if 0 > any [select message 'timeout 10] [return "A timeout cannot be negative."]
             if 'session = any [select message 'target either adapter/is-stopped ['app] ['session]] [
                 return questions/request client message

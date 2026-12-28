@@ -37,7 +37,6 @@ service: make object! [
         client: make object! [
             name: none permissions: none current-app: none send: none
             positions: make map! []
-            questions: none
             requests: make map! []
             llm?: false
         ]
@@ -194,7 +193,7 @@ service: make object! [
             list-windows [app-windows/request client request]
             run-script [confined/request client request]
             perform-steps repeat-steps [app-steps/request client request]
-            list-variables inspect-value set-variable evaluate-code describe-word [
+            list-variables inspect-value set-variable evaluate-code describe-word check-dialect [
                 unless client/current-app [return "Open an app first."]
                 paused-values/request client request
             ]
