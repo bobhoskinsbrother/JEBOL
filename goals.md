@@ -407,6 +407,11 @@ or prints the text of `until-output`. A busy app is answered for after
 | `run-tests` (`file %tests/notes.reb`) (`name "a note is added"`) (`place browser`) (`device "Pixel 7"`) (`timeout 120`) | Runs the app's tests: `passed 7 failed 1 skipped 0`. Each result is also an event | test |
 | `stop-tests` | Stops the tests | test |
 
+Each control has its style, position and size. A name, text or value is included when
+present. Checkboxes and radio buttons report `value "on"` or `value "off"`. A list
+gives its rows as a molded block in `value` and names the selected row with
+`chosen "two"`. The control with the keyboard has the word `focused`.
+
 ###### Packaging, and the LLM's permissions
 
 | Request | Effect and answer | Permission |

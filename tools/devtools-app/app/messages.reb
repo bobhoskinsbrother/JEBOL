@@ -24,7 +24,8 @@ messages: make object! [
     changed-file: [file! ['modified | 'created | 'deleted] opt ['added integer! 'removed integer!]]
     changed-lines: ['old-line integer! 'new-line integer! 'lines into [any [['unchanged | 'removed | 'added] string!]]]
     variable: [string! string! opt integer!]
-    face: [word! any ['name word! | 'text string! | 'value string! | 'position pair! | 'size pair!]]
+    face: [word! any ['name word! | 'text string! | 'value string! | 'chosen string! | 'focused
+        | 'position pair! | 'size pair!]]
     window: [integer! string! 'size pair! opt 'front into [any [into face]]]
 
     empty-answer: []

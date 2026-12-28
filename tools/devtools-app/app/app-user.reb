@@ -79,59 +79,63 @@ unless select system/options 'app-user [
             found
         ]
 
-        describe-face: func [face at size /local inner words rows value line] [
-            if all [find inner-styles face/style not select face 'name] [return none]
-            inner: inner-of face
-            words: words-of-face inner
-            rows: rows-of-face inner
-            value: value-of-face inner
-            unless any [words rows select face 'name :value] [return none]
-            line: rejoin ["  " face/style]
-            if select face 'name [append line rejoin [" " face/name]]
-            if words [append line rejoin [" " mold words]]
-            if rows [append line rejoin [" of " mold/flat new-line/all copy rows false]]
-            case [
-                find [check radio] face/style [append line pick [", on" ", off"] true? select face/state 'value]
-                all [rows integer? :value pick rows value] [append line rejoin [", with " mold pick rows value " chosen"]]
-                all [:value not rows not equal? :value words] [append line rejoin [", at " mold :value]]
-            ]
-            if same? face all [value? 'guie guie/focal-face] [append line ", which has the keys"]
-            rejoin [line "  " whole at " " whole size]
+        describe-face: func [face /local line part] [
+            line: ajoin ["  " face/1]
+            parse next face [any [
+                'name set part word! (append line ajoin [" " part])
+                | 'text set part string! (append line ajoin [" " mold part])
+                | 'value set part string! (
+                    append line switch/default face/1 [
+                        check radio [ajoin [", " part]]
+                        text-list [ajoin [" of " part]]
+                    ] [ajoin [", at " part]]
+                )
+                | 'chosen set part string! (append line ajoin [", with " mold part " chosen"])
+                | 'focused (append line ", which has the keys")
+                | 'position set part pair! (append line ajoin ["  " part])
+                | 'size set part pair! (append line ajoin [" " part])
+            ]]
+            line
         ]
 
-        describe-window: func [window number /local out line] [
-            out: rejoin ["Window " number ", " mold any [window/text ""] ", " whole window/size ":"]
-            foreach each list-faces window 0x0 copy [] [
-                if line: describe-face each/1 each/2 each/3 [append append out newline line]
-            ]
-            if find out newline [return out]
-            append out "^/  nothing with a name or words"
+        describe-window: func [window /local out faces] [
+            out: ajoin ["Window " window/1 ", " mold window/2 ", " window/4 ":"]
+            faces: last window
+            if empty? faces [append out "^/  nothing with a name or words"]
+            foreach face faces [append append out newline describe-face face]
+            out
         ]
 
-        describe-windows: func [/local out number] [
-            if empty? list-windows [return "The app has no window open."]
-            number: 0
-            out: copy []
-            foreach window list-windows [append out describe-window window number: number + 1]
+        describe-windows: func [/local windows] [
+            windows: second window-data none false
+            if empty? windows [return "The app has no window open."]
             rejoin collect [
-                foreach each out [keep each keep "^/"]
-                unless single? out [keep "The last one is in front."]
+                foreach window windows [keep describe-window window keep "^/"]
+                unless single? windows [keep "The last one is in front."]
             ]
         ]
 
-        face-data: func [face at size /local inner words rows value name row] [
+        face-data: func [face at size /local inner words rows value name row toggle] [
             name: select face 'name
+            toggle: find [check radio] face/style
             if all [find inner-styles face/style not name] [return none]
             inner: inner-of face
             words: words-of-face inner
             rows: rows-of-face inner
             value: value-of-face inner
-            unless any [name words rows not none? :value] [return none]
+            unless any [name words rows toggle not none? :value] [return none]
             row: reduce [face/style]
             if name [repend row ['name to word! name]]
             if words [repend row ['text words]]
-            if rows [repend row ['value mold/flat new-line/all copy rows false]]
-            if all [not rows not none? :value not equal? :value words] [repend row ['value form value]]
+            case [
+                rows [
+                    repend row ['value mold/flat new-line/all copy rows false]
+                    if all [integer? :value pick rows value] [repend row ['chosen form pick rows value]]
+                ]
+                toggle [repend row ['value either true? select face/state 'value ["on"] ["off"]]]
+                all [not none? :value not equal? :value words] [repend row ['value form value]]
+            ]
+            if same? face all [value? 'guie guie/focal-face] [append row 'focused]
             repend row ['position whole at 'size whole size]
         ]
 

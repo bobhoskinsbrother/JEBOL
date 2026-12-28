@@ -49,6 +49,52 @@ class AnAppDescribesItsWindowsTest {
     }
 
     @Test
+    @DisplayName("a list keeps the order of its rows and an unchecked box and radio button still have values")
+    void showsTheChoices() {
+        app.answerTo("""
+                view/no-wait [
+                    loud: check "Loud"
+                    small: radio "Small"
+                    kinds: text-list ["one" "two" "three"]
+                ]
+                """);
+        assertThat(app.answerTo("""
+                details: system/options/app-user/window-data none false
+                either messages/is-answer 'list-windows append [1 succeeded] details [
+                    details/2/1/6
+                ] ["Invalid answer"]
+                """)).contains(
+                "check name loud text \"Loud\" value \"off\"",
+                "radio name small text \"Small\" value \"off\"",
+                "text-list name kinds value {[\"one\" \"two\" \"three\"]}");
+        assertThat(app.answerTo("""
+                controls: system/options/app-user/list-faces first system/options/app-user/list-windows 0x0 copy []
+                foreach control controls [if control/1/style = 'check [set-face control/1 true]]
+                details: system/options/app-user/window-data none false
+                details/2/1/6
+                """)).contains("check name loud text \"Loud\" value \"on\"");
+    }
+
+    @Test
+    @DisplayName("the same selected row and keyboard focus reach the service and the LLM")
+    void preservesTheSelectedRowAndFocus() {
+        app.answerTo("""
+                view/no-wait [entry: field "Ann" kinds: text-list ["one" "two" "three"]]
+                user: system/options/app-user
+                set-face user/actions/face kinds 2
+                guie/focal-face: user/actions/face entry
+                """);
+        assertThat(app.answerTo("""
+                details: user/window-data none false
+                either messages/is-answer 'list-windows append [1 succeeded] details [
+                    details/2/1/6
+                ] ["Invalid answer"]
+                """)).contains("field name entry text \"Ann\" focused", "chosen \"two\"");
+        assertThat(app.answerTo("user/describe-windows"))
+                .contains("field entry \"Ann\", which has the keys", "with \"two\" chosen");
+    }
+
+    @Test
     @DisplayName("the app paints the front window by default or the one named by number")
     void paintsTheChosenWindow(@TempDir Path painting) {
         app = TheDevtoolsApp.copiedInto(painting,
