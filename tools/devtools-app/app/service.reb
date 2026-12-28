@@ -8,6 +8,7 @@ do %files.reb
 do %commands.reb
 do %status.reb
 do %values.reb
+do %windows.reb
 do %changes.reb
 do %access.reb
 do %socket.reb
@@ -180,6 +181,7 @@ service: make object! [
             get-app-status [statuses/request client request]
             allow-llm block-llm [llm-access/choose client request]
             get-changes start-session [sessions/request client/current-app request]
+            list-windows [app-windows/request client request]
             list-variables inspect-value set-variable [
                 unless client/current-app [return "Open an app first."]
                 paused-values/request client request

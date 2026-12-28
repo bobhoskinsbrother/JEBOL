@@ -124,6 +124,36 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a second client sees the running app's own controls and picture and the app goes on")
+    void showsTheRunningWindow() throws IOException {
+        save("""
+                Rebol [title: "Counter"]
+                view/no-wait/options [add-note: button "Add"] [title: "My notes"]
+                print "ready to add"
+                forever [wait 0.1]
+                """);
+        app.answerTo("watch-files  press 'run");
+        app.waitUntil("find mold workbench/printed {ready to add}");
+        app.answerTo("""
+                answers: copy []
+                hear-windows: func [message] [
+                    if message/1 = 2 [
+                        unless messages/is-answer 'list-windows message [cause-error 'user 'message "Bad windows"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run use] :hear-windows
+                service/take-message viewer mold reduce [1 'open-app workbench/folder]
+                service/take-message viewer "[2 list-windows with-picture]"
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1/2")).as(() -> app.answerTo("mold copy/part answers/1 4")).isEqualTo("succeeded");
+        assertThat(app.answerTo("answers/1/4")).contains("My notes", "button name add-note text \"Add\"");
+        assertThat(app.answerTo("copy/part answers/1/6 8")).isEqualTo("#{89504E470D0A1A0A}");
+        app.waitUntil("not debugger/is-stopped");
+    }
+
+    @Test
     @DisplayName("choosing the call below shows its line and words")
     void theCallBelowIsShown() throws IOException {
         runToLineSix();

@@ -6,6 +6,7 @@ import dev.jebol.adapter.host.ProcessEnvironment;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.HostService;
 import dev.jebol.domain.host.OutputPort;
+import dev.jebol.domain.host.ScreenPort;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,13 +26,17 @@ final class TheDevtoolsApp {
     }
 
     static TheDevtoolsApp copiedInto(Path folder) {
+        return copiedInto(folder, RecordingScreen.measure(1600, 1100));
+    }
+
+    static TheDevtoolsApp copiedInto(Path folder, ScreenPort screen) {
         copyScripts(folder);
-        return start(FileSystemPort.rootFileSystem(folder));
+        return start(FileSystemPort.rootFileSystem(folder), screen);
     }
 
     static TheDevtoolsApp copiedIntoOnTheWholeMachine(Path folder) {
         copyScripts(folder);
-        TheDevtoolsApp app = start(MachineFiles.openEveryFile());
+        TheDevtoolsApp app = start(MachineFiles.openEveryFile(), RecordingScreen.measure(1600, 1100));
         app.answerTo("""
                 change-dir dirize to-rebol-file {%s}
                 system/options/data: join what-dir %%data/
@@ -39,14 +44,15 @@ final class TheDevtoolsApp {
         return app;
     }
 
-    private static TheDevtoolsApp start(FilePort files) {
+    private static TheDevtoolsApp start(FilePort files, ScreenPort screen) {
         Bounds everything = Bounds.standard().withTimeLimit(Duration.ofSeconds(110));
         for (HostService service : HostService.values()) {
             everything = everything.grant(service);
         }
         Interpreter interpreter = Interpreter.createOn(
                 AnInterpreter.standardPorts()
-                        .withScreen(RecordingScreen.measure(1600, 1100))
+                        .withScreen(screen)
+                        .withImages(PlatformUnderTest.current().images())
                         .withEnvironment(new ProcessEnvironment())
                         .withFiles(files)
                         .withProcesses(PlatformUnderTest.current().processes())

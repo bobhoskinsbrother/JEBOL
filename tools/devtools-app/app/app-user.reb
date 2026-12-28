@@ -119,6 +119,48 @@ unless select system/options 'app-user [
             ]
         ]
 
+        face-data: func [face at size /local inner words rows value name row] [
+            name: select face 'name
+            if all [find inner-styles face/style not name] [return none]
+            inner: inner-of face
+            words: words-of-face inner
+            rows: rows-of-face inner
+            value: value-of-face inner
+            unless any [name words rows not none? :value] [return none]
+            row: reduce [face/style]
+            if name [repend row ['name to word! name]]
+            if words [repend row ['text words]]
+            if rows [repend row ['value mold/flat new-line/all copy rows false]]
+            if all [not rows not none? :value not equal? :value words] [repend row ['value form value]]
+            repend row ['position whole at 'size whole size]
+        ]
+
+        window-data: func [number picture? /local windows out index row faces detail] [
+            windows: list-windows
+            if all [number any [number < 1 number > length? windows]] [
+                cause-error 'user 'message "No such window."
+            ]
+            out: copy []
+            index: 0
+            foreach window windows [
+                index: index + 1
+                row: reduce [index any [window/text ""] 'size whole window/size]
+                if index = length? windows [append row 'front]
+                faces: collect [
+                    foreach each list-faces window 0x0 copy [] [
+                        if detail: face-data each/1 each/2 each/3 [keep/only detail]
+                    ]
+                ]
+                append/only row faces
+                append/only out row
+            ]
+            out: reduce ['windows out]
+            if all [picture? not empty? windows] [
+                repend out ['picture encode 'png to-image pick windows any [number index]]
+            ]
+            out
+        ]
+
         picture-of: func [number /local window] [
             window: either number [pick list-windows number] [last list-windows]
             all [window enbase encode 'png to-image window 64]

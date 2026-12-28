@@ -1033,6 +1033,121 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    @Test
+    @DisplayName("a paused app answers through the debugger with all its windows, including text longer than one reply")
+    void listsWindows() {
+        pauseWithVariables();
+        assertTrue("""
+                long-title: head insert/dup copy "" "x" 5100
+                system/view/screen-gob: make gob! []
+                pane: make gob! [size: 400x300]
+                pane/text: long-title
+                append system/view/screen-gob pane
+                submit owner-client [10 list-windows]
+                count: 0
+                while [all [count < 10 not empty? adapter/leaving]] [
+                    count: count + 1
+                    packet: decode 'json find/tail to string! take adapter/leaving "^M^/^M^/"
+                    unless all [packet/command = "evaluate" packet/arguments/context = "repl"] [break]
+                    value: do packet/arguments/expression
+                    respond packet/seq encode 'json make map! reduce ['result mold value]
+                ]
+                all [
+                    count > 1
+                    adapter/is-stopped
+                    empty? adapter/outstanding
+                    equal? last owner-inbox reduce [10 'succeeded 'windows reduce [
+                        reduce [1 long-title 'size 400x300 'front []]
+                    ]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("debug permission alone does not let a client inspect the app's windows")
+    void requiresUseForWindows() {
+        pauseWithVariables();
+        assertTrue("""
+                submit llm-client [10 list-windows with-picture]
+                all [
+                    empty? adapter/leaving
+                    parse llm-inbox [into [integer! 'failed 'reason string!]]
+                    find llm-inbox/1/4 "use"
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("an unfinished window read fails once when the app continues and its late answer is ignored")
+    void cancelsTheWindowRead() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 list-windows]
+                pending: empty? owner-inbox
+                adapter/hear-event "continued" make map! []
+                respond 1 {{"result":"1"}}
+                all [
+                    pending
+                    parse owner-inbox [into [integer! 'failed 'reason "The app continued."]]
+                    1 = length? adapter/leaving
+                    empty? adapter/outstanding
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a running app pauses for one window read, refuses a competing read and continues after the last part")
+    void resumesAfterReadingWindows() {
+        pauseWithVariables();
+        assertTrue("""
+                adapter/is-stopped: false
+                submit owner-client [10 list-windows]
+                submit owner-client [11 list-windows]
+                respond 1 {{}}
+                adapter/hear-event "stopped" make map! [reason "pause"]
+                respond 2 {{"result":"12"}}
+                respond 3 encode 'json make map! reduce ['result mold "[windows []]"]
+                respond 4 {{}}
+                all [
+                    not adapter/is-stopped
+                    equal? last owner-inbox [10 succeeded windows []]
+                    owner-inbox/1/1 = 11
+                    owner-inbox/1/2 = 'failed
+                    4 = length? adapter/leaving
+                    find to string! adapter/leaving/1 {"pause"}
+                    find to string! adapter/leaving/4 {"continue"}
+                    empty? adapter/outstanding
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("when a window cannot be drawn the app resumes only from an inspection pause")
+    void keepsABreakpointDuringInspection() {
+        pauseWithVariables();
+        assertTrue("""
+                refuse-picture: func [reason] [
+                    adapter/is-stopped: false
+                    submit owner-client [10 list-windows with-picture]
+                    respond adapter/asked {{}}
+                    adapter/hear-event "stopped" make map! reduce ['reason reason]
+                    adapter/receive make map! reduce [
+                        'type "response" 'request_seq adapter/asked 'success false 'message "Cannot paint"
+                    ]
+                    equal? last owner-inbox [10 failed reason "Cannot paint"]
+                ]
+                all [
+                    refuse-picture "pause"
+                    find to string! last adapter/leaving {"continue"}
+                    refuse-picture "breakpoint"
+                    adapter/is-stopped
+                    not find to string! last adapter/leaving {"continue"}
+                    empty? adapter/outstanding
+                ]
+                """);
+    }
+
     private void pauseWithVariables() {
         recordCommands();
         app.answerTo("""

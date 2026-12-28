@@ -692,6 +692,36 @@ rule ANewRunSupersedesThePreviousStop {
     ensures: an_older_run_ending_cannot_end_this_run(debugger, run)
 }
 
+rule AnAppDescribesItsOwnWindows {
+    when: WindowsRequested(debugger, number, with_picture)
+    requires: the_client_may_use_the_app(debugger)
+    requires: the_app_can_be_inspected(debugger)
+
+    ensures: the_windows_are_numbered_from_one_back_to_front_with_titles_and_sizes(debugger)
+    ensures: only_the_last_window_is_marked_front(debugger)
+    ensures: faces_with_names_words_or_values_include_their_style_position_and_size(debugger)
+    ensures: an_app_without_windows_answers_with_an_empty_list_and_no_picture(debugger)
+    ensures: only_a_requested_picture_is_drawn_by_the_app_as_png_of_the_numbered_or_front_window(debugger, number, with_picture)
+    ensures: the_app_is_left_running_or_stopped_as_it_was(debugger)
+}
+
+rule OnlyAStopRequestedToReadWindowsIsResumed {
+    when: WindowsRequested(debugger, number, with_picture)
+    requires: the_client_may_use_the_app(debugger)
+
+    ensures: an_inspection_pause_ends_even_if_the_app_refuses_evaluation(debugger)
+    ensures: an_intervening_breakpoint_or_error_remains_stopped(debugger)
+    ensures: simultaneous_reads_cannot_mix_parts_of_two_descriptions(debugger)
+    ensures: continuing_or_changing_runs_discards_unfinished_window_data(debugger)
+}
+
+rule TheServiceRefusesAnUnavailableWindow {
+    when: WindowsRequested(debugger, number, with_picture)
+    requires: the_client_cannot_use_the_app_or_the_app_or_requested_window_is_unavailable(debugger, number)
+
+    ensures: the_request_fails_without_exposing_a_previous_window_or_picture(debugger)
+}
+
 rule AllViewersReadTheSameCallsAtAStop {
     when: CallsRequested(debugger)
     requires: debugger.status = stopped
@@ -997,6 +1027,7 @@ surface TheDebuggerInTheWindow {
     provides:
         ScriptStopped(debugger)
         CallsRequested(debugger)
+        WindowsRequested(debugger, number, with_picture)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)

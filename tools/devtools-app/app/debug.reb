@@ -11,6 +11,7 @@ debugger: make object! [
     run-number: 0
     stop-number: 0
     calls: none
+    window-read: none
     references: make map! []
     destination: none
     asked: 0
@@ -140,6 +141,7 @@ debugger: make object! [
         if pending: select outstanding sequence [
             remove/key outstanding sequence
             if pending/3 = 'files [statuses/forget pending/4]
+            if pending/3 = 'windows [app-windows/finish pending/4 result exit]
             service/answer pending/1 pending/2 result
         ]
     ]
@@ -246,6 +248,7 @@ debugger: make object! [
             "runWaits" [if app [app/waits?: true]]
             "runEnded" [
                 if all [app any [not body/run body/run >= run-number]] [
+                    app-windows/cancel window-read
                     paused-values/expire app/debug
                     is-stopped: false
                     commands/set-state app reduce ['ended 'reason any [body/ending "Done"]]
@@ -253,6 +256,7 @@ debugger: make object! [
             ]
             "runBegan" [
                 if all [app app/run-options body/run >= run-number] [
+                    app-windows/cancel window-read
                     paused-values/expire app/debug
                     run-number: body/run
                     is-stopped: false
@@ -266,6 +270,7 @@ debugger: make object! [
                 is-stopped: true
                 calls: none
                 stop-number: stop-number + 1
+                if all [window-read app-windows/at-stop window-read body/reason] [exit]
                 either all [app app/run-options] [
                     app/waits?: false
                     report-stop stop-number body/reason select body 'text
@@ -327,6 +332,7 @@ debugger: make object! [
     ]
 
     go-past-stop: does [
+        app-windows/cancel window-read
         if app [paused-values/expire app/debug]
         is-stopped: false
         calls: none

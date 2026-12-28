@@ -179,6 +179,12 @@ sourceSets.main {
     resources.srcDir(assembleDevtoolsRuntime.map { carriedRoot.get() })
 }
 
+tasks.processResources {
+    from(tools.file("devtools-app/app/app-user.reb")) {
+        into("dev/jebol/devtools/llm")
+    }
+}
+
 tasks.jar {
     archiveBaseName = "jebol-devtools"
 }
