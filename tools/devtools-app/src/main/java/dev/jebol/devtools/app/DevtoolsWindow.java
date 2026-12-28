@@ -65,9 +65,14 @@ public final class DevtoolsWindow {
                 OWN_JAVA.resolve("bin/java").toString(), "-jar", jebol.toString(),
                 "--packaged", IDENTITY, "--carried", app.toString(), "--icon", app.resolve("icon.png").toString(),
                 "--app-colour", COLOUR, "--app-files", "machine"));
-        List<String> screens = arguments.stream().filter(word -> word.startsWith(ANY_SCREEN)).toList();
-        command.addAll(screens.isEmpty() ? List.of(OWN_WINDOW) : screens);
-        command.addAll(List.of("main.reb", findToolsJar().toString()));
+        if (arguments.contains("--service")) {
+            command.add("serve.reb");
+        } else {
+            List<String> screens = arguments.stream().filter(word -> word.startsWith(ANY_SCREEN)).toList();
+            command.addAll(screens.isEmpty() ? List.of(OWN_WINDOW) : screens);
+            command.add("main.reb");
+        }
+        command.add(findToolsJar().toString());
         return command;
     }
 

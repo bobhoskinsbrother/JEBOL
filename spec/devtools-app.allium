@@ -984,6 +984,16 @@ rule ClosingTheWindowLeavesAnAppOpenedElsewhere {
 -- The LLM that works on the app
 ------------------------------------------------------------
 
+rule ThePackagedServiceSharesAnAppAcrossTwoSockets {
+    when: PackagedServiceStarted(workbench)
+
+    ensures: the_companion_jar_with_the_service_switch_starts_the_carried_service_without_opening_the_dev_tools_window(workbench)
+    ensures: the_distributed_service_accepts_an_owner_and_an_authorized_llm_in_separate_connections(workbench)
+    ensures: the_llm_can_see_and_operate_the_window_started_by_the_owner(workbench)
+    ensures: the_owner_hears_the_llm_join_and_leave_and_only_the_owner_can_stop_the_service(workbench)
+    ensures: the_connection_file_is_removed_when_the_service_exits(workbench)
+}
+
 rule ViewersKnowWhichLlmsAreWorkingOnTheirApp {
     when: AppViewerChanged(client, app)
 
@@ -1089,6 +1099,7 @@ surface TheWindow {
     provides:
         ClientConnected(workbench)
         AppViewerChanged(client, app)
+        PackagedServiceStarted(workbench)
         MessageReceived(workbench, text)
         ServiceStopRequested(workbench)
         ServiceClockChecked(workbench, instant)
