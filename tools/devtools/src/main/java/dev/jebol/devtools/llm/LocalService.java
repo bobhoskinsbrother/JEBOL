@@ -3,6 +3,7 @@ package dev.jebol.devtools.llm;
 import dev.jebol.debug.dap.Message;
 import dev.jebol.domain.read.Transcoder;
 import dev.jebol.domain.value.AnyBlockValue;
+import dev.jebol.domain.value.BinaryValue;
 import dev.jebol.domain.value.IntegerValue;
 import dev.jebol.domain.value.Molder;
 import dev.jebol.domain.value.StringValue;
@@ -16,6 +17,7 @@ import java.net.http.WebSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
@@ -23,8 +25,12 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class LocalService implements WebSocket.Listener, AutoCloseable {
+
+    private static final Pattern FAILED_STEP = Pattern.compile("^The steps failed at position (\\d+): ");
 
     private final StringBuilder partial = new StringBuilder();
     private final BlockingQueue<String> answers = new LinkedBlockingQueue<>();
@@ -124,6 +130,48 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
 
     String checkDialect(String name, String code, Optional<String> where) {
         return askText("check-dialect " + name + " " + quote(code) + target(where));
+    }
+
+    ToolAnswer seeApp(Optional<Integer> window, boolean picture) {
+        List<Value> answer = ask("list-windows with-text" + window.map(number -> " window " + number).orElse("")
+                + (picture ? " with-picture" : ""));
+        BinaryValue png = field(answer, "picture", BinaryValue.class).orElse(null);
+        return ToolAnswer.shown(windowText(answer),
+                png == null ? "" : Base64.getEncoder().encodeToString(png.asOctets()));
+    }
+
+    String useApp(Optional<String> steps, Duration longest) {
+        String request = steps.map(source -> "perform-steps " + quote(source)).orElse("repeat-steps");
+        List<Value> answer;
+        try {
+            answer = ask(request + " with-text timeout " + longest.toSeconds(), longest);
+        } catch (ToolFailed failure) {
+            Matcher failed = FAILED_STEP.matcher(failure.getMessage());
+            if (steps.isPresent() && failed.find()) {
+                int position = Integer.parseInt(failed.group(1));
+                throw new ToolFailed(new StepLines(steps.get()).findStep(position)
+                        .map(line -> "The steps ended at " + line.describe() + "\n" + failure.getMessage().substring(failed.end()))
+                        .orElse(failure.getMessage()));
+            }
+            throw failure;
+        }
+        String elapsed = field(answer, "elapsed-ms", IntegerValue.class)
+                .map(time -> "Done in " + TestOutcome.describeTime(time.magnitude()) + ".").orElse("Done.");
+        return elapsed + "\n\n" + windowText(answer);
+    }
+
+    private static String windowText(List<Value> answer) {
+        return field(answer, "text", StringValue.class).map(StringValue::text)
+                .orElseThrow(() -> new ToolFailed("expected a window description from the service"));
+    }
+
+    private static <T extends Value> Optional<T> field(List<Value> answer, String name, Class<T> type) {
+        for (int at = 2; at + 1 < answer.size(); at += 2) {
+            if (is(answer.get(at), name) && type.isInstance(answer.get(at + 1))) {
+                return Optional.of(type.cast(answer.get(at + 1)));
+            }
+        }
+        return Optional.empty();
     }
 
     private String askText(String request) {

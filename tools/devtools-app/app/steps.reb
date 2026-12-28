@@ -55,8 +55,11 @@ app-steps: make object! [
             app-windows/finish query ajoin ["The steps failed at position " outcome/3 ": " outcome/2]
             exit
         ]
-        query/adapter/last-steps: query/steps
+        query/adapter/last-steps: either query/adapter/steps-done? [
+            ajoin [query/adapter/last-steps newline query/steps]
+        ] [query/steps]
         query/adapter/steps-done?: true
+        query/elapsed: outcome/4
         query/steps: none
         query/acting?: false
         app-windows/hold query

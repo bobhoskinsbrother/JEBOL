@@ -276,6 +276,79 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         }
     }
 
+    @Test
+    @DisplayName("MCP sees, paints and uses the service's running app and repeats its steps after a restart")
+    void usesTheServicesWindows() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path log = scratch.resolve("service.log");
+        Path app = createNotes(tools, log);
+        Files.writeString(app.resolve("main.reb"), """
+                Rebol [title: "Notes"]
+                view/no-wait [
+                    Title "Notes"
+                    entry: field
+                    add: button "Save" do [
+                        note: get-face entry
+                        view/no-wait compose [Title "Saved" label (note)]
+                    ]
+                ]
+                print "ready for notes"
+                forever [wait 0.1]
+                """);
+        Files.writeString(Files.createDirectories(app.resolve(".jebol")).resolve("ai.json"), """
+                {"on":true,"allowed":["run","use"]}
+                """);
+        Process service = startCompanion("--service").redirectOutput(log.toFile()).start();
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            Path file = connectionFile(service);
+            assertThat(file).as("%s", Files.readString(log)).isRegularFile();
+            try (Client owner = new Client(http, Files.readString(file), "owner")) {
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                assertThat(owner.ask(2, """
+                        run-app until-output "ready for notes" timeout 30""")).contains("succeeded", "ready for notes");
+                Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
+                        .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                try (AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream())) {
+                    llm.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+                    Message textOnly = Message.empty().with("picture", "no");
+                    assertAll(
+                            () -> assertThat(llm.use("see_app", textOnly)).contains("field entry", "button add"),
+                            () -> assertThat(llm.failureOf("use_app", Message.empty())).contains("nothing to repeat"));
+                    assertThat(llm.use("use_app", Message.empty().with("steps", """
+                            fill entry "Ada"
+                            """))).contains("Done in", "Ada");
+                    assertThat(llm.use("use_app", Message.empty().with("steps", """
+                            click add
+                            expect [sees "Ada"]
+                            """))).contains("Done in", "Ada", "Window 2");
+                    assertThat(llm.failureOf("use_app", Message.empty())).contains("were done in this run already");
+                    assertThat(llm.failureOf("use_app", Message.empty().with("steps", """
+                            expect [sees "Ada"]
+                            click "Nowhere"
+                            """))).contains("line 2", "Nowhere");
+                    List<Message> parts = llm.ask("tools/call", Message.empty().with("name", "see_app")
+                            .with("arguments", Message.empty().with("window", 2))).parts("content");
+                    assertThat(parts).hasSize(2);
+                    assertThat(parts.getLast().text("mimeType")).contains("image/png");
+                    assertThat(parts.getLast().text("data").orElseThrow()).startsWith("iVBORw0KGgo");
+                    assertThat(owner.ask(3, """
+                            restart-app until-output "ready for notes" timeout 30""")).contains("succeeded", "ready for notes");
+                    assertThat(llm.use("use_app", Message.empty())).contains("Done in", "Window 2", "Ada");
+                } finally {
+                    if (!mcp.waitFor(10, TimeUnit.SECONDS)) {
+                        mcp.destroyForcibly().waitFor();
+                    }
+                }
+                assertThat(mcp.exitValue()).isZero();
+                assertThat(owner.ask(4, "stop-service")).isEqualTo("[4 succeeded]");
+            }
+        } finally {
+            service.descendants().forEach(ProcessHandle::destroy);
+            service.destroy();
+            service.waitFor();
+        }
+    }
+
     private Path serviceData() {
         return testDataHome().resolve("dev.jebol.devtools");
     }

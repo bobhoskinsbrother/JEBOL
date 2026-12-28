@@ -132,9 +132,7 @@ public final class LlmsTools implements AutoCloseable {
                                 + "The front one if left out").orLeftOut())
                         .taking(Argument.oneOf("picture", "no, to be told only the list", YES, NO).orLeftOut())
                         .onlyReading()
-                        .showing(given -> telling("looks at the windows", () -> requireAppInUse().see(
-                                given.number("window").stream().boxed().findFirst(),
-                                !given.text("picture").equals(Optional.of(NO))))),
+                        .showing(this::seeApp),
                 Tool.named("use_app", "Use the app as a person does", """
                         Clicks, types and looks in the app's windows, as REBOL steps: \
                         click "Add"  fill entry "Ada"  type "text"  press 'enter  drag 'volume 200x40  \
@@ -146,10 +144,7 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.text("steps", "The steps. Those done in the run before if left out").orLeftOut())
                         .taking(Argument.wholeNumber("wait", "The most seconds the steps may take, "
                                 + USUAL_WAIT_FOR_STEPS + " if left out").orLeftOut())
-                        .doing(given -> telling(given.text("steps").map(steps -> "uses the app: " + steps)
-                                .orElse("does the steps of the run before again"),
-                                () -> requireAppInUse().use(given.text("steps"),
-                                        Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_STEPS))))),
+                        .doing(this::useApp),
                 Tool.named("test_app", "Test the app", """
                         Runs the app's tests in the app that is open: scripts in its folder tests, with a \
                         test "a note is added" [steps] for each, the steps being those of use_app. Each file has the \
@@ -313,6 +308,21 @@ public final class LlmsTools implements AutoCloseable {
         String report = tested.describe();
         return NewestSave.describe(used.app().folder()).map(since -> report + "\n\nThis was " + since + ".")
                 .orElse(report);
+    }
+
+    private ToolAnswer seeApp(Message given) {
+        Optional<Integer> window = given.number("window").stream().boxed().findFirst();
+        boolean picture = !given.text("picture").equals(Optional.of(NO));
+        return connectService().map(client -> client.seeApp(window, picture))
+                .orElseGet(() -> telling("looks at the windows", () -> requireAppInUse().see(window, picture)));
+    }
+
+    private String useApp(Message given) {
+        Optional<String> steps = given.text("steps");
+        Duration longest = Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_STEPS));
+        return connectService().map(client -> client.useApp(steps, longest))
+                .orElseGet(() -> telling(steps.map(source -> "uses the app: " + source)
+                        .orElse("does the steps of the run before again"), () -> requireAppInUse().use(steps, longest)));
     }
 
     private String runApp(Message given) {

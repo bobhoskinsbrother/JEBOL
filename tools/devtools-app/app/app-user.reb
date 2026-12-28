@@ -106,8 +106,9 @@ unless select system/options 'app-user [
             out
         ]
 
-        describe-windows: func [/local windows] [
-            windows: second window-data none false
+        describe-windows: does [describe-window-list second window-data none false]
+
+        describe-window-list: func [windows] [
             if empty? windows [return "The app has no window open."]
             rejoin collect [
                 foreach window windows [keep describe-window window keep "^/"]
@@ -163,6 +164,12 @@ unless select system/options 'app-user [
                 repend out ['picture encode 'png to-image pick windows any [number index]]
             ]
             out
+        ]
+
+        windows-with-text: func [number picture? text? /local answer] [
+            answer: window-data number picture?
+            if text? [repend answer ['text describe-window-list answer/2]]
+            answer
         ]
 
         picture-of: func [number /local window] [

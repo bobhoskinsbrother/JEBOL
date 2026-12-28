@@ -1017,6 +1017,17 @@ rule McpCodeToolsShareTheClientsSession {
     ensures: scripts_and_working_folders_outside_the_app_are_refused(client, folder)
 }
 
+rule McpUsesWindowsOfTheAppOpenedInTheService {
+    when: WindowToolCalledThroughMcp(client, folder, tool)
+
+    ensures: the_adapter_uses_the_llm_connection_to_list_the_windows_of_the_running_app(client, folder)
+    ensures: the_service_provides_the_existing_window_description_and_optionally_a_png_of_the_requested_window(client)
+    ensures: the_service_takes_steps_and_reports_the_result_and_the_windows_in_the_same_app(client)
+    ensures: repeating_steps_in_the_same_run_is_refused_and_a_new_run_can_repeat_the_successful_steps(client)
+    ensures: refusal_by_the_service_reaches_mcp_without_trying_a_separate_app(client, tool)
+    ensures: the_window_tools_work_with_the_standalone_app_when_there_is_no_service(client, tool)
+}
+
 rule ViewersKnowWhichLlmsAreWorkingOnTheirApp {
     when: AppViewerChanged(client, app)
 
@@ -1124,6 +1135,7 @@ surface TheWindow {
         AppViewerChanged(client, app)
         PackagedServiceStarted(workbench)
         DialectAskedThroughMcp(client, folder, dialect, command)
+        WindowToolCalledThroughMcp(client, folder, tool)
         CodeToolCalledThroughMcp(client, folder, tool)
         MessageReceived(workbench, text)
         ServiceStopRequested(workbench)

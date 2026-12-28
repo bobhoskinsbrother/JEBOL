@@ -36,7 +36,12 @@ messages: make object! [
         'load-problems into [any [into problem]]
         opt ['seconds-since-save integer!]
     ]
-    windows-answer: ['windows into [any [into window]] opt ['picture binary!]]
+    windows-answer: [
+        'windows into [any [into window]]
+        opt ['picture binary!]
+        opt ['text string!]
+        opt ['elapsed-ms integer!]
+    ]
     packages-answer: [into [any [platform file!]]]
     test-counts: ['passed integer! 'failed integer! 'skipped integer!]
     packaging-options: [any ['platforms into platforms | 'as-service | 'timeout integer!]]
@@ -114,11 +119,11 @@ messages: make object! [
         check-dialect     code     [word! string! opt ['target ['app | 'session]]]
                                    text-answer
 
-        list-windows      use      [any ['window integer! | 'with-picture]]
+        list-windows      use      [any ['window integer! | 'with-picture | 'with-text]]
                                    windows-answer
-        perform-steps     use      [string! any ['timeout integer!]]
+        perform-steps     use      [string! any ['timeout integer! | 'with-text]]
                                    windows-answer
-        repeat-steps      use      [any ['timeout integer!]]
+        repeat-steps      use      [any ['timeout integer! | 'with-text]]
                                    windows-answer
 
         run-tests         test     [any ['file file! | 'name string! | 'place place | 'device string! | 'timeout integer!]]

@@ -94,6 +94,7 @@ app-windows: make object! [
         if offset = query/size [
             answer: messages/read-message query/text
             unless all [answer parse answer messages/windows-answer] [refuse query exit]
+            if all [query/text? query/elapsed] [repend answer ['elapsed-ms query/elapsed]]
             finish query answer
             exit
         ]
@@ -110,8 +111,8 @@ app-windows: make object! [
 
     describe: func [query] [
         evaluate query ajoin [
-            install " " user "say " library "mold/flat " user "window-data "
-            mold query/window " " mold query/picture?
+            install " " user "say " library "mold/flat " user "windows-with-text "
+            mold query/window " " mold query/picture? " " mold query/text?
         ] func [query body /local length] [
             length: attempt [transcode body/result]
             unless all [block? length single? length integer? length/1 positive? length/1] [refuse query exit]
@@ -137,7 +138,7 @@ app-windows: make object! [
         if all [number number < 1] [return "No such window."]
         query: make object! [
             client: none number: none adapter: none text: copy "" size: 0 sequence: none
-            waiting?: false resume?: false window: none picture?: false
+            waiting?: false resume?: false window: none picture?: false text?: false elapsed: none
             deadline: none question: none
             steps: none acting?: false until: none
         ]
@@ -146,6 +147,7 @@ app-windows: make object! [
         query/adapter: adapter
         query/window: number
         query/picture?: not none? find message 'with-picture
+        query/text?: not none? find message 'with-text
         if message/2 = 'evaluate-code [query/question: message]
         if perform [
             query/steps: steps
