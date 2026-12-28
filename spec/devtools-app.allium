@@ -728,6 +728,28 @@ rule TheServiceRefusesAnUnavailableWindow {
     ensures: the_request_fails_without_exposing_a_previous_window_or_picture(debugger)
 }
 
+rule StepsRunInTheSelectedApp {
+    when: StepsRequested(debugger, steps, timeout)
+    requires: the_client_may_use_the_app(debugger)
+    requires: the_app_is_running_and_can_accept_steps(debugger)
+
+    ensures: only_the_app_handles_the_steps_in_the_order_given(debugger, steps)
+    ensures: successful_steps_are_remembered_for_this_app_and_run(debugger, steps)
+    ensures: success_returns_the_windows_after_the_last_step(debugger)
+    ensures: an_error_reports_the_failed_step_and_stops_the_sequence(debugger)
+    ensures: a_breakpoint_or_error_in_the_app_stays_visible_to_its_viewers(debugger)
+    ensures: the_request_ends_within_the_given_timeout_or_thirty_seconds(debugger, timeout)
+}
+
+rule ANewRunCanRepeatSuccessfulSteps {
+    when: StepsRepeated(debugger, timeout)
+    requires: the_client_may_use_the_app(debugger)
+
+    ensures: a_repeat_needs_saved_steps_from_a_previous_run_of_that_app(debugger)
+    ensures: only_a_later_run_can_repeat_the_same_sequence(debugger)
+    ensures: a_successful_repeat_updates_the_run_in_which_the_steps_were_done(debugger)
+}
+
 rule AllViewersReadTheSameCallsAtAStop {
     when: CallsRequested(debugger)
     requires: debugger.status = stopped
@@ -1034,6 +1056,8 @@ surface TheDebuggerInTheWindow {
         ScriptStopped(debugger)
         CallsRequested(debugger)
         WindowsRequested(debugger, number, with_picture)
+        StepsRequested(debugger, steps, timeout)
+        StepsRepeated(debugger, timeout)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)

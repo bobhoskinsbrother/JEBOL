@@ -1191,6 +1191,99 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    @Test
+    @DisplayName("only a running app can take steps, with a nonnegative timeout and something to repeat")
+    void checksStepRequests() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 perform-steps "click add"]
+                adapter/is-stopped: false
+                submit owner-client [11 repeat-steps]
+                submit owner-client [12 perform-steps "click add" timeout -1]
+                submit llm-client [13 perform-steps "click add"]
+                all [
+                    empty? adapter/leaving
+                    find owner-inbox/1/4 "running"
+                    find owner-inbox/2/4 "nothing to repeat"
+                    find owner-inbox/3/4 "negative"
+                    find llm-inbox/1/4 "use"
+                    true
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a failed step reports its position and reason and leaves nothing to replay")
+    void reportsTheFailedStep() {
+        beginSteps();
+        assertTrue("""
+                respond 4 encode 'json make map! reduce [
+                    'result mold mold/flat [["steps" "There is no Add button" 3 100]]
+                ]
+                submit owner-client [11 repeat-steps]
+                all [
+                    owner-inbox/1/2 = 'failed
+                    find owner-inbox/1/4 "3"
+                    find owner-inbox/1/4 "There is no Add button"
+                    find owner-inbox/2/4 "nothing to repeat"
+                    empty? adapter/outstanding
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a stop inside a button interrupts the wait and a late steps result does not continue the app")
+    void keepsTheStopInsideAStep() {
+        beginSteps();
+        assertTrue("""
+                adapter/hear-event "stopped" make map! [reason "breakpoint"]
+                respond 4 encode 'json make map! reduce ['result mold mold/flat [["steps" "" 0 100]]]
+                all [
+                    parse owner-inbox [into [integer! 'failed 'reason string!]]
+                    find owner-inbox/1/4 "stopped"
+                    adapter/is-stopped
+                    empty? adapter/outstanding
+                    4 = length? adapter/leaving
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a step timeout ends the wait only once and a late result cannot start another inspection")
+    void expiresTheSteps() {
+        beginSteps();
+        assertTrue("""
+                app-windows/poll now/precise + 0:00:04
+                respond 4 encode 'json make map! reduce ['result mold mold/flat [["steps" "" 0 100]]]
+                all [
+                    parse owner-inbox [into [integer! 'failed 'reason string!]]
+                    find owner-inbox/1/4 "timed out"
+                    empty? adapter/outstanding
+                    4 = length? adapter/leaving
+                ]
+                """);
+    }
+
+    private void beginSteps() {
+        pauseWithVariables();
+        assertTrue("""
+                adapter/is-stopped: false
+                submit owner-client [10 perform-steps "click add" timeout 3]
+                respond 1 {{}}
+                adapter/hear-event "stopped" make map! [reason "pause"]
+                respond 2 {{"result":"1"}}
+                respond 3 {{}}
+                all [
+                    empty? owner-inbox
+                    4 = length? adapter/leaving
+                    find to string! adapter/leaving/2 "take-steps"
+                    find to string! adapter/leaving/3 {"continue"}
+                    find to string! adapter/leaving/4 {"awaitValue"}
+                    not adapter/is-stopped
+                ]
+                """);
+    }
+
     private void pauseWithVariables() {
         recordCommands();
         app.answerTo("""

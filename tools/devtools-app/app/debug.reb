@@ -12,6 +12,8 @@ debugger: make object! [
     stop-number: 0
     calls: none
     window-read: none
+    last-steps: none
+    steps-done?: false
     references: make map! []
     destination: none
     asked: 0
@@ -332,7 +334,7 @@ debugger: make object! [
     ]
 
     go-past-stop: does [
-        app-windows/cancel window-read
+        unless all [window-read window-read/acting?] [app-windows/cancel window-read]
         if app [paused-values/expire app/debug]
         is-stopped: false
         calls: none

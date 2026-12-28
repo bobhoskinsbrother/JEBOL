@@ -35,8 +35,13 @@ app-windows: make object! [
 
     poll: func [instant /local query] [
         foreach app app-files/opened [
-            if all [query: app/debug/window-read query/waiting? instant >= query/deadline] [
-                finish query "The app did not pause within 10 seconds."
+            if query: app/debug/window-read [
+                case [
+                    all [query/until instant >= query/until] [finish query "The steps timed out."]
+                    all [query/waiting? instant >= query/deadline] [
+                        finish query "The app did not pause within 10 seconds."
+                    ]
+                ]
             ]
         ]
     ]
@@ -49,11 +54,12 @@ app-windows: make object! [
     ]
 
     at-stop: func [query reason] [
+        if query/acting? [finish query "The app stopped before the steps finished." return false]
         unless query/waiting? [cancel query return false]
         forget query
         query/waiting?: false
         query/resume?: reason = "pause"
-        describe query
+        either query/steps [app-steps/give query] [describe query]
         query/resume?
     ]
 
@@ -98,7 +104,14 @@ app-windows: make object! [
         ]
     ]
 
-    request: func [client message /local adapter query number] [
+    hold: func [query] [
+        query/waiting?: true
+        query/deadline: now/precise + 0:00:10
+        track query
+        query/adapter/pause
+    ]
+
+    request: func [client message /perform steps timeout /local adapter query number] [
         unless client/current-app [return "Open an app first."]
         adapter: client/current-app/debug
         unless adapter/connection [return "The app is not running."]
@@ -109,19 +122,19 @@ app-windows: make object! [
             client: none number: none adapter: none text: copy "" size: 0 sequence: none
             waiting?: false resume?: false window: none picture?: false
             deadline: none
+            steps: none acting?: false until: none
         ]
         query/client: client
         query/number: message/1
         query/adapter: adapter
         query/window: number
         query/picture?: not none? find message 'with-picture
-        adapter/window-read: query
-        either adapter/is-stopped [describe query] [
-            query/waiting?: true
-            query/deadline: now/precise + 0:00:10
-            track query
-            adapter/pause
+        if perform [
+            query/steps: steps
+            query/until: now/precise + to time! timeout
         ]
+        adapter/window-read: query
+        either adapter/is-stopped [describe query] [hold query]
         'pending
     ]
 ]

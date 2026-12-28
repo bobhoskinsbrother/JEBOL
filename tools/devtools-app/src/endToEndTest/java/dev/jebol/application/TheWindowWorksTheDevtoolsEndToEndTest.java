@@ -154,6 +154,46 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a click changes the real window and is repeated only after a save starts a new run")
+    void repeatsTheClickAfterASave() throws IOException {
+        String source = """
+                Rebol [title: "Notes"]
+                view/no-wait [
+                    add: button "Add" do [view/no-wait [label "Saved"]]
+                ]
+                print "ready for clicks"
+                forever [wait 0.1]
+                """;
+        save(source);
+        app.answerTo("watch-files  press 'run");
+        app.waitUntil("find mold workbench/printed {ready for clicks}");
+        app.answerTo("""
+                answers: copy []
+                hear-steps: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        kind: either message/1 = 2 ['perform-steps] ['repeat-steps]
+                        unless messages/is-answer kind message [cause-error 'user 'message "Bad answer"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run use] :hear-steps
+                service/take-message viewer mold reduce [1 'open-app workbench/folder]
+                service/take-message viewer mold [2 perform-steps {click add expect [sees "Saved"]}]
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1")).contains("2 succeeded windows", "Saved");
+        app.answerTo("service/take-message viewer { [3 repeat-steps] }");
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("answers/2")).contains("3 failed", "already");
+
+        save(source.replace("ready for clicks", "ready again"));
+        app.waitUntil("find mold workbench/printed {ready again}");
+        app.answerTo("service/take-message viewer { [4 repeat-steps] }");
+        app.waitUntil("3 = length? answers");
+        assertThat(app.answerTo("answers/3")).contains("4 succeeded windows", "Saved");
+    }
+
+    @Test
     @DisplayName("choosing the call below shows its line and words")
     void theCallBelowIsShown() throws IOException {
         runToLineSix();

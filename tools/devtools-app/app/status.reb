@@ -4,6 +4,7 @@ statuses: make object! [
     pending: copy []
 
     start-run: func [app] [
+        app/debug/steps-done?: false
         clear app/output
         foreach client service/clients [remove/key client/positions app/folder]
         if any [zero? app/debug/run-number app/problems-run <> app/debug/run-number] [
