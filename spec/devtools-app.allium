@@ -713,6 +713,8 @@ rule OnlyAStopRequestedToReadWindowsIsResumed {
     ensures: an_intervening_breakpoint_or_error_remains_stopped(debugger)
     ensures: simultaneous_reads_cannot_mix_parts_of_two_descriptions(debugger)
     ensures: continuing_or_changing_runs_discards_unfinished_window_data(debugger)
+    ensures: waiting_ten_seconds_for_a_pause_fails_the_request_without_treating_a_later_stop_as_its_own(debugger)
+    ensures: malformed_window_data_is_refused_without_running_it(debugger)
 }
 
 rule TheServiceRefusesAnUnavailableWindow {

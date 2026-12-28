@@ -33,6 +33,14 @@ app-windows: make object! [
         ]
     ]
 
+    poll: func [instant /local query] [
+        foreach app app-files/opened [
+            if all [query: app/debug/window-read query/waiting? instant >= query/deadline] [
+                finish query "The app did not pause within 10 seconds."
+            ]
+        ]
+    ]
+
     cancel: func [query] [
         if query [
             query/resume?: false
@@ -100,6 +108,7 @@ app-windows: make object! [
         query: make object! [
             client: none number: none adapter: none text: copy "" size: 0 sequence: none
             waiting?: false resume?: false window: none picture?: false
+            deadline: none
         ]
         query/client: client
         query/number: message/1
@@ -109,6 +118,7 @@ app-windows: make object! [
         adapter/window-read: query
         either adapter/is-stopped [describe query] [
             query/waiting?: true
+            query/deadline: now/precise + 0:00:10
             track query
             adapter/pause
         ]

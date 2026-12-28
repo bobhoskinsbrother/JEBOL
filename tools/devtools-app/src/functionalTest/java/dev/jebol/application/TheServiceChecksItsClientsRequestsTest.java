@@ -1148,6 +1148,49 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    @Test
+    @DisplayName("a pause that arrives after the ten second window inspection deadline stays visible")
+    void ignoresALateInspectionPause() {
+        pauseWithVariables();
+        assertTrue("""
+                adapter/is-stopped: false
+                began: now/precise
+                submit owner-client [10 list-windows]
+                app-windows/poll began + 0:00:09
+                still-waiting: empty? owner-inbox
+                app-windows/poll began + 0:00:11
+                adapter/hear-event "stopped" make map! [reason "pause"]
+                all [
+                    still-waiting
+                    parse owner-inbox [into [integer! 'failed 'reason string!]]
+                    adapter/is-stopped
+                    empty? adapter/outstanding
+                    none? adapter/window-read
+                    1 = length? adapter/leaving
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("an app's window report is data and cannot run a parenthesized expression in the service")
+    void refusesInvalidWindowData() {
+        pauseWithVariables();
+        assertTrue("""
+                touched: false
+                submit owner-client [10 list-windows]
+                data: "[windows [(touched: true)]]"
+                respond 1 encode 'json make map! reduce ['result form length? data]
+                respond 2 encode 'json make map! reduce ['result mold data]
+                all [
+                    not touched
+                    parse owner-inbox [into [integer! 'failed 'reason string!]]
+                    none? adapter/window-read
+                    empty? adapter/outstanding
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
     private void pauseWithVariables() {
         recordCommands();
         app.answerTo("""
