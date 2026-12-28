@@ -24,7 +24,7 @@ record UntrustedScript(String source, String name, Path folder, List<String> giv
             told.text("failed").ifPresent(why -> {
                 throw new ToolFailed(why);
             });
-            return describe(told);
+            return describe(told, longest);
         }
     }
 
@@ -48,7 +48,24 @@ record UntrustedScript(String source, String name, Path folder, List<String> giv
         }
     }
 
-    private String describe(Message told) {
+    static String describeOutcome(String outcome, String printed, List<String> requests, Duration longest) {
+        String ended = switch (outcome) {
+            case "quit" -> "QUIT_EARLY";
+            case "halted" -> "HALTED";
+            case "stopped" -> "STOPPED";
+            default -> outcome.startsWith("failed ") ? "RAISED" : "PRODUCED_VALUE";
+        };
+        String value = ended.equals("RAISED") ? outcome.substring("failed ".length()) : outcome;
+        return describe(Message.empty().with("ended", ended).with("value", value).with("printed", printed)
+                .with("used", services(requests, "used ")).with("refused", services(requests, "refused ")), longest);
+    }
+
+    private static List<String> services(List<String> requests, String prefix) {
+        return requests.stream().filter(request -> request.startsWith(prefix))
+                .map(request -> request.substring(prefix.length())).toList();
+    }
+
+    private static String describe(Message told, Duration longest) {
         String value = told.text("value").orElse("").strip();
         String ending = switch (told.text("ended").orElse("")) {
             case "PRODUCED_VALUE" -> "It finished.\n== " + value;

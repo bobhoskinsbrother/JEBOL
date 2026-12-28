@@ -1,5 +1,7 @@
 package dev.jebol.application;
 
+import dev.jebol.debug.dap.Message;
+import dev.jebol.devtools.llm.AnLlmsProgram;
 import dev.jebol.testing.RunsOn;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +30,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static dev.jebol.testing.TestTarget.DESKTOP_LINUX;
 import static dev.jebol.testing.TestTarget.DESKTOP_MAC;
 
@@ -49,6 +53,10 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 "-Djava.io.tmpdir=" + temporary, "-jar", copyJar("jebol.devtoolsAppJar", "jebol-devtools-app.jar").toString()));
         command.addAll(List.of(arguments));
         ProcessBuilder starting = new ProcessBuilder(command).directory(scratch.toFile()).redirectErrorStream(true);
+        return withTestHome(starting);
+    }
+
+    private ProcessBuilder withTestHome(ProcessBuilder starting) throws IOException {
         for (String home : List.of("HOME", "XDG_DATA_HOME", "APPDATA")) {
             starting.environment().put(home, Files.createDirectories(scratch.resolve("home")).toString());
         }
@@ -74,15 +82,24 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 .findFirst().orElseThrow();
     }
 
+    private Path createNotes(Path tools, Path log) throws IOException, InterruptedException {
+        Path app = scratch.resolve("my notes");
+        Process create = new ProcessBuilder(JAVA, "-jar", tools.toString(), "new", app.toString(), "--desktop",
+                "--title", "Notes", "--id", "dev.jebol.notes").redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        assertThat(create.waitFor()).as("%s", Files.readString(log)).isZero();
+        return app;
+    }
+
+    private static String openRequest(Path app) throws IOException {
+        return "open-app %" + app.toRealPath().toUri().getRawPath().replaceFirst("^/([A-Za-z]):/", "/$1/");
+    }
+
     @Test
     @DisplayName("the companion serves one running app to an owner and an LLM on separate sockets")
     void sharesTheRunningApp() throws Exception {
         Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
-        Path app = scratch.resolve("notes");
         Path log = scratch.resolve("service.log");
-        Process create = new ProcessBuilder(JAVA, "-jar", tools.toString(), "new", app.toString(), "--desktop",
-                "--title", "Notes", "--id", "dev.jebol.notes").redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        assertThat(create.waitFor()).as("%s", Files.readString(log)).isZero();
+        Path app = createNotes(tools, log);
         Files.writeString(app.resolve("main.reb"), """
                 Rebol [title: "Notes"]
                 view/no-wait [add: button "Add" do [view/no-wait [label "Saved"]]]
@@ -100,7 +117,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
             String connection = Files.readString(file);
             try (Client owner = new Client(http, connection, "owner");
                  Client llm = new Client(http, connection, "llm")) {
-                String open = "open-app %" + app.toRealPath().toUri().getRawPath().replaceFirst("^/([A-Za-z]):/", "/$1/");
+                String open = openRequest(app);
                 assertThat(owner.ask(1, open)).isEqualTo("[1 succeeded]");
                 assertThat(llm.ask(1, open)).isEqualTo("[1 succeeded]");
                 assertThat(owner.receive("[llm-connected ")).contains("LLM");
@@ -132,12 +149,137 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         }
     }
 
-    private Path connectionFile(Process service) throws InterruptedException {
+    @Test
+    @DisplayName("MCP shares one service session for evaluation, language help, dialects and confined scripts")
+    void asksForDialectHelp() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path log = scratch.resolve("service.log");
+        Path app = createNotes(tools, log);
+        Path settings = Files.createDirectories(app.resolve(".jebol")).resolve("ai.json");
+        Files.writeString(settings, """
+                {"on":true,"allowed":["code"]}
+                """);
+        Process service = startCompanion("--service").redirectOutput(log.toFile()).start();
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            Path file = connectionFile(service);
+            assertThat(file).as("%s", Files.readString(log)).isRegularFile();
+            try (Client owner = new Client(http, Files.readString(file), "owner")) {
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
+                        .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                try (AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream())) {
+                    llm.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+                    Message drawing = Message.empty().with("name", "draw");
+                    assertThat(llm.failureOf("dialect", drawing)).contains("open-app requires run permission");
+                    checkRefusals(llm);
+                    Files.writeString(settings, """
+                            {"on":true,"allowed":["run","code"]}
+                            """);
+                    assertThat(llm.use("dialect", drawing.with("command", "box")))
+                            .startsWith("box: pair! pair! decimal!").doesNotContain("translate:");
+                    assertThat(owner.receive("[llm-connected ")).contains("LLM");
+                    assertThat(llm.use("dialect", drawing)).contains("box: pair!", "translate: pair!");
+                    checkCodeTools(llm, app);
+                } finally {
+                    if (!mcp.waitFor(10, TimeUnit.SECONDS)) {
+                        mcp.destroyForcibly().waitFor();
+                    }
+                }
+                assertThat(mcp.exitValue()).isZero();
+                assertThat(owner.receive("[llm-disconnected ")).contains("LLM");
+                assertThat(service.isAlive()).as("%s", Files.readString(log)).isTrue();
+                String stopped = owner.ask(2, "stop-service");
+                assertThat(service.waitFor(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(service.exitValue()).as("%s", Files.readString(log)).isZero();
+                assertThat(stopped).isEqualTo("[2 succeeded]");
+                assertThat(owner.receive("[service-stopped ")).contains("stop-service");
+                assertThat(owner.arrivals).isOne();
+            }
+        } finally {
+            service.descendants().forEach(ProcessHandle::destroy);
+            service.destroy();
+            service.waitFor();
+        }
+    }
+
+    private static void checkRefusals(AnLlmsProgram llm) {
+        String denied = "open-app requires run permission";
+        Message code = Message.empty().with("code", "1 + 1");
+        assertAll(
+                () -> assertThat(llm.failureOf("evaluate", code)).contains(denied),
+                () -> assertThat(llm.failureOf("word", Message.empty().with("name", "append"))).contains(denied),
+                () -> assertThat(llm.failureOf("match", Message.empty().with("name", "draw")
+                        .with("code", "box 0x0 2x2"))).contains(denied),
+                () -> assertThat(llm.failureOf("run_script", code)).contains(denied));
+    }
+
+    private static void checkCodeTools(AnLlmsProgram llm, Path app) throws IOException {
+        assertThat(llm.use("evaluate", Message.empty().with("code", """
+                print "ready"
+                greeting: func ["Greet the caller"] [print "hello"]
+                corner: 10x10
+                """).with("in", "session").with("wait", 5))).contains("ready", "== 10x10", "pair!");
+        assertThat(llm.use("word", Message.empty().with("name", "greeting"))).contains("Greet the caller");
+        assertThat(llm.use("match", Message.empty().with("name", "draw").with("in", "session")
+                .with("code", "box corner 20x20"))).contains("box 10x10 20x20");
+        assertThat(llm.use("run_script", Message.empty().with("code", "print {begun} now")))
+                .contains("It failed", "begun", "It was refused: clock.");
+        Files.writeString(app.resolve("read it.reb"), """
+                Rebol []
+                print read/string %note.txt
+                6 * 7
+                """);
+        Files.writeString(Files.createDirectories(app.resolve("notes")).resolve("note.txt"), "shared");
+        assertThat(llm.use("run_script", Message.empty().with("script", "read it.reb").with("folder", "notes")
+                .with("give", "read").with("wait", 5))).contains("It finished.", "== 42", "shared", "It used: files.");
+        assertThat(llm.failureOf("run_script", Message.empty().with("script", "../outside.reb")))
+                .contains("inside the app");
+        assertThat(llm.failureOf("run_script", Message.empty().with("code", "1").with("folder", "..")))
+                .contains("inside the app");
+    }
+
+    @Test
+    @DisplayName("MCP rejects a different message version before asking the service to open an app")
+    void refusesDifferentMessages() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+        Path data = serviceData();
+        TheDevtoolsApp host = TheDevtoolsApp.copiedIntoOnTheWholeMachine(Files.createDirectory(scratch.resolve("host")));
+        host.answerTo("""
+                system/options/data: dirize to-rebol-file {%s}
+                """.formatted(data));
+        host.load("service.reb");
+        assertThat(host.answerTo("""
+                messages/version: 73
+                service-socket/start
+                """)).isEqualTo("#(true)");
+        Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
+                .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        try (AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream())) {
+            llm.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+            var answer = CompletableFuture.supplyAsync(() -> llm.failureOf("dialect", Message.empty().with("name", "draw")));
+            while (!answer.isDone()) {
+                host.answerTo("service-socket/take-turn");
+            }
+            assertThat(answer.join()).contains("message version 73");
+            assertThat(host.answerTo("empty? app-files/opened")).isEqualTo("#(true)");
+        } finally {
+            host.answerTo("service-socket/close-listener");
+            mcp.destroy();
+            mcp.waitFor();
+        }
+    }
+
+    private Path serviceData() {
         Path home = scratch.resolve("home");
         if (System.getProperty("os.name").startsWith("Mac")) {
             home = home.resolve("Library/Application Support");
         }
-        Path file = home.resolve("dev.jebol.devtools/service/connection.reb");
+        return home.resolve("dev.jebol.devtools");
+    }
+
+    private Path connectionFile(Process service) throws InterruptedException {
+        Path file = serviceData().resolve("service/connection.reb");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (!Files.exists(file) && System.nanoTime() < deadline) {
             if (service.waitFor(50, TimeUnit.MILLISECONDS)) {
@@ -150,6 +292,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     private static final class Client implements WebSocket.Listener, AutoCloseable {
         private final WebSocket socket;
         private final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+        private int arrivals;
         private final StringBuilder partial = new StringBuilder();
 
         Client(HttpClient http, String connection, String role) {
@@ -181,11 +324,23 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
             return receive("[" + number + " ");
         }
 
+        @Override
+        public CompletionStage<?> onClose(WebSocket source, int status, String reason) {
+            messages.add("closed " + status + " " + reason);
+            return WebSocket.Listener.super.onClose(source, status, reason);
+        }
+
         String receive(String prefix) throws InterruptedException {
             String message;
             do {
                 message = messages.poll(35, TimeUnit.SECONDS);
                 assertThat(message).as("waiting for %s", prefix).isNotNull();
+                if (message.startsWith("closed ")) {
+                    return message;
+                }
+                if (message.startsWith("[llm-connected ")) {
+                    arrivals++;
+                }
             } while (!message.startsWith(prefix));
             return message;
         }

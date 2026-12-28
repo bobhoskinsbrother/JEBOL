@@ -166,20 +166,26 @@ service-socket: make object! [
         ]
     ]
 
-    serve: func [/local problem] [
+    serve: func [/local problem deadline] [
         problem: try [
             while [not service/stopped?] [take-turn]
+            deadline: now/precise + 0:00:02
+            while [all [not empty? peers now/precise < deadline]] [wait-for-clients]
             true
         ]
         close-listener
         if error? problem [do problem]
     ]
 
-    take-turn: does [
+    wait-for-clients: does [
         wait [server server/extra/subport 0.05]
         remove-each peer peers [
             unless find/same server/state peer/port [service/disconnect peer/client true]
         ]
+    ]
+
+    take-turn: does [
+        wait-for-clients
         unless service/stopped? [
             commands/poll
             if 0:00:00.5 < difference now/precise watched [

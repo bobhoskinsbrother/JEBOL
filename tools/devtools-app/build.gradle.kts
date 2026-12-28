@@ -7,6 +7,8 @@ val tools = rootProject
 
 dependencies {
     implementation(project(":devtools"))
+    "endToEndTestImplementation"(testFixtures(project(":devtools")))
+    "endToEndTestImplementation"(jebol("jebol-debugger"))
     implementation(jebol("jebol-interpreter"))
     "testFixturesImplementation"(jebol("jebol-full"))
     listOf("functionalTest", "endToEndTest").forEach { suite ->

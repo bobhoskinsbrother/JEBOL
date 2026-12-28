@@ -1,0 +1,282 @@
+package dev.jebol.devtools.llm;
+
+import dev.jebol.debug.dap.Message;
+import dev.jebol.domain.read.Transcoder;
+import dev.jebol.domain.value.AnyBlockValue;
+import dev.jebol.domain.value.IntegerValue;
+import dev.jebol.domain.value.Molder;
+import dev.jebol.domain.value.StringValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.WordValue;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+final class LocalService implements WebSocket.Listener, AutoCloseable {
+
+    private final StringBuilder partial = new StringBuilder();
+    private final BlockingQueue<String> answers = new LinkedBlockingQueue<>();
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+            .proxy(HttpClient.Builder.NO_PROXY).build();
+    private final WebSocket socket;
+    private final Path app;
+    private int number;
+    private boolean joined;
+    private boolean firstMessage = true;
+
+    private LocalService(URI address, Path app) {
+        this.app = app.toAbsolutePath().normalize();
+        try {
+            socket = http.newWebSocketBuilder().buildAsync(address, this).join();
+        } catch (CompletionException unavailable) {
+            http.shutdownNow();
+            throw new ToolFailed("cannot connect to the dev tools' service");
+        }
+    }
+
+    private static Path connectionFile() {
+        String system = System.getProperty("os.name");
+        String home = Optional.ofNullable(System.getenv("HOME")).filter(value -> !value.isEmpty())
+                .orElse(System.getProperty("user.home"));
+        Path data;
+        if (system.startsWith("Windows")) {
+            data = Path.of(System.getenv().getOrDefault("APPDATA", home + "/AppData/Roaming"));
+        } else if (system.startsWith("Mac")) {
+            data = Path.of(home, "Library", "Application Support");
+        } else {
+            data = Optional.ofNullable(System.getenv("XDG_DATA_HOME")).filter(value -> value.startsWith("/"))
+                    .map(Path::of).orElseGet(() -> Path.of(home, ".local", "share"));
+        }
+        return data.resolve("dev.jebol.devtools/service/connection.reb");
+    }
+
+    private static URI readAddress(Path file) {
+        try {
+            List<Value> fields = read(Files.readString(file));
+            if (fields.size() == 6 && is(fields.getFirst(), "port") && fields.get(1) instanceof IntegerValue port
+                    && port.magnitude() > 0 && port.magnitude() <= 65535
+                    && is(fields.get(4), "llm") && fields.getLast() instanceof StringValue key
+                    && key.text().matches("[0-9a-fA-F]{64}")) {
+                return URI.create("ws://127.0.0.1:" + port.magnitude() + "/" + key.text());
+            }
+        } catch (IOException unreadable) {
+            throw new ToolFailed("cannot read " + file);
+        }
+        throw new ToolFailed("invalid dev tools connection file");
+    }
+
+    static Optional<LocalService> connect(Path app) {
+        Path file = connectionFile();
+        if (!Files.isRegularFile(app.resolve("app.reb")) || Files.notExists(file)) {
+            return Optional.empty();
+        }
+        LocalService service = new LocalService(readAddress(file), app);
+        try {
+            service.checkVersion();
+            String folder = app.toUri().getRawPath().replaceFirst("^/([A-Za-z]):/", "/$1/");
+            service.ask("open-app %" + folder);
+            service.joined = true;
+            return Optional.of(service);
+        } catch (RuntimeException failed) {
+            service.close();
+            throw failed;
+        }
+    }
+
+    private void checkVersion() {
+        List<Value> message = readBlock(receive(5));
+        if (message.size() != 5 || !is(message.getFirst(), "service-version") || !is(message.get(3), "messages")
+                || !(message.getLast() instanceof IntegerValue version)) {
+            throw new ToolFailed("expected the dev tools' service version");
+        }
+        if (version.magnitude() != 1) {
+            throw new ToolFailed("unsupported dev tools message version " + version.magnitude() + ", expected 1");
+        }
+    }
+
+    private static String quote(String text) {
+        return Molder.mold(StringValue.of(text));
+    }
+
+    private static String target(Optional<String> where) {
+        return where.map(place -> " target " + place).orElse("");
+    }
+
+    String describeDialect(String name, Optional<String> command) {
+        return askText("describe-dialect " + name + command.map(word -> " " + quote(word.strip())).orElse(""));
+    }
+
+    String describeWord(String name) {
+        return askText("describe-word " + quote(name));
+    }
+
+    String checkDialect(String name, String code, Optional<String> where) {
+        return askText("check-dialect " + name + " " + quote(code) + target(where));
+    }
+
+    private String askText(String request) {
+        List<Value> answer = ask(request);
+        if (answer.size() == 4 && is(answer.get(2), "text") && answer.getLast() instanceof StringValue text) {
+            return text.text();
+        }
+        throw new ToolFailed("expected text from the service");
+    }
+
+    String evaluate(String code, Optional<String> where, int call, Duration longest) {
+        List<Value> answer = ask("evaluate-code " + quote(code) + target(where) + " call " + call
+                + " timeout " + longest.toSeconds(), longest);
+        if (answer.size() < 6 || !is(answer.get(2), "value") || !(answer.get(3) instanceof StringValue value)
+                || !is(answer.get(4), "type") || !(answer.get(5) instanceof WordValue type)) {
+            throw new ToolFailed("expected a value and its type from the service");
+        }
+        String output = is(answer.get(answer.size() - 2), "output") && answer.getLast() instanceof StringValue printed
+                ? printed.text() : "";
+        return output + EvaluatedCode.describeValue(Message.empty().with("result", value.text()).with("type", type.spelling()));
+    }
+
+    private String file(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        if (!absolute.startsWith(app)) {
+            throw new ToolFailed("Choose a path inside the app.");
+        }
+        return absolute.equals(app) ? "%./" : "%" + app.toUri().relativize(absolute.toUri()).getRawPath();
+    }
+
+    String runScript(Optional<Path> script, Optional<String> code, Optional<Path> folder, List<String> grants,
+                     Duration longest) {
+        String source = script.map(this::file).or(() -> code.map(LocalService::quote))
+                .orElseThrow(() -> new ToolFailed("run_script needs script or code"));
+        for (String grant : grants) {
+            if (!List.of("read", "write", "clock", "network").contains(grant)) {
+                throw new ToolFailed(grant + " cannot be given");
+            }
+        }
+        List<Value> answer = ask("run-script " + source + folder.map(path -> " folder " + file(path)).orElse("")
+                + " grant [" + String.join(" ", grants) + "] timeout " + longest.toSeconds(), longest);
+        if (answer.size() != 8 || !is(answer.get(2), "outcome") || !(answer.get(3) instanceof StringValue outcome)
+                || !is(answer.get(4), "output") || !(answer.get(5) instanceof StringValue printed)
+                || !is(answer.get(6), "service-requests") || !(answer.get(7) instanceof AnyBlockValue requests)) {
+            throw new ToolFailed("expected a script outcome from the service");
+        }
+        return UntrustedScript.describeOutcome(outcome.text(), printed.text(), requests.remaining().stream()
+                .map(item -> ((StringValue) item).text()).toList(), longest);
+    }
+
+    boolean isConnected() {
+        return !socket.isInputClosed() && !socket.isOutputClosed();
+    }
+
+    private static List<Value> read(String message) {
+        return Transcoder.transcode(message).values().map(AnyBlockValue::remaining)
+                .orElseThrow(() -> new ToolFailed("cannot read the dev tools' message"));
+    }
+
+    private static boolean is(Value value, String name) {
+        return value instanceof WordValue word && word.canonical().equals(name);
+    }
+
+    private List<Value> ask(String request) {
+        return ask(request, Duration.ofSeconds(70));
+    }
+
+    private synchronized List<Value> ask(String request, Duration longest) {
+        try {
+            socket.sendText("[" + ++number + " " + request + "]", true).join();
+        } catch (CompletionException closed) {
+            throw new ToolFailed("the dev tools' service closed the connection");
+        }
+        long seconds = request.equals("leave-app") ? 5 : Math.max(0, longest.toSeconds()) + 25;
+        return readAnswer(readBlock(receive(seconds)));
+    }
+
+    private String receive(long seconds) {
+        try {
+            String reply = answers.poll(seconds, TimeUnit.SECONDS);
+            if (reply == null) {
+                socket.abort();
+                throw new ToolFailed("the dev tools' service did not answer");
+            }
+            if (reply.isEmpty()) {
+                throw new ToolFailed("the dev tools' service closed the connection");
+            }
+            return reply;
+        } catch (InterruptedException stopped) {
+            socket.abort();
+            Thread.currentThread().interrupt();
+            throw new ToolFailed("interrupted while waiting for the dev tools' service");
+        }
+    }
+
+    private static List<Value> readBlock(String reply) {
+        List<Value> values = read(reply);
+        if (values.size() != 1 || !(values.getFirst() instanceof AnyBlockValue block)) {
+            throw new ToolFailed("expected one block from the dev tools' service");
+        }
+        return block.remaining();
+    }
+
+    private List<Value> readAnswer(List<Value> answer) {
+        if (answer.size() < 2 || !(answer.getFirst() instanceof IntegerValue id) || id.magnitude() != number) {
+            throw new ToolFailed("expected an answer to request " + number);
+        }
+        if (is(answer.get(1), "succeeded")) {
+            return answer;
+        }
+        if (answer.size() == 4 && is(answer.get(1), "failed") && is(answer.get(2), "reason")
+                && answer.getLast() instanceof StringValue reason) {
+            throw new ToolFailed(reason.text());
+        }
+        throw new ToolFailed("unexpected answer from the dev tools' service");
+    }
+
+    @Override
+    public CompletionStage<?> onText(WebSocket source, CharSequence data, boolean last) {
+        partial.append(data);
+        if (last) {
+            if (firstMessage || partial.length() > 1 && Character.isDigit(partial.charAt(1))) {
+                answers.add(partial.toString());
+            }
+            firstMessage = false;
+            partial.setLength(0);
+        }
+        return WebSocket.Listener.super.onText(source, data, last);
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket source, int status, String reason) {
+        answers.add("");
+        return WebSocket.Listener.super.onClose(source, status, reason);
+    }
+
+    @Override
+    public void onError(WebSocket source, Throwable error) {
+        answers.add("");
+    }
+
+    @Override
+    public synchronized void close() {
+        try {
+            if (joined && isConnected()) {
+                joined = false;
+                ask("leave-app");
+            }
+        } catch (ToolFailed closed) {
+            joined = false;
+        } finally {
+            socket.abort();
+            http.shutdownNow();
+        }
+    }
+}

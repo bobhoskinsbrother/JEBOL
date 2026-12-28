@@ -76,6 +76,7 @@ public final class LlmsTools implements AutoCloseable {
     private final AgainstRebol againstRebol = new AgainstRebol();
     private final List<AskedBreakpoint> breakpoints = new ArrayList<>();
     private Optional<AppInUse> inUse = Optional.empty();
+    private Optional<LocalService> service = Optional.empty();
     private Optional<AskingSession> session = Optional.empty();
     private Optional<AskingSession> layoutSession = Optional.empty();
     private volatile Path newestFolder;
@@ -319,11 +320,11 @@ public final class LlmsTools implements AutoCloseable {
         if (!Files.isRegularFile(folder.resolve("app.reb"))) {
             throw new ToolFailed("there is no app.reb in " + folder + ", so it is not an app's folder");
         }
-        newestFolder = folder;
         AppInHand begun;
         List<AskedBreakpoint> asked;
         synchronized (this) {
             closeApp();
+            newestFolder = folder;
             begun = AppInHand.open(folder, given.text("place"), given.text("device"), ourselves);
             inUse = Optional.of(new AppInUse(begun, new AppTester(folder, WhenAppStops.LEAVE_IT_THERE)));
             asked = List.copyOf(breakpoints);
@@ -342,6 +343,8 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private void closeApp() {
+        service.ifPresent(LocalService::close);
+        service = Optional.empty();
         inUse.ifPresent(AppInUse::close);
         inUse = Optional.empty();
     }
@@ -385,6 +388,10 @@ public final class LlmsTools implements AutoCloseable {
     private String evaluate(Message given) {
         String code = given.text("code").orElseThrow();
         Duration longest = Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_CODE));
+        Optional<LocalService> connected = connectService();
+        if (connected.isPresent()) {
+            return connected.get().evaluate(code, given.text("in"), readCall(given), longest);
+        }
         String where = given.text("in").orElseGet(() -> isAppStopped() ? APP : SESSION);
         if (where.equals(SESSION)) {
             return openSession().evaluate(code, longest);
@@ -423,6 +430,11 @@ public final class LlmsTools implements AutoCloseable {
 
     private String runScript(Message given) {
         Optional<Path> script = given.text("script").map(this::findFile);
+        Optional<LocalService> connected = connectService();
+        if (connected.isPresent()) {
+            return connected.get().runScript(script, given.text("code"), given.text("folder").map(this::findFolder),
+                    readList(given, "give"), Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_CODE)));
+        }
         String source = script.map(LlmsTools::readScript).or(() -> given.text("code"))
                 .orElseThrow(() -> new ToolFailed("run_script needs script or code"));
         Path besides = script.map(Path::getParent).orElse(here);
@@ -458,6 +470,10 @@ public final class LlmsTools implements AutoCloseable {
         if (!ONE_WORD.matcher(name).matches()) {
             throw new ToolFailed("name is one word, such as append");
         }
+        Optional<LocalService> connected = connectService();
+        if (connected.isPresent()) {
+            return connected.get().describeWord(name);
+        }
         String said = COLOUR.matcher(evaluate(Message.empty().with("code", HELP_AND_ORIGIN.formatted(name))))
                 .replaceAll("").strip();
         return said.endsWith(OF_THE_LANGUAGE)
@@ -466,8 +482,19 @@ public final class LlmsTools implements AutoCloseable {
                 : said.substring(0, said.lastIndexOf("== ")).strip();
     }
 
+    private synchronized Optional<LocalService> connectService() {
+        if (service.filter(LocalService::isConnected).isEmpty()) {
+            service.ifPresent(LocalService::close);
+            service = LocalService.connect(newestFolder);
+        }
+        return service;
+    }
+
     private String describeDialect(Message given) {
-        return describeDialect(given.text("name").orElseThrow(), given.text("command"));
+        String name = given.text("name").orElseThrow();
+        Optional<String> command = given.text("command");
+        return connectService().map(client -> client.describeDialect(name, command))
+                .orElseGet(() -> describeDialect(name, command));
     }
 
     public String describeDialect(String name, Optional<String> commandName) {
@@ -485,6 +512,10 @@ public final class LlmsTools implements AutoCloseable {
 
     private String match(Message given) {
         String name = given.text("name").orElseThrow();
+        Optional<LocalService> connected = connectService();
+        if (connected.isPresent()) {
+            return connected.get().checkDialect(name, given.text("code").orElseThrow(), given.text("in"));
+        }
         MatchedBlock matched = new MatchedBlock(name, given.text("code").orElseThrow());
         boolean isInApp = given.text("in").map(APP::equals).orElseGet(this::isAppStopped);
         return matched.describe(name.equals(LAYOUT) && !isInApp
