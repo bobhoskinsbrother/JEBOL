@@ -54,10 +54,11 @@ service: make object! [
     ]
 
     disconnect: func [client [object!] /local connected] [
+        unless connected: find/same clients client [exit]
+        remove connected
         confined/stop client
-        questions/end-session client
+        leave-current client
         foreach waiter copy statuses/pending [if same? waiter/client client [statuses/forget waiter]]
-        if connected: find/same clients client [remove connected]
     ]
 
     can-request?: func [client [object!] ability [word!] name] [
@@ -104,7 +105,14 @@ service: make object! [
         ]
     ]
 
-    open-app: func [client path /local app result] [
+    leave-current: func [client /local previous] [
+        unless previous: client/current-app [exit]
+        questions/end-session client
+        client/current-app: none
+        if client/llm? [notify-clients previous reduce ['llm-disconnected 'name client/name]]
+    ]
+
+    open-app: func [client path /local app result joining?] [
         app: either client/permissions = 'all [
             app-files/open-folder path
         ] [app-files/open-folder/restricted path client/llm?]
@@ -112,8 +120,12 @@ service: make object! [
         result: app-files/update-history app/folder true
         if string? result [return result]
         llm-access/refresh app
-        unless same? client/current-app app [questions/end-session client]
-        client/current-app: app
+        joining?: not same? client/current-app app
+        if joining? [
+            leave-current client
+            if client/llm? [notify-clients app reduce ['llm-connected 'name client/name]]
+            client/current-app: app
+        ]
         if client/llm? [llm-access/show-choice client app/access]
         notify-clients none app-files/recent-apps
         client/send copy/deep app-files/current-app app
@@ -123,6 +135,13 @@ service: make object! [
         client/send app/debug/list-breakpoints
         client/send copy/deep llm-access/event app
         commands/send-state client app
+        if joining? [
+            foreach viewer clients [
+                if all [viewer/llm? not same? viewer client same? viewer/current-app app] [
+                    client/send reduce ['llm-connected 'name copy viewer/name]
+                ]
+            ]
+        ]
         true
     ]
 
@@ -172,8 +191,7 @@ service: make object! [
             ]
             open-app [open-app client request/3]
             leave-app [
-                questions/end-session client
-                client/current-app: none
+                leave-current client
                 if client/llm? [llm-access/show-choice client none]
                 client/send copy [current-app none]
                 true

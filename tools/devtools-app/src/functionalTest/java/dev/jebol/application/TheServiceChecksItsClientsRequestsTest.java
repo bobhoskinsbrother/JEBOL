@@ -64,6 +64,64 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("only viewers of the selected app hear an LLM arrive, switch apps and disconnect once")
+    void reportsWhereAnLlmWorks() {
+        watchAnLlm();
+        assertTrue("""
+                submit owner-client reduce [2 'open-app notes]
+                submit llm-client reduce [3 'open-app other]
+                open-notes assistant
+                open-notes assistant
+                submit assistant reduce [4 'open-app other]
+                service/disconnect assistant
+                service/disconnect assistant
+                all [
+                    equal? changes-in owner-inbox [[llm-connected name "Helper"] [llm-disconnected name "Helper"]]
+                    equal? changes-in llm-inbox [[llm-connected name "Helper"] [llm-disconnected name "Helper"]]
+                    empty? changes-in helper-inbox
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a late viewer sees the LLM already there and hears it leave on revocation but not on a refused switch")
+    void reportsAnLlmLosingAccess() {
+        watchAnLlm();
+        assertTrue("""
+                open-notes assistant
+                open-notes owner-client
+                write %apps/other/.jebol/ai.json {{"on":false}}
+                submit assistant reduce [4 'open-app other]
+                before: changes-in owner-inbox
+                write %apps/notes/.jebol/ai.json {{"on":false}}
+                service/watch-files
+                service/disconnect assistant
+                all [
+                    equal? before [[llm-connected name "Helper"]]
+                    equal? changes-in owner-inbox [[llm-connected name "Helper"] [llm-disconnected name "Helper"]]
+                ]
+                """);
+    }
+
+    private void watchAnLlm() {
+        app.answerTo("""
+                foreach folder [%apps/notes/.jebol/ %apps/other/.jebol/] [
+                    make-dir/deep folder
+                    write folder/ai.json {{"on":true,"allowed":["run"]}}
+                ]
+                helper-inbox: copy []
+                assistant: service/connect/llm "Helper" [] func [message] [record-message helper-inbox message]
+                changes-in: func [inbox] [
+                    collect [
+                        foreach message inbox [
+                            if find [llm-connected llm-disconnected] message/1 [keep/only message]
+                        ]
+                    ]
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a client receives the protocol version, its permissions and its initial app state")
     void aClientReceivesItsInitialState() {
         assertTrue("""

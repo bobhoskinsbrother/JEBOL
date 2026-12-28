@@ -984,6 +984,16 @@ rule ClosingTheWindowLeavesAnAppOpenedElsewhere {
 -- The LLM that works on the app
 ------------------------------------------------------------
 
+rule ViewersKnowWhichLlmsAreWorkingOnTheirApp {
+    when: AppViewerChanged(client, app)
+
+    ensures: other_viewers_of_that_app_see_the_llms_name_once_on_joining_or_leaving(client, app)
+    ensures: a_viewer_opening_an_app_is_told_of_llms_already_there(client, app)
+    ensures: reopening_the_same_app_or_being_refused_does_not_announce_a_change(client, app)
+    ensures: switching_apps_disconnecting_or_losing_access_announces_departure_from_the_previous_app(client, app)
+    ensures: the_window_lists_arrivals_and_departures_and_clears_the_previous_apps_work_on_switching(app)
+}
+
 rule WhatTheLlmDoesIsListed {
     when: adapter/WorkNoted(app, what)
 
@@ -1078,6 +1088,7 @@ surface TheWindow {
 
     provides:
         ClientConnected(workbench)
+        AppViewerChanged(client, app)
         MessageReceived(workbench, text)
         ServiceStopRequested(workbench)
         ServiceClockChecked(workbench, instant)

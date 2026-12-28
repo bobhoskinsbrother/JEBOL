@@ -43,7 +43,7 @@ llm-access: make object! [
             unless all [same? client/current-app app client/permissions <> 'all] [continue]
             if client/llm? [show-choice client choice]
             if any [choice = 'blocked all [client/llm? not find client/permissions 'run]] [
-                client/current-app: none
+                service/leave-current client
                 client/send copy [current-app none]
             ]
         ]

@@ -174,6 +174,9 @@ receive-message: func [message /local rows] [
             ]
             sharing/given-up: none
             sharing/settings-seen: none
+            clear sharing/work
+            sharing/is-work-seen: false
+            show-list 'llm-work []
             workbench/folder: message/2
             workbench/line: none
             show-ai-settings
@@ -186,6 +189,8 @@ receive-message: func [message /local rows] [
         file-saved [workbench/files-changed?: true]
         breakpoints [workbench/breakpoints: message/2 show-source]
         llm-permissions [show-ai-settings]
+        llm-connected [add-work join message/3 " connected"]
+        llm-disconnected [add-work join message/3 " disconnected"]
         action-performed [add-work message/5]
         app-output-printed [say message/2]
         app-state [show-app-state message]

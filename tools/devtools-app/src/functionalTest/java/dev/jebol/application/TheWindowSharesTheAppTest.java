@@ -189,6 +189,25 @@ class TheWindowSharesTheAppTest {
     }
 
     @Test
+    @DisplayName("the window lists an LLM joining and leaving and clears the list when another app is opened")
+    void showsWhoWorksOnThisApp() {
+        app.answerTo("""
+                make-dir/deep %mine/.jebol/
+                write %mine/.jebol/ai.json {{"on":true,"allowed":["run"]}}
+                helper: service/connect/llm "Helper" [] func [message] []
+                service/take-message helper "[1 open-app %mine/]"
+                service/take-message helper "[2 leave-app]"
+                """);
+        assertThat(app.answerTo("mold rows-of 'llm-work")).contains("Helper connected", "Helper disconnected");
+        app.answerTo("""
+                make-dir %other/
+                write %other/app.reb {title: "Other"}
+                open-app %other/
+                """);
+        assertThat(app.answerTo("mold rows-of 'llm-work")).doesNotContain("Helper");
+    }
+
+    @Test
     @DisplayName("what the LLM does is listed, and the list is shown the first time it does something")
     void listsWhatTheLlmDoes() {
         app.answerTo("debugger/when-worked {LLM} {runs code: 1 + 1}");
