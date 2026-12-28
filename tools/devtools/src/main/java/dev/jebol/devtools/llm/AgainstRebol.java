@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-final class AgainstRebol {
+public final class AgainstRebol {
 
     private static final String REBOL = "Rebol 3.22.5";
     private static final String NAME_ENDS = ": ";
@@ -15,7 +15,7 @@ final class AgainstRebol {
     private final Map<String, String> differences = readLines("differences-from-rebol.txt").stream()
             .map(line -> line.split(NAME_ENDS, 2)).collect(Collectors.toMap(line -> line[0], line -> line[1]));
 
-    String describeFunction(String written) {
+    public String describeFunction(String written) {
         String name = written.toLowerCase(Locale.ROOT);
         if (differences.containsKey(name)) {
             return "It differs from " + REBOL + "'s on purpose: " + differences.get(name);

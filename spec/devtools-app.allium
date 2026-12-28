@@ -750,6 +750,16 @@ rule ANewRunCanRepeatSuccessfulSteps {
     ensures: a_successful_repeat_updates_the_run_in_which_the_steps_were_done(debugger)
 }
 
+rule AWordIsDescribedWhereTheClientIsWorking {
+    when: WordRequested(client, spelling)
+    requires: the_client_may_run_code_in_its_selected_app(client)
+
+    ensures: the_spelling_must_be_one_word_and_cannot_supply_extra_code(spelling)
+    ensures: help_uses_the_stopped_app_or_the_clients_existing_question_session(client, spelling)
+    ensures: the_answer_is_plain_text_without_terminal_colours(client)
+    ensures: only_an_unchanged_language_function_includes_the_comparison_with_rebol(client, spelling)
+}
+
 rule AClientCanAskForADialectOrOneCommand {
     when: DialectRequested(client, dialect, command)
     requires: the_client_may_run_code_in_its_selected_app(client)
@@ -1122,6 +1132,7 @@ surface TheDebuggerInTheWindow {
         SessionCodeRequested(client, source, timeout)
         ScriptRequested(client, source, folder, grants, timeout)
         DialectRequested(client, dialect, command)
+        WordRequested(client, spelling)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)

@@ -194,7 +194,7 @@ service: make object! [
             list-windows [app-windows/request client request]
             run-script [confined/request client request]
             perform-steps repeat-steps [app-steps/request client request]
-            list-variables inspect-value set-variable evaluate-code [
+            list-variables inspect-value set-variable evaluate-code describe-word [
                 unless client/current-app [return "Open an app first."]
                 paused-values/request client request
             ]

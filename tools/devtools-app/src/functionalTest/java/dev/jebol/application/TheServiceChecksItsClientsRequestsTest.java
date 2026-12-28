@@ -1763,6 +1763,32 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("a word is one word and help at a breakpoint uses the app's own definition")
+    void asksForOneWordAtAStop() {
+        pauseWithVariables();
+        assertTrue("""
+                submit owner-client [10 describe-word "quit append"]
+                submit owner-client [11 describe-word "12"]
+                submit owner-client [12 describe-word "a/b"]
+                submit owner-client [13 describe-word "amount"]
+                all [
+                    parse owner-inbox [3 into [integer! 'failed 'reason string!]]
+                    single? adapter/leaving
+                    find to string! first adapter/leaving "help amount"
+                    true
+                ]
+                """);
+        assertTrue("""
+                adapter/hear-event "output" make map! [output "AMOUNT is an integer!"]
+                respond 1 {{"result":"elsewhere","type":"word!","variablesReference":0}}
+                all [
+                    equal? last owner-inbox [13 succeeded text "AMOUNT is an integer!"]
+                    adapter/is-stopped
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("two dialect descriptions can finish out of order without sending output to other viewers")
     void answersEachDescription() {
         recordCommands();

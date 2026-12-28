@@ -81,7 +81,24 @@ paused-values: make object! [
         ]
     ]
 
-    evaluate: closure [client message adapter resume? /local timeout question] [
+    help-source: func [name /local literal] [
+        literal: join "'" name
+        ajoin [
+            "help " name " either all [value? " literal " any-function? get " literal
+            " same? get " literal " select lib " literal "] ['language] ['elsewhere]"
+        ]
+    ]
+
+    describe-word: func [client message output origin /local codes] [
+        codes: charset "0123456789;"
+        parse output [any [remove [#"^[" "[" any codes "m"] | skip]]
+        trim/head/tail output
+        either origin = "language" [
+            commands/submit client reduce [message/1 'compare-word message/3 output]
+        ] [reduce ['text output]]
+    ]
+
+    evaluate: closure [client message adapter resume? /local timeout question source] [
         timeout: any [select message 'timeout 10]
         question: make object! [sequence: none deadline: none output: copy "" resume?: false]
         question/resume?: resume?
@@ -89,7 +106,12 @@ paused-values: make object! [
         question/deadline: now/precise + to time! timeout
         adapter/evaluation: question
         put adapter/outstanding question/sequence reduce [client message/1 'evaluation]
-        adapter/evaluate message/3 any [select message 'call 1] func [body /local result] [
+        source: either message/2 = 'describe-word [help-source message/3] [message/3]
+        adapter/evaluate source any [select message 'call 1] func [body /local result] [
+            if message/2 = 'describe-word [
+                adapter/reply question/sequence describe-word client message question/output body/result
+                exit
+            ]
             result: reduce ['value body/result 'type to word! body/type]
             if all [adapter/app not question/resume? body/variablesReference > 0] [
                 append result reduce ['reference remember adapter body/variablesReference body/result]
@@ -102,7 +124,14 @@ paused-values: make object! [
 
     request: func [client message /local query adapter held frame] [
         adapter: client/current-app/debug
-        if message/2 = 'evaluate-code [
+        if message/2 = 'describe-word [
+            trim/head/tail message/3
+            unless all [
+                held: attempt [transcode message/3]
+                single? held word? held/1 strict-equal? mold held/1 message/3
+            ] [return "Give one word, such as append."]
+        ]
+        if find [evaluate-code describe-word] message/2 [
             if 0 > any [select message 'timeout 10] [return "A timeout cannot be negative."]
             if 'session = any [select message 'target either adapter/is-stopped ['app] ['session]] [
                 return questions/request client message

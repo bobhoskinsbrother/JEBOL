@@ -87,11 +87,16 @@ commands: make object! [
         ] [
             unless app [return "Open an app first."]
             target: app/folder
-            options: either request/2 = 'describe-dialect [
-                make map! reduce ['timeout 90 'words collect [foreach word next request [keep form word]]]
+            options: switch/default request/2 [
+                describe-dialect [
+                    make map! reduce ['timeout 90 'words collect [foreach word next request [keep form word]]]
+                ]
+                compare-word [
+                    make map! reduce ['timeout 10 'words reduce ["compare-word" request/3] 'help request/4]
+                ]
             ] [options-for skip request 2]
             kind: switch request/2 [
-                describe-dialect ['description]
+                describe-dialect compare-word ['description]
                 run-app restart-app stop-app ['run]
                 run-tests stop-tests ['test]
                 package-app package-release stop-packaging ['package]
@@ -234,7 +239,11 @@ commands: make object! [
                 statuses/poll job/app
             ]
             new [reply job any [reason reduce [job/target]]]
-            description [reply job any [reason reduce ['text trim/tail job/printed]]]
+            description [
+                result: trim/tail job/printed
+                if job/options/help [result: ajoin [job/options/help newline newline result]]
+                reply job any [reason reduce ['text result]]
+            ]
             test [
                 result: either integer? job/ended [report-tests job] [reason]
                 if string? result [

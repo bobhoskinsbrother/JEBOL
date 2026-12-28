@@ -147,6 +147,7 @@ debugger: make object! [
             if pending/3 = 'evaluation [
                 if all [evaluation/resume? connection is-stopped] [app-windows/resume app/debug stop-number]
                 evaluation: none
+                if result = 'pending [exit]
             ]
             if pending/3 = 'windows [app-windows/finish pending/4 result exit]
             service/answer pending/1 pending/2 result

@@ -1,6 +1,7 @@
 package dev.jebol.devtools;
 
 import dev.jebol.devtools.llm.Ability;
+import dev.jebol.devtools.llm.AgainstRebol;
 import dev.jebol.devtools.llm.AiSettings;
 import dev.jebol.devtools.llm.ConnectingFile;
 import dev.jebol.devtools.llm.LlmsTools;
@@ -38,6 +39,7 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar mcp
                    java -jar jebol-devtools.jar manual [page]
                    java -jar jebol-devtools.jar describe-dialect name [command]
+                   java -jar jebol-devtools.jar compare-word name
                    java -jar jebol-devtools.jar version
               new       write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
@@ -47,6 +49,7 @@ public final class DevtoolsCommand {
               mcp        be the tools of an LLM, whose program starts this
               manual     print the guide as text, or one page of it, such as language/dialects
               describe-dialect  print a dialect's commands and examples, or just one command
+              compare-word  compare a language function with Rebol's
               version    say which release of JEBOL this is
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
@@ -142,6 +145,13 @@ public final class DevtoolsCommand {
                 case "mcp" -> serveLlm();
                 case "manual" -> printManual(words);
                 case "describe-dialect" -> printDialect(words);
+                case "compare-word" -> {
+                    if (words.size() != 1) {
+                        throw new PackagingRefused("give one function name");
+                    }
+                    new PrintStream(out, true, StandardCharsets.UTF_8).println(
+                            new AgainstRebol().describeFunction(words.getFirst()));
+                }
                 case "version", "--version" -> out.println("JEBOL " + release() + ", a port of Rebol "
                         + DevtoolsCommand.class.getPackage().getSpecificationVersion());
                 case "--help", "-h", "help" -> out.println(USAGE);

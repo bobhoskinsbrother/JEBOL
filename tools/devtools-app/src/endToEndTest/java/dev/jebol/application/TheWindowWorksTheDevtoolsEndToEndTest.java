@@ -124,6 +124,39 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a language word is compared with Rebol until the client defines a different function")
+    void describesTheClientsWord() {
+        app.answerTo("""
+                answers: copy []
+                hear-help: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        request: either message/1 = 3 ['evaluate-code] ['describe-word]
+                        unless messages/is-answer request message [cause-error 'user 'message "Bad help"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run code] :hear-help
+                ask: func [request] [service/take-message viewer mold request]
+                ask reduce [1 'open-app workbench/folder]
+                ask [2 describe-word "append"]
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1")).contains("APPEND series value", "Rebol 3.22.5 has it too")
+                .doesNotContain("^[", "== language");
+        app.answerTo("""
+                ask [3 evaluate-code "append: func [{Adds one} number] [number + 1]"]
+                """);
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("answers/2/2")).isEqualTo("succeeded");
+        app.answerTo("""
+                ask [4 describe-word "append"]
+                """);
+        app.waitUntil("3 = length? answers");
+        assertThat(app.answerTo("answers/3")).contains("APPEND number", "Adds one").doesNotContain("Rebol 3.22.5");
+        app.answerTo("service/disconnect viewer");
+    }
+
+    @Test
     @DisplayName("a client asks for a dialect, just one command, or an explanation of an unknown command")
     void describesADialect() {
         app.answerTo("""
