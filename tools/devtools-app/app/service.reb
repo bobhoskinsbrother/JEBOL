@@ -8,6 +8,7 @@ do %files.reb
 do %commands.reb
 do %status.reb
 do %values.reb
+do %questions.reb
 do %windows.reb
 do %steps.reb
 do %changes.reb
@@ -35,6 +36,7 @@ service: make object! [
         client: make object! [
             name: none permissions: none current-app: none send: none
             positions: make map! []
+            questions: none
             requests: make map! []
             llm?: false
         ]
@@ -52,6 +54,7 @@ service: make object! [
     ]
 
     disconnect: func [client [object!] /local connected] [
+        questions/end-session client
         foreach waiter copy statuses/pending [if same? waiter/client client [statuses/forget waiter]]
         if connected: find/same clients client [remove connected]
     ]
@@ -86,6 +89,7 @@ service: make object! [
         llm-access/stop
         if client [client/send reduce [number 'succeeded]]
         foreach connected copy clients [
+            questions/end-session connected
             connected/send copy/deep [service-stopped reason "stop-service was requested"]
         ]
         clear clients
@@ -106,6 +110,7 @@ service: make object! [
         result: app-files/update-history app/folder true
         if string? result [return result]
         llm-access/refresh app
+        unless same? client/current-app app [questions/end-session client]
         client/current-app: app
         if client/llm? [llm-access/show-choice client app/access]
         notify-clients none app-files/recent-apps
@@ -165,6 +170,7 @@ service: make object! [
             ]
             open-app [open-app client request/3]
             leave-app [
+                questions/end-session client
                 client/current-app: none
                 if client/llm? [llm-access/show-choice client none]
                 client/send copy [current-app none]

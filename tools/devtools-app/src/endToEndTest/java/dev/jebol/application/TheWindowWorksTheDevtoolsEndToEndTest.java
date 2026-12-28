@@ -124,6 +124,67 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a question waiting for its own process cannot run after code permission is withdrawn")
+    void withdrawsAccessWhileTheSessionStarts() {
+        app.answerTo("""
+                answers: copy []
+                hear-refusal: func [message] [if message/1 = 2 [append/only answers message]]
+                viewer: service/connect "Observer" [run code] :hear-refusal
+                service/take-message viewer mold reduce [1 'open-app workbench/folder]
+                service/take-message viewer {[2 evaluate-code "write %should-not-run.txt {ran}"]}
+                make-dir/deep %counter/.jebol/
+                write %counter/.jebol/ai.json {{"on":true,"allowed":["run"]}}
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1")).contains("failed", "permission");
+        assertThat(scratch.resolve("counter/should-not-run.txt")).doesNotExist();
+        app.answerTo("service/disconnect viewer");
+    }
+
+    @Test
+    @DisplayName("questions share a private session until its code takes too long")
+    void asksInAPrivateSession() {
+        app.answerTo("""
+                answers: copy []
+                hear-answer: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        unless messages/is-answer 'evaluate-code message [cause-error 'user 'message "Bad answer"]
+                        append/only answers message
+                    ]
+                ]
+                ask: func [client request] [service/take-message client mold request]
+                viewer: service/connect "Observer" [run code] :hear-answer
+                other: service/connect "Other" [run code] :hear-answer
+                foreach client reduce [viewer other] [ask client reduce [1 'open-app workbench/folder]]
+                ask viewer [2 evaluate-code "my-total: 40"]
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1")).isEqualTo("[2 succeeded value \"40\" type integer! output \"\"]");
+        app.answerTo("""
+                ask viewer [3 evaluate-code "my-total + 2" target session]
+                """);
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("answers/2/4")).isEqualTo("\"42\"");
+        app.answerTo("""
+                ask other [4 evaluate-code "my-total"]
+                """);
+        app.waitUntil("3 = length? answers");
+        assertThat(app.answerTo("answers/3")).contains("failed", "my-total");
+        app.answerTo("""
+                service/disconnect other
+                ask viewer [5 evaluate-code "forever []" timeout 1]
+                """);
+        app.waitUntil("4 = length? answers");
+        assertThat(app.answerTo("answers/4")).contains("failed", "session", "words");
+        app.answerTo("""
+                ask viewer [6 evaluate-code "my-total"]
+                """);
+        app.waitUntil("5 = length? answers");
+        assertThat(app.answerTo("answers/5")).contains("failed", "my-total");
+        app.answerTo("service/disconnect viewer");
+    }
+
+    @Test
     @DisplayName("a question at a breakpoint sees the local word and only what the question printed")
     void asksAboutALocalWord() throws IOException {
         runToLineSix();

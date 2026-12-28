@@ -91,7 +91,7 @@ paused-values: make object! [
         put adapter/outstanding question/sequence reduce [client message/1 'evaluation]
         adapter/evaluate message/3 any [select message 'call 1] func [body /local result] [
             result: reduce ['value body/result 'type to word! body/type]
-            if all [not question/resume? body/variablesReference > 0] [
+            if all [adapter/app not question/resume? body/variablesReference > 0] [
                 append result reduce ['reference remember adapter body/variablesReference body/result]
             ]
             append result reduce ['output question/output]
@@ -103,8 +103,10 @@ paused-values: make object! [
     request: func [client message /local query adapter held frame] [
         adapter: client/current-app/debug
         if message/2 = 'evaluate-code [
-            if (select message 'target) = 'session [return "A separate session is not available yet."]
             if 0 > any [select message 'timeout 10] [return "A timeout cannot be negative."]
+            if 'session = any [select message 'target either adapter/is-stopped ['app] ['session]] [
+                return questions/request client message
+            ]
             if adapter/evaluation [return "The app is already evaluating code."]
             if adapter/window-read [return "The app is already describing its windows."]
             if all [adapter/connection adapter/is-stopped] [return evaluate client message adapter false]

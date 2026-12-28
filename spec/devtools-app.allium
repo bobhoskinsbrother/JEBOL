@@ -750,6 +750,18 @@ rule ANewRunCanRepeatSuccessfulSteps {
     ensures: a_successful_repeat_updates_the_run_in_which_the_steps_were_done(debugger)
 }
 
+rule AClientCanAskQuestionsInItsOwnSession {
+    when: SessionCodeRequested(client, source, timeout)
+    requires: the_client_may_run_code_in_its_selected_app(client)
+
+    ensures: an_explicit_session_or_no_stopped_app_uses_a_separate_process(client)
+    ensures: later_questions_in_the_same_app_can_use_words_from_earlier_answers(client)
+    ensures: other_clients_and_the_app_do_not_share_those_words(client)
+    ensures: a_deadline_ends_the_process_and_reports_that_its_words_are_lost(client, timeout)
+    ensures: leaving_the_app_or_disconnecting_or_stopping_the_service_ends_the_session(client)
+    ensures: losing_code_permission_during_startup_cancels_the_question_before_execution(client)
+}
+
 rule AQuestionCanTemporarilyHoldARunningApp {
     when: RunningAppCodeRequested(debugger, source, timeout)
     requires: the_client_may_run_code(debugger)
@@ -1085,6 +1097,7 @@ surface TheDebuggerInTheWindow {
         StepsRepeated(debugger, timeout)
         AppCodeRequested(debugger, source, call, timeout)
         RunningAppCodeRequested(debugger, source, timeout)
+        SessionCodeRequested(client, source, timeout)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)

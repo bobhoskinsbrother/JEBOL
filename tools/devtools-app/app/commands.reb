@@ -255,6 +255,7 @@ commands: make object! [
         llm-access/poll
         app-windows/poll now/precise
         paused-values/poll now/precise
+        questions/poll now/precise
         foreach job copy active [
             text: job/look
             unless empty? text [output job text]

@@ -39,7 +39,7 @@ debugger: make object! [
                 ]
             ]
         ]
-        publish-breakpoints
+        if app [publish-breakpoints]
     ]
     when-ready: does []
     when-printed: func [text] []
