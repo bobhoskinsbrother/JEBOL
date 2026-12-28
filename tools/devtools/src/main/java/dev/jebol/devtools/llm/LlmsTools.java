@@ -467,8 +467,11 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private String describeDialect(Message given) {
-        String name = given.text("name").orElseThrow();
-        Optional<String> asked = given.text("command").map(String::strip);
+        return describeDialect(given.text("name").orElseThrow(), given.text("command"));
+    }
+
+    public String describeDialect(String name, Optional<String> commandName) {
+        Optional<String> asked = commandName.map(String::strip);
         DialectNotes notes = DialectNotes.read(name);
         Duration longest = Duration.ofSeconds(USUAL_WAIT_FOR_CODE);
         if (name.equals(LAYOUT)) {

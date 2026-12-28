@@ -124,6 +124,37 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a client asks for a dialect, just one command, or an explanation of an unknown command")
+    void describesADialect() {
+        app.answerTo("""
+                answers: copy []
+                hear-description: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        unless messages/is-answer 'describe-dialect message [cause-error 'user 'message "Bad description"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run code] :hear-description
+                ask: func [request] [service/take-message viewer mold request]
+                ask reduce [1 'open-app workbench/folder]
+                ask [2 describe-dialect draw]
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1")).contains("succeeded text", "box: pair! pair! decimal!", "translate: pair!");
+        app.answerTo("""
+                ask [3 describe-dialect draw "box"]
+                """);
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("answers/2")).contains("box: pair! pair! decimal!", "corner to corner")
+                .doesNotContain("translate");
+        app.answerTo("""
+                ask [4 describe-dialect draw "boxes"]
+                """);
+        app.waitUntil("3 = length? answers");
+        assertThat(app.answerTo("answers/3")).contains("failed reason", "no command boxes");
+    }
+
+    @Test
     @DisplayName("a confined script reads only from the chosen folder with permission and reports refused services")
     void confinesAScript() throws IOException {
         Path data = Files.createDirectory(scratch.resolve("counter/data"));

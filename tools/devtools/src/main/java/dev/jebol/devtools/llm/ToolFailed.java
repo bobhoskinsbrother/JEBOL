@@ -1,6 +1,6 @@
 package dev.jebol.devtools.llm;
 
-class ToolFailed extends RuntimeException {
+public class ToolFailed extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 

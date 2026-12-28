@@ -5,6 +5,7 @@ import dev.jebol.devtools.llm.AiSettings;
 import dev.jebol.devtools.llm.ConnectingFile;
 import dev.jebol.devtools.llm.LlmsTools;
 import dev.jebol.devtools.llm.TestedApp;
+import dev.jebol.devtools.llm.ToolFailed;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -36,6 +37,7 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
                    java -jar jebol-devtools.jar manual [page]
+                   java -jar jebol-devtools.jar describe-dialect name [command]
                    java -jar jebol-devtools.jar version
               new       write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
@@ -44,6 +46,7 @@ public final class DevtoolsCommand {
               ai         let an LLM work on the app, all of it or only what is named, or not; or say what is chosen
               mcp        be the tools of an LLM, whose program starts this
               manual     print the guide as text, or one page of it, such as language/dialects
+              describe-dialect  print a dialect's commands and examples, or just one command
               version    say which release of JEBOL this is
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
@@ -138,13 +141,14 @@ public final class DevtoolsCommand {
                 case "ai" -> chooseForLlm(words);
                 case "mcp" -> serveLlm();
                 case "manual" -> printManual(words);
+                case "describe-dialect" -> printDialect(words);
                 case "version", "--version" -> out.println("JEBOL " + release() + ", a port of Rebol "
                         + DevtoolsCommand.class.getPackage().getSpecificationVersion());
                 case "--help", "-h", "help" -> out.println(USAGE);
                 default -> throw new PackagingRefused(USAGE);
             }
             return 0;
-        } catch (PackagingRefused refused) {
+        } catch (PackagingRefused | ToolFailed refused) {
             err.println(refused.getMessage());
             return REFUSED;
         }
@@ -293,6 +297,16 @@ public final class DevtoolsCommand {
         String text = CommandWords.read(words, Set.of(), Set.of()).folder().map(manual::read)
                 .orElseGet(manual::readWhole);
         new PrintStream(out, true, StandardCharsets.UTF_8).println(text);
+    }
+
+    private void printDialect(List<String> words) {
+        if (words.isEmpty() || words.size() > 2) {
+            throw new PackagingRefused("give a dialect name and optionally one command");
+        }
+        try (LlmsTools tools = new LlmsTools(here, findJava(), startThisJar())) {
+            String description = tools.describeDialect(words.getFirst(), words.stream().skip(1).findFirst());
+            new PrintStream(out, true, StandardCharsets.UTF_8).println(description);
+        }
     }
 
     private void serveLlm() {

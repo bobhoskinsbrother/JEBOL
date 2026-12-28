@@ -52,6 +52,7 @@ commands: make object! [
             foreach platform any [options/platforms []] [keep join "--" form platform]
         ]
         switch job/kind [
+            description [options/words]
             new [make-new-words asked]
             run [
                 asked/debugged: true
@@ -86,15 +87,18 @@ commands: make object! [
         ] [
             unless app [return "Open an app first."]
             target: app/folder
-            options: options-for skip request 2
+            options: either request/2 = 'describe-dialect [
+                make map! reduce ['timeout 90 'words collect [foreach word next request [keep form word]]]
+            ] [options-for skip request 2]
             kind: switch request/2 [
+                describe-dialect ['description]
                 run-app restart-app stop-app ['run]
                 run-tests stop-tests ['test]
                 package-app package-release stop-packaging ['package]
             ]
         ]
         if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
-        previous: find-job target kind
+        previous: all [kind <> 'description find-job target kind]
         if find [stop-app stop-tests stop-packaging] request/2 [
             if previous [cancel previous "Stopped"]
             return true
@@ -230,6 +234,7 @@ commands: make object! [
                 statuses/poll job/app
             ]
             new [reply job any [reason reduce [job/target]]]
+            description [reply job any [reason reduce ['text trim/tail job/printed]]]
             test [
                 result: either integer? job/ended [report-tests job] [reason]
                 if string? result [

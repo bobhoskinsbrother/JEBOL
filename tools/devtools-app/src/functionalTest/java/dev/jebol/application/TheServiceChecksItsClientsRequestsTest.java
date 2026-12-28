@@ -1763,6 +1763,37 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("two dialect descriptions can finish out of order without sending output to other viewers")
+    void answersEachDescription() {
+        recordCommands();
+        assertTrue("""
+                other-inbox: copy []
+                viewer: service/connect "Observer" [run code] func [message] [record-message other-inbox message]
+                open-notes viewer
+                clear other-inbox
+                clear owner-inbox
+                clear llm-inbox
+                submit owner-client [10 describe-dialect layout "button"]
+                submit viewer [11 describe-dialect text]
+                equal? started [["describe-dialect" "layout" "button"] ["describe-dialect" "text"]]
+                """);
+        assertTrue("""
+                first-job: commands/active/1
+                second-job: commands/active/2
+                commands/output second-job "text notes"
+                commands/finish second-job none
+                commands/output first-job "a button"
+                commands/finish first-job none
+                all [
+                    empty? llm-inbox
+                    equal? owner-inbox [[10 succeeded text "a button"]]
+                    equal? other-inbox [[11 succeeded text "text notes"]]
+                    empty? commands/active
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a run, packaging and tests have independent processes, and another client can stop only the run")
     void runsBesideTestsAndPackaging() {
         recordCommands();

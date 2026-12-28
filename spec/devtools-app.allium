@@ -750,6 +750,16 @@ rule ANewRunCanRepeatSuccessfulSteps {
     ensures: a_successful_repeat_updates_the_run_in_which_the_steps_were_done(debugger)
 }
 
+rule AClientCanAskForADialectOrOneCommand {
+    when: DialectRequested(client, dialect, command)
+    requires: the_client_may_run_code_in_its_selected_app(client)
+
+    ensures: the_tools_describe_the_dialect_with_its_commands_types_and_examples(client, dialect)
+    ensures: naming_one_command_limits_the_answer_to_that_command(client, command)
+    ensures: an_unknown_dialect_or_command_fails_with_the_tools_explanation(client)
+    ensures: the_description_does_not_change_the_app_or_the_clients_question_session(client)
+}
+
 rule AConfinedScriptGetsOnlyTheServicesGranted {
     when: ScriptRequested(client, source, folder, grants, timeout)
     requires: the_client_may_run_code_in_its_selected_app(client)
@@ -1111,6 +1121,7 @@ surface TheDebuggerInTheWindow {
         RunningAppCodeRequested(debugger, source, timeout)
         SessionCodeRequested(client, source, timeout)
         ScriptRequested(client, source, folder, grants, timeout)
+        DialectRequested(client, dialect, command)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)
