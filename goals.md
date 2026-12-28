@@ -392,7 +392,7 @@ or prints the text of `until-output`. A busy app is answered for after
 | Request | Effect and answer | Permission |
 | --- | --- | --- |
 | `evaluate-code "1 + 1"` (`call 2`) (`target app`) (`timeout 10`) | Evaluates code in the paused app, or in a `session` of its own: `value "2" type integer! output ""`. An error in the code is the reason of `failed` | code |
-| `run-script %found.reb` (`grant [read clock]`) (`folder %data/`) (`timeout 5`) | Runs an untrusted script, or code, with only the services granted: `outcome "…" output "…" service-requests ["read %/etc/"]` | code |
+| `run-script %found.reb` (`grant [read clock]`) (`folder %data/`) (`timeout 5`) | Runs an untrusted script, or code, with only the services granted. The runtime reports which services it used or was refused, for example `outcome "…" output "…" service-requests ["used files" "refused network"]` | code |
 | `describe-word "append"` | Describes a word of the language: `text "…"` | code |
 | `describe-dialect draw` (`"box"`) | Describes a dialect, or one of its commands: `text "…"` | code |
 | `check-dialect layout "button {Add}"` (`target session`) | Checks a block against a dialect, and says how each part was read or where it fails: `text "…"` | code |

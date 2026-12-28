@@ -124,6 +124,48 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
+    @DisplayName("a confined script reads only from the chosen folder with permission and reports refused services")
+    void confinesAScript() throws IOException {
+        Path data = Files.createDirectory(scratch.resolve("counter/data"));
+        Files.writeString(data.resolve("note.txt"), "remember this");
+        Files.writeString(data.resolve("ask.reb"), """
+                Rebol []
+                print "begun"
+                try [now]
+                read/string %note.txt
+                """);
+        app.answerTo("""
+                answers: copy []
+                hear-outcome: func [message] [
+                    if all [integer? message/1 message/1 > 1] [
+                        unless messages/is-answer 'run-script message [cause-error 'user 'message "Bad outcome"]
+                        append/only answers message
+                    ]
+                ]
+                viewer: service/connect "Observer" [run code] :hear-outcome
+                ask: func [request] [service/take-message viewer mold request]
+                ask reduce [1 'open-app workbench/folder]
+                ask [2 run-script %data/ask.reb]
+                """);
+        app.waitUntil("not empty? answers");
+        assertThat(app.answerTo("answers/1")).contains("succeeded", "begun", "refused clock", "refused files")
+                .doesNotContain("remember this");
+        app.answerTo("ask [3 run-script %data/ask.reb grant [read]]");
+        app.waitUntil("2 = length? answers");
+        assertThat(app.answerTo("answers/2")).contains("remember this", "used files", "refused clock");
+        app.answerTo("""
+                ask [4 run-script "read/string %note.txt" grant [read] folder %data/]
+                """);
+        app.waitUntil("3 = length? answers");
+        assertThat(app.answerTo("answers/3")).contains("remember this", "used files");
+        app.answerTo("""
+                ask [5 run-script "print {begun} forever []" timeout 1]
+                """);
+        app.waitUntil("4 = length? answers");
+        assertThat(app.answerTo("answers/4")).contains("stopped", "begun");
+    }
+
+    @Test
     @DisplayName("a question waiting for its own process cannot run after code permission is withdrawn")
     void withdrawsAccessWhileTheSessionStarts() {
         app.answerTo("""

@@ -1,17 +1,11 @@
 Rebol [title: "A private process for a client's questions"]
 
-questions: make object! [
+scratch-runtime: make object! [
     sequence: 0
 
-    start: func [client /local job java tools runtime script] [
+    prepare: func [job /local java tools runtime] [
         unless java: any [commands/java find-java] [return "Choose a JDK first."]
         unless tools: any [commands/tools find-tools none] [return "Cannot find jebol-devtools.jar."]
-        job: make jar-command [
-            debug: make debug-template []
-            question: none
-            deadline: none
-            printed: copy ""
-        ]
         until [
             sequence: sequence + 1
             job/folder: dirize join own-folder to file! ajoin ["questions/" sequence]
@@ -25,12 +19,25 @@ questions: make object! [
         ] none none [return "Cannot prepare the runtime for questions."]
         runtime: job/file-named %dev/jebol/devtools/runtime/desktop/jebol-dev.jar
         unless exists? runtime [return "The dev tools do not carry the runtime for questions."]
+        reduce [to-local-file java/bin/(name-program "java") "-Xmx512m" "-jar" to-local-file runtime]
+    ]
+]
+
+questions: make object! [
+    start: func [client /local job program script] [
+        job: make jar-command [
+            debug: make debug-template []
+            question: none
+            deadline: none
+            printed: copy ""
+        ]
+        program: scratch-runtime/prepare job
+        if string? program [return program]
         script: job/file-named %asking.reb
         write script ajoin ["Rebol []^/change-dir " mold client/current-app/folder "^/none^/"]
         job/debug/breakpoints: reduce [script 3 true none none none]
         job/given: make map! reduce [%output.txt 0 %errors.txt 0]
-        job/process: call/output/error reduce [
-            to-local-file java/bin/(name-program "java") "-jar" to-local-file runtime
+        job/process: call/output/error append program reduce [
             "--debug-port" "0" "--with-editor" to-local-file script
         ] job/file-named %output.txt job/file-named %errors.txt
         job/deadline: now/precise + 0:01:00

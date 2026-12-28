@@ -750,6 +750,18 @@ rule ANewRunCanRepeatSuccessfulSteps {
     ensures: a_successful_repeat_updates_the_run_in_which_the_steps_were_done(debugger)
 }
 
+rule AConfinedScriptGetsOnlyTheServicesGranted {
+    when: ScriptRequested(client, source, folder, grants, timeout)
+    requires: the_client_may_run_code_in_its_selected_app(client)
+
+    ensures: the_source_is_text_or_a_script_inside_the_selected_app(client, source)
+    ensures: the_files_root_is_the_requested_app_subfolder_or_the_scripts_own_folder(client, folder)
+    ensures: a_fresh_confined_process_receives_only_the_named_grants(grants)
+    ensures: the_answer_reports_the_outcome_printed_text_and_used_and_refused_services(client)
+    ensures: an_overdue_script_is_stopped_and_what_it_printed_is_returned(client, timeout)
+    ensures: the_script_does_not_change_the_debugger_or_a_question_session(client)
+}
+
 rule AClientCanAskQuestionsInItsOwnSession {
     when: SessionCodeRequested(client, source, timeout)
     requires: the_client_may_run_code_in_its_selected_app(client)
@@ -1098,6 +1110,7 @@ surface TheDebuggerInTheWindow {
         AppCodeRequested(debugger, source, call, timeout)
         RunningAppCodeRequested(debugger, source, timeout)
         SessionCodeRequested(client, source, timeout)
+        ScriptRequested(client, source, folder, grants, timeout)
         VariablesRequested(debugger, call, with_references)
         ValueInspected(debugger, value, call)
         VariableChanged(debugger, reference, name, source)

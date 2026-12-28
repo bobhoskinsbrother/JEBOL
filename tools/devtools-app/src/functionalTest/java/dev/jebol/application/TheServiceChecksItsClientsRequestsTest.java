@@ -1389,6 +1389,27 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    @Test
+    @DisplayName("a confined script and its file grants stay inside the app and need a nonnegative timeout")
+    void checksConfinedPaths() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-script %../other/main.reb]
+                submit owner-client [11 run-script "1" grant [write] folder %../]
+                submit owner-client [12 run-script "1" folder %app.reb]
+                submit owner-client [13 run-script "1" timeout -1]
+                all [
+                    equal? owner-inbox [
+                        [10 failed reason "Choose a script inside the app."]
+                        [11 failed reason "Choose a folder inside the app."]
+                        [12 failed reason "Choose a folder inside the app."]
+                        [13 failed reason "A timeout cannot be negative."]
+                    ]
+                    empty? confined/active
+                ]
+                """);
+    }
+
     private void pauseWithVariables() {
         recordCommands();
         app.answerTo("""

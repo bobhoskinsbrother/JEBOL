@@ -256,6 +256,7 @@ commands: make object! [
         app-windows/poll now/precise
         paused-values/poll now/precise
         questions/poll now/precise
+        confined/poll now/precise
         foreach job copy active [
             text: job/look
             unless empty? text [output job text]

@@ -9,6 +9,7 @@ do %commands.reb
 do %status.reb
 do %values.reb
 do %questions.reb
+do %confined.reb
 do %windows.reb
 do %steps.reb
 do %changes.reb
@@ -54,6 +55,7 @@ service: make object! [
     ]
 
     disconnect: func [client [object!] /local connected] [
+        confined/stop client
         questions/end-session client
         foreach waiter copy statuses/pending [if same? waiter/client client [statuses/forget waiter]]
         if connected: find/same clients client [remove connected]
@@ -89,6 +91,7 @@ service: make object! [
         llm-access/stop
         if client [client/send reduce [number 'succeeded]]
         foreach connected copy clients [
+            confined/stop connected
             questions/end-session connected
             connected/send copy/deep [service-stopped reason "stop-service was requested"]
         ]
@@ -189,6 +192,7 @@ service: make object! [
             allow-llm block-llm [llm-access/choose client request]
             get-changes start-session [sessions/request client/current-app request]
             list-windows [app-windows/request client request]
+            run-script [confined/request client request]
             perform-steps repeat-steps [app-steps/request client request]
             list-variables inspect-value set-variable evaluate-code [
                 unless client/current-app [return "Open an app first."]
