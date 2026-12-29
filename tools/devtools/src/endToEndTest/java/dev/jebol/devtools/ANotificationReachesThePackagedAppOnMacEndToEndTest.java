@@ -46,7 +46,7 @@ class ANotificationReachesThePackagedAppOnMacEndToEndTest {
             if exists? %show.txt [
                 body: read/string %show.txt
                 delete %show.txt
-                e: try [write n [title: "Reminder" body: body tag: "clicked"]]
+                e: try [write n [title: "Reminder" body: body tag: body]]
                 write %shown.txt either error? e [rejoin [e/id " " e/arg2]] ["shown"]
                 if not exists? %wait.txt [quit]
             ]
@@ -134,7 +134,7 @@ class ANotificationReachesThePackagedAppOnMacEndToEndTest {
         assertThat(showAllowAndPressBanner(body, NO_WAITING)).isEqualTo("shown");
 
         assertThat(waitFor("heard.txt")).isEqualTo("""
-                [active "clicked"]""");
+                [active "%s"]""".formatted(body));
         forget("wait.txt");
     }
 
@@ -147,7 +147,7 @@ class ANotificationReachesThePackagedAppOnMacEndToEndTest {
         assertThat(showAllowAndPressBanner(body, UNTIL_IT_QUITS)).isEqualTo("shown");
 
         assertThat(waitFor("heard.txt")).isEqualTo("""
-                [active "clicked"]""");
+                [active "%s"]""".formatted(body));
     }
 
     @Test
@@ -159,6 +159,6 @@ class ANotificationReachesThePackagedAppOnMacEndToEndTest {
         assertThat(showAllowAndPressBanner(body, IN_FRONT_UNTIL_IT_QUITS)).isEqualTo("shown");
 
         assertThat(waitFor("heard.txt")).isEqualTo("""
-                [active "clicked"]""");
+                [active "%s"]""".formatted(body));
     }
 }

@@ -57,10 +57,16 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private ProcessBuilder withTestHome(ProcessBuilder starting) throws IOException {
-        for (String home : List.of("HOME", "XDG_DATA_HOME", "APPDATA")) {
-            starting.environment().put(home, Files.createDirectories(scratch.resolve("home")).toString());
+        starting.environment().put("HOME", Files.createDirectories(scratch.resolve("home")).toString());
+        String data = Files.createDirectories(testDataHome()).toString();
+        for (String name : List.of("XDG_DATA_HOME", "APPDATA")) {
+            starting.environment().put(name, data);
         }
         return starting;
+    }
+
+    private Path testDataHome() {
+        return scratch.resolve("home/Library/Application Support");
     }
 
     private static String readAddress(BufferedReader said) throws IOException {
@@ -271,11 +277,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private Path serviceData() {
-        Path home = scratch.resolve("home");
-        if (System.getProperty("os.name").startsWith("Mac")) {
-            home = home.resolve("Library/Application Support");
-        }
-        return home.resolve("dev.jebol.devtools");
+        return testDataHome().resolve("dev.jebol.devtools");
     }
 
     private Path connectionFile(Process service) throws InterruptedException {
