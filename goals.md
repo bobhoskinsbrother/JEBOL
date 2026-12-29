@@ -25,51 +25,37 @@ The owner, 2026-12-26, after using the app on an Intel Mac: the window is confus
 not thought through, and JEBOL is not released until it is put right. It shows every
 control at once, 39 of them with no app open, when only New and Open lead anywhere.
 
-**It is used from another machine.** The owner works over SSH, on a machine whose screen
-is not seen. The window already runs there with no screen and shows in a browser, with
-`--screen=web`: the app's files, runs and packages are all that machine's, and the browser
-only shows the picture.
+#### Remaining work
 
-**The work and the window are two programs.** The owner, 2026-12-26: the operations are
-split from the window into a service written in REBOL, and the two talk REBOL and not JSON.
+1. **Connect from the browser.** Package the REBOL workbench as a browser app. Paste a
+   complete WebSocket address into **Service URL** and press **Connect**. Through
+   Tailscale it can be `wss://coding-one.<tailnet>.ts.net/<owner-key>`. The proxy forwards
+   the connection to the service's loopback listener. Use the host, port and path
+   as entered and verify the protocol version and owner permissions before sending
+   app requests. Show the connected machine's apps and folders. Explain a refused key,
+   unreachable host or wrong version beside the field. When the address changes,
+   disconnect the previous service and clear its app, files and pending requests.
 
-- **The service does the work,** on the machine that has the files: it writes, opens, runs,
-  debugs, tests and packages an app, watches its files, says what this session changed in
-  them, and lists files and folders to pick from. It keeps going when the window closes or an
-  SSH line drops, and stops by itself after an hour with no client connected and no app
-  running.
-- **The window only shows and asks.** One set of REBOL files is packaged as the app and
-  served as a page, the owner, 2026-12-26, and touches no file of its own machine. What
-  only one of them can do, such as opening an editor, it asks the service for or leaves
-  out. The command line asks the same service.
-- **A page needs web sockets first.** `websocket` opens a TCP port, which no browser
-  allows, and the web build has nothing in its place. There the scheme is to use the
-  browser's own, so that the same `open ws://` works in both, and in everybody's apps.
-- **A message is a block,** such as `[2 run-app place window]`, and what happens
-  comes back as blocks, as it happens. Each side reads one with TRANSCODE and matches it with
-  PARSE, and never does it. [The service messages](#the-service-messages) below specify
-  the protocol. Blocks are sent over a web socket, whose scheme
-  and server JEBOL carries in REBOL.
-- **Names are declarative.** The owner, 2026-12-27: a request is a command, such as `pause`
-  or `list-dir`. A state, such as `paused`, is only the answer to a question about it or news
-  of it, and an event says what happened. No name is vague. A new message follows this.
-- **It answers its own machine only,** and only whoever has its key.
-- **The LLM's tools are the service's operations.** The owner, 2026-12-26. The `mcp`
-  command only translates: MCP's JSON on the LLM's side, blocks on the service's. So the
-  window, the terminal and the LLM have one open app between them, and the note a run
-  leaves for the others to find it by goes. Each tool moves behind the service by itself,
-  and its tests stay as they are, to show that an LLM sees no difference.
-- **What an LLM may do is checked by the service.** Its connection has a key of its own,
-  which allows only what was ticked for that app.
-- **Editors keep the Debug Adapter Protocol,** which is JSON, and join the app that the
-  service has open.
-- **What this session changed is there to read, and nothing more.** The owner, 2026-12-27:
-  whoever does not like a change prompts the LLM or opens an editor. So nothing undoes one,
-  and the LLM gets no tool for it, as it edits the files itself. The service calls git, with a
-  repository of its own for each app, and never touches the app's. A session starts when the
-  service first opens the app, or when the owner starts a new one.
+   **Connection history** keeps successful addresses once each, most recent first.
+   Choosing one fills the field. Keep keys in the open page's memory. A new page
+   asks for the key when it uses a saved address.
+2. **Mock up the workbench layout below.** Show the owner the screens for Start,
+   Build with AI, Code & debug, Changes, Test and Package before implementing the
+   layout. Deliver Start and Build with AI first, with a picker for folders on the
+   service machine. Then deliver Code & debug with Changes, followed by Test and
+   Package. The window asks the REBOL service for app operations.
+3. **Finish sharing the app between clients.** Remove the remaining discovery
+   through `open.json` and `look-for-open-app` once the window, terminal and MCP
+   use the same service for open apps. Connect editors to the app the service has
+   open through the Debug Adapter Protocol. Keep the existing MCP tests passing.
+4. **Use it by hand.** Try Linux, Windows, an ARM Mac, the owner's Intel Mac and
+   a browser over SSH. Cancel folder selection, press twice, choose the wrong folder
+   and close partway through. Add a test that repeats each fault and fix it. The
+   goal is done after a full pass finds no faults and the owner agrees.
 
-**The window.** A line at the top never moves: the app, how it is doing, where to run it,
+#### Workbench layout
+
+A line at the top never moves: the app, how it is doing, where to run it,
 Run and Stop. Below it are tabs, and only Start until an app is open.
 
 | Tab | What is there |
@@ -140,45 +126,6 @@ Changes, in the same tab:
 - **It works in a small window,** beside a terminal or on half a laptop's screen. The parts
   at the sides fold away.
 
-The order:
-
-1. **The service.** Move the LLM's tools behind the service messages one at a time.
-   The service tests send blocks and read blocks, with no window.
-2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in
-   `jebol-devtools.jar` starts the service and opens the window, which that jar then carries.
-   With no screen, `open` and `run` serve a page and print the `ssh` line to paste on the other
-   machine. Choose the page's port with `open --port` or `run --page-port`.
-   A browser workbench can also take a service WebSocket URL and connect to another
-   machine, such as `coding-one` through Tailscale.
-   The service keeps its loopback listener and the proxy forwards the connection. Every
-   request can be made from the jar as well, by
-   its own name, as the owner works mostly over SSH: `java -jar jebol-devtools.jar
-   set-breakpoint main.reb 12`, then `step-over`, `list-variables 1` or `get-changes`. It asks
-   the service that is running, starts one if there is none, and prints the answer to be read,
-   or as REBOL for a script to use. `new`, `run`, `test` and `package` stay as they are.
-
-   In the browser workbench, paste the full WebSocket address into **Service URL** and
-   press **Connect**. For a service reached over Tailscale, the address can be
-   `wss://coding-one.<tailnet>.ts.net/<owner-key>`. The host, port and path go to the
-   WebSocket as entered. A successful connection shows the remote machine's apps and
-   folders. A refused key, unreachable host or different protocol version is reported
-   beside the field so the address can be corrected. Changing the address disconnects
-   the previous service and clears its files and pending requests from the page.
-
-   **Connection history** keeps the addresses that successfully connected in this
-   browser, most recent first. Choosing one fills the Service URL field. The key stays
-   in the open page's memory for that address. When a new page uses a saved address,
-   it asks for the key.
-3. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
-   browser's would show the wrong machine's folders.
-4. Code & debug, with Changes.
-5. Test and Package.
-6. **Used by hand, as a person would,** on Linux, Windows, an ARM Mac and the owner's Intel
-   one, and in a browser over SSH: cancelling, pressing twice, choosing the wrong folder,
-   closing half way. Each fault is mended with a test that does what the person did.
-
-This goal is done when a whole pass of step 6 finds nothing and the owner agrees.
-
 #### How to deliver each feature
 
 1. **Goal.** Identify the part of this goal the feature serves.
@@ -195,14 +142,10 @@ This goal is done when a whole pass of step 6 finds nothing and the owner agrees
    coding principles in `CLAUDE.md`, including naming, responsibilities and reuse.
    Run the affected suites and platform checks below. Commit each part separately.
 
-#### How the service is built
+#### Service tests and CI
 
-Before starting, check `git log ci/main..HEAD`. If it lists commits, check `ci status`
-and run `ci push` once CI is green.
-
-The service first runs inside the window's own process, called directly and with no socket.
-Then the window works all the way through, `TheDevtoolsWindowTest` and
-`TheWindowSharesTheAppTest` show it, and the socket comes last, when all behind it is proven.
+Check `ci status` before using `ci push`. Fix a red build before pushing feature work.
+Continue feature work while CI runs.
 
 Its files go beside `messages.reb` in `tools/devtools-app/app/`. A client is an object with a
 name, its permissions, its current app and a `send` function. `service/take-message client
@@ -210,24 +153,10 @@ text` reads the text, checks it with `check-request`, and answers through `send`
 client keeps what it was sent, so a test sends blocks, reads blocks and needs no window. Every
 answer and event a test sees is also checked with `is-answer` and `is-event`.
 
-| | Part | Requests | Where that work is today |
-| --- | --- | --- | --- |
-| h | The LLM's tools, one at a time | `list-windows` `perform-steps` `repeat-steps` `evaluate-code` `run-script` `describe-word` `describe-dialect` `check-dialect` | `tools/devtools/src/main/java/dev/jebol/devtools/llm/` |
-
-- **h. The windows are reached through the debugger:** `AppUser` evaluates `app-user.reb` in the
-  app, which the service can do as well. `run-script` starts `jebol-dev.jar --confined`. The
-  words and dialects are described by Java, so `jebol-devtools.jar` gets a command that prints
-  them. The tests in `llm/` stay as they are and must pass after each tool moves. When the last
-  has moved, `open.json` and `look-for-open-app` go.
-
-Run `./gradlew publishJebol`, then
-`./gradlew -p tools :devtools-app:functionalTests :devtools:endToEndTests`.
-Before committing, try each change directly on every system it affects. Use
-`ci try-windows` and `ci try-mac` for the Windows and Mac checks.
-
-For the owner, when next here: is the hour right, after which an unused service stops? And
-does the fixed Intel Mac app, in `spikes/release/`, still freeze when the folder choice is
-cancelled? Nothing above waits for either.
+Use `./gradlew publishJebol` when the tools need an updated runtime. Run the affected tests
+from `:devtools-app:functionalTests`, `:devtools-app:endToEndTests` and
+`:devtools:endToEndTests` with `./gradlew -p tools`. Before committing, try each change
+on the systems it affects. Use `ci try-windows` and `ci try-mac` for those checks.
 
 #### The service messages
 
