@@ -35,11 +35,13 @@ commands: make object! [
         while [not tail? args] [
             key: first args
             args: next args
-            either key = 'as-service [
-                options/service: true
-            ] [
-                put options key first args
-                args: next args
+            case [
+                key = 'as-service [options/service: true]
+                find [or-join with-run with-results if-started] key [put options key true]
+                true [
+                    put options key first args
+                    args: next args
+                ]
             ]
         ]
         options
@@ -119,6 +121,12 @@ commands: make object! [
         ]
         if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
         previous: all [kind <> 'description find-job target kind]
+        if all [previous request/2 = 'run-app options/or-join] [
+            return statuses/request client request
+        ]
+        if all [previous request/2 = 'stop-app options/if-started not same? previous/client client] [
+            return [left-running]
+        ]
         if find [stop-app stop-tests stop-packaging] request/2 [
             if previous [cancel previous "Stopped"]
             return true
@@ -138,6 +146,9 @@ commands: make object! [
             ]
         ]
         if request/2 = 'package-release [options/release: true]
+        if all [kind = 'test options/file not app-files/resolve-file target options/file] [
+            return "Choose a test file inside the app."
+        ]
         sequence: sequence + 1
         job: make jar-command [
             target: none kind: none app: none client: none number: none
@@ -190,9 +201,10 @@ commands: make object! [
         ]
     ]
 
-    report-tests: func [job /local report event totals] [
+    report-tests: func [job /local report event totals results] [
         report: attempt [decode 'json read/string job/results]
         unless report [return any [all [not empty? job/printed job/printed] "No test report was written."]]
+        results: copy []
         foreach test report/tests [
             event: reduce [either test/passed ['test-passed] ['test-failed] to-rebol-file test/file 'name test/name]
             unless test/passed [
@@ -200,9 +212,11 @@ commands: make object! [
                 if test/line [append event reduce ['line test/line]]
             ]
             service/notify-clients job/app event
+            if job/options/with-results [append/only results event]
         ]
         totals: reduce ['passed report/passed 'failed report/failed 'skipped length? report/notRun]
         service/notify-clients job/app head insert copy totals 'tests-finished
+        if job/options/with-results [repend totals ['results results]]
         totals
     ]
 

@@ -1681,7 +1681,7 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
-    @DisplayName("a zero timeout never returns obsolete output while checking files or waiting for the saved run")
+    @DisplayName("a file check that times out never returns obsolete output")
     void timesOutWithoutOldOutput() {
         recordCommands();
         assertTrue("""
@@ -1694,12 +1694,16 @@ class TheServiceChecksItsClientsRequestsTest {
                 commands/output first commands/active "obsolete"
                 clear llm-inbox
                 submit llm-client [11 get-app-status timeout 0]
+                waiter: first statuses/pending
+                waiter/files-deadline: now/precise - 0:00:01
                 commands/poll
                 submit llm-client [12 get-app-status timeout 0]
                 adapter/receive decode 'json {
                     {"type":"response","request_seq":2,"success":true,
                      "body":{"run":2,"hasBegun":false,"problems":["Saved problem"]}}
                 }
+                waiter: first statuses/pending
+                waiter/files-deadline: now/precise - 0:00:01
                 commands/poll
                 adapter/hear-event "runBegan" make map! [run 2]
                 adapter/hear-event "runWaits" make map! []
@@ -1746,6 +1750,33 @@ class TheServiceChecksItsClientsRequestsTest {
                     equal? llm-inbox/1 [11 failed reason "Cannot check files"]
                     equal? llm-inbox/2 [12 succeeded app-state [running place window] output "unread" load-problems []]
                     2 = length? llm-inbox
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a zero wait still checks the saved files and answers without waiting for more output")
+    void checksFilesWithoutWaitingForOutput() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                commands/poll
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                adapter/hear-event "runBegan" make map! [run 1]
+                clear llm-inbox
+                submit llm-client [11 get-app-status timeout 0]
+                commands/poll
+                unanswered: empty? llm-inbox
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,"body":{"run":1,"hasBegun":true}}
+                }
+                commands/poll
+                all [
+                    unanswered
+                    equal? llm-inbox/1 [11 succeeded app-state [running place window] output "" load-problems []]
+                    1 = length? llm-inbox
                 ]
                 """);
     }

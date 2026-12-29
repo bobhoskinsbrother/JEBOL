@@ -10,7 +10,7 @@ messages: make object! [
     platforms: [any platform]
     error-filter: ['uncaught | 'every | 'none]
     breakpoint-options: [any ['condition string! | 'message string!]]
-    wait-options: ['until-output string! | 'timeout integer!]
+    wait-options: ['until-output string! | 'timeout integer! | 'with-run]
 
     pause-reason: ['breakpoint | 'step | 'request | 'start | 'error string!]
     state: [
@@ -35,6 +35,7 @@ messages: make object! [
         'output string!
         'load-problems into [any [into problem]]
         opt ['seconds-since-save integer!]
+        opt ['run integer! 'owned logic!]
     ]
     windows-answer: [
         'windows into [any [into window]]
@@ -44,6 +45,11 @@ messages: make object! [
     ]
     packages-answer: [into [any [platform file!]]]
     test-counts: ['passed integer! 'failed integer! 'skipped integer!]
+    test-results: [test-counts opt ['results into [any [into event-test]]]]
+    event-test: [
+        ['test-passed | 'test-failed] file! 'name string!
+        opt ['reason string! opt ['line integer!]]
+    ]
     packaging-options: [any ['platforms into platforms | 'as-service | 'timeout integer!]]
 
     requests: [
@@ -72,14 +78,14 @@ messages: make object! [
         stop-service      owner    empty-answer
                                    empty-answer
 
-        run-app           run      [any ['place place | 'device string! | 'port integer! | 'pause-on-errors error-filter | wait-options]]
+        run-app           run      [any ['place place | 'device string! | 'port integer! | 'pause-on-errors error-filter | 'or-join | wait-options]]
                                    status-answer
         get-app-status    run     [any wait-options]
                                    status-answer
         restart-app       run      [any wait-options]
                                    status-answer
-        stop-app          run      empty-answer
-                                   empty-answer
+        stop-app          run      [opt 'if-started]
+                                   [opt 'left-running]
 
         set-breakpoint    debug    [file! integer! breakpoint-options]
                                    [['verified | 'pending] integer!]
@@ -87,7 +93,7 @@ messages: make object! [
                                    empty-answer
         pause-on-errors   debug    error-filter
                                    empty-answer
-        pause             debug    empty-answer
+        pause             debug    [any wait-options]
                                    status-answer
         resume            debug    [any wait-options]
                                    status-answer
@@ -126,8 +132,8 @@ messages: make object! [
         repeat-steps      use      [any ['timeout integer! | 'with-text]]
                                    windows-answer
 
-        run-tests         test     [any ['file file! | 'name string! | 'place place | 'device string! | 'timeout integer!]]
-                                   test-counts
+        run-tests         test     [any ['file file! | 'name string! | 'place place | 'device string! | 'timeout integer! | 'with-results]]
+                                   test-results
         stop-tests        test     empty-answer
                                    empty-answer
 

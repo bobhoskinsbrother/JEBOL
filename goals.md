@@ -368,6 +368,12 @@ a file was saved. The answer is sent as soon as the app pauses, ends, waits for 
 or prints the text of `until-output`. A busy app is answered for after
 `timeout`, which is 3 if left out.
 
+`timeout 0` checks the saved files and answers as soon as the current run is known.
+`run-app or-join` returns the status of an app already running. A status request can
+include `with-run` to append the run number and whether this client started it, for
+example `run 1 owned #(true)`. With `stop-app if-started`, an app started by
+another client keeps running, and the answer includes `left-running`.
+
 ###### Debugging
 
 | Request | Effect and answer | Permission |
@@ -411,6 +417,10 @@ Each control has its style, position and size. A name, text or value is included
 present. Checkboxes and radio buttons report `value "on"` or `value "off"`. A list
 gives its rows as a molded block in `value` and names the selected row with
 `chosen "two"`. The control with the keyboard has the word `focused`.
+
+The window requests accept `with-text` to include the same description used by MCP.
+For steps, that also includes `elapsed-ms`. `run-tests with-results` adds a
+`results` block containing the individual test events.
 
 ###### Packaging, and the LLM's permissions
 

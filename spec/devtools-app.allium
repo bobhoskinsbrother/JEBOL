@@ -1023,9 +1023,25 @@ rule McpUsesWindowsOfTheAppOpenedInTheService {
     ensures: the_adapter_uses_the_llm_connection_to_list_the_windows_of_the_running_app(client, folder)
     ensures: the_service_provides_the_existing_window_description_and_optionally_a_png_of_the_requested_window(client)
     ensures: the_service_takes_steps_and_reports_the_result_and_the_windows_in_the_same_app(client)
+    ensures: mcp_reports_the_current_run_and_output_produced_by_the_steps(client)
     ensures: repeating_steps_in_the_same_run_is_refused_and_a_new_run_can_repeat_the_successful_steps(client)
     ensures: refusal_by_the_service_reaches_mcp_without_trying_a_separate_app(client, tool)
     ensures: the_window_tools_work_with_the_standalone_app_when_there_is_no_service(client, tool)
+}
+
+rule McpRunsAndTestsTheAppThroughTheService {
+    when: AppToolCalledThroughMcp(client, folder, tool)
+
+    ensures: run_app_starts_an_app_or_joins_the_running_app_as_one_service_request(client, folder)
+    ensures: check_app_returns_the_current_run_state_and_output_since_the_last_answer(client, folder)
+    ensures: a_zero_wait_checks_the_saved_files_without_waiting_for_more_output(client, folder)
+    ensures: stop_app_stops_a_run_owned_by_that_connection_and_leaves_a_run_started_by_another_client(client, folder)
+    ensures: breakpoints_calls_variables_and_debugger_moves_work_on_the_service_run(client, folder)
+    ensures: test_app_returns_the_service_test_results_for_the_selected_file_or_test(client, folder)
+    ensures: with_a_current_service_app_new_app_and_package_app_use_the_package_permission_of_the_relevant_app(client, folder)
+    ensures: packaging_another_folder_does_not_change_the_current_app(client, folder)
+    ensures: the_adapter_returns_the_created_folder_and_each_package_path(client, folder)
+    ensures: when_there_is_no_service_the_standalone_tools_still_work(client, tool)
 }
 
 rule ViewersKnowWhichLlmsAreWorkingOnTheirApp {
@@ -1136,6 +1152,7 @@ surface TheWindow {
         PackagedServiceStarted(workbench)
         DialectAskedThroughMcp(client, folder, dialect, command)
         WindowToolCalledThroughMcp(client, folder, tool)
+        AppToolCalledThroughMcp(client, folder, tool)
         CodeToolCalledThroughMcp(client, folder, tool)
         MessageReceived(workbench, text)
         ServiceStopRequested(workbench)

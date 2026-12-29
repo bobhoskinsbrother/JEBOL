@@ -9,6 +9,7 @@ import dev.jebol.domain.value.Molder;
 import dev.jebol.domain.value.StringValue;
 import dev.jebol.domain.value.Value;
 import dev.jebol.domain.value.WordValue;
+import dev.jebol.devtools.llm.AppInHand.Wait;
 
 import java.io.IOException;
 import java.net.URI;
@@ -91,8 +92,7 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         LocalService service = new LocalService(readAddress(file), app);
         try {
             service.checkVersion();
-            String folder = app.toUri().getRawPath().replaceFirst("^/([A-Za-z]):/", "/$1/");
-            service.ask("open-app %" + folder);
+            service.ask("open-app " + absoluteFile(app));
             service.joined = true;
             return Optional.of(service);
         } catch (RuntimeException failed) {
@@ -112,7 +112,15 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         }
     }
 
-    private static String quote(String text) {
+    boolean isFor(Path folder) {
+        return app.equals(folder.toAbsolutePath().normalize());
+    }
+
+    static String absoluteFile(Path path) {
+        return "%" + path.toUri().getRawPath().replaceFirst("^/([A-Za-z]):/", "/$1/");
+    }
+
+    static String quote(String text) {
         return Molder.mold(StringValue.of(text));
     }
 
@@ -157,7 +165,8 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         }
         String elapsed = field(answer, "elapsed-ms", IntegerValue.class)
                 .map(time -> "Done in " + TestOutcome.describeTime(time.magnitude()) + ".").orElse("Done.");
-        return elapsed + "\n\n" + windowText(answer);
+        String status = new ServiceApp(this).check(new Wait(Optional.empty(), Duration.ZERO));
+        return elapsed + "\n\n" + status + "\n\n" + windowText(answer);
     }
 
     private static String windowText(List<Value> answer) {
@@ -165,7 +174,7 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
                 .orElseThrow(() -> new ToolFailed("expected a window description from the service"));
     }
 
-    private static <T extends Value> Optional<T> field(List<Value> answer, String name, Class<T> type) {
+    static <T extends Value> Optional<T> field(List<Value> answer, String name, Class<T> type) {
         for (int at = 2; at + 1 < answer.size(); at += 2) {
             if (is(answer.get(at), name) && type.isInstance(answer.get(at + 1))) {
                 return Optional.of(type.cast(answer.get(at + 1)));
@@ -174,7 +183,7 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         return Optional.empty();
     }
 
-    private String askText(String request) {
+    String askText(String request) {
         List<Value> answer = ask(request);
         if (answer.size() == 4 && is(answer.get(2), "text") && answer.getLast() instanceof StringValue text) {
             return text.text();
@@ -194,7 +203,7 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         return output + EvaluatedCode.describeValue(Message.empty().with("result", value.text()).with("type", type.spelling()));
     }
 
-    private String file(Path path) {
+    String file(Path path) {
         Path absolute = path.toAbsolutePath().normalize();
         if (!absolute.startsWith(app)) {
             throw new ToolFailed("Choose a path inside the app.");
@@ -231,15 +240,15 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
                 .orElseThrow(() -> new ToolFailed("cannot read the dev tools' message"));
     }
 
-    private static boolean is(Value value, String name) {
+    static boolean is(Value value, String name) {
         return value instanceof WordValue word && word.canonical().equals(name);
     }
 
-    private List<Value> ask(String request) {
+    List<Value> ask(String request) {
         return ask(request, Duration.ofSeconds(70));
     }
 
-    private synchronized List<Value> ask(String request, Duration longest) {
+    synchronized List<Value> ask(String request, Duration longest) {
         try {
             socket.sendText("[" + ++number + " " + request + "]", true).join();
         } catch (CompletionException closed) {

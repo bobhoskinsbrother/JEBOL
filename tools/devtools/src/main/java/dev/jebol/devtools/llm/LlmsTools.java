@@ -123,7 +123,7 @@ public final class LlmsTools implements AutoCloseable {
                         Says how the app is with its files as they are now, never as they were before a save: whether \
                         they load, what was printed since the last answer, and where it stopped or how it ended.""")
                         .taking(until).taking(wait).onlyReading()
-                        .doing(given -> requireApp().check(readWait(given))),
+                        .doing(this::checkApp),
                 Tool.named("see_app", "See the app's windows", """
                         Lists what is in the app's windows, each with its style, name, words, value, place and size, \
                         and shows a picture of the front one, painted by the app itself. The app is the one with its \
@@ -176,15 +176,14 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.oneOf("how", "on until something stops it, over the call on this line, "
                                 + "into it, out of the open call, or pause", "on", "over", "into", "out", "pause"))
                         .taking(until).taking(wait)
-                        .doing(given -> telling("lets the app go: " + given.text("how").orElseThrow(),
-                                () -> requireApp().resume(given.text("how").orElseThrow(), readWait(given)))),
+                        .doing(this::resumeApp),
                 Tool.named("look", "Look round a stopped app", """
                         The lines round where the app is stopped, its open calls, and the words of one of them with \
                         their values; or, with value, what is inside one value.""")
                         .taking(call)
                         .taking(Argument.text("value", "A word, a path or code whose value to look inside").orLeftOut())
                         .onlyReading()
-                        .doing(given -> requireApp().look(readCall(given), given.text("value"))),
+                        .doing(this::look),
                 Tool.named("evaluate", "Run REBOL code", """
                         Runs code and gives its value, what it printed, or its error. In the app where it is stopped, if \
                         it is; otherwise in a session of its own, which keeps the words it defines.""")
@@ -301,6 +300,11 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private String test(Message given) {
+        Optional<ServiceApp> serviceApp = serviceApp();
+        if (serviceApp.isPresent()) {
+            return serviceApp.get().test(given.text("file").map(this::findFile), given,
+                    Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)));
+        }
         AppInUse used = requireAppInUse();
         TestReport tested = telling("runs the tests", () -> used.test(new Asked(given.text("file"), given.text("name"),
                 Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)))));
@@ -333,8 +337,14 @@ public final class LlmsTools implements AutoCloseable {
         AppInHand begun;
         List<AskedBreakpoint> asked;
         synchronized (this) {
-            closeApp();
+            if (inUse.isPresent() || service.filter(client -> !client.isFor(folder)).isPresent()) {
+                closeApp();
+            }
             newestFolder = folder;
+            Optional<ServiceApp> serviceApp = serviceApp();
+            if (serviceApp.isPresent()) {
+                return serviceApp.get().run(given, readWait(given));
+            }
             begun = AppInHand.open(folder, given.text("place"), given.text("device"), ourselves);
             inUse = Optional.of(new AppInUse(begun, new AppTester(folder, WhenAppStops.LEAVE_IT_THERE)));
             asked = List.copyOf(breakpoints);
@@ -346,6 +356,12 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private synchronized String stopApp(Message given) {
+        Optional<ServiceApp> serviceApp = serviceApp();
+        if (serviceApp.isPresent()) {
+            String result = serviceApp.get().stop();
+            closeApp();
+            return result;
+        }
         boolean isOurs = requireApp().isOurs();
         closeApp();
         return isOurs ? "The app is stopped."
@@ -360,12 +376,16 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private Path findFile(String named) {
-        return findApp().map(AppInHand::folder).orElse(here).resolve(named).normalize();
+        return findApp().map(AppInHand::folder).orElse(newestFolder).resolve(named).normalize();
     }
 
     private synchronized String setBreakpoint(Message given) {
         Path file = findFile(given.text("file").orElseThrow());
         int line = given.number("line").orElseThrow();
+        Optional<ServiceApp> serviceApp = serviceApp();
+        if (serviceApp.isPresent()) {
+            return serviceApp.get().setBreakpoint(file, line, given);
+        }
         if (!Files.isRegularFile(file)) {
             throw new ToolFailed("there is no " + file);
         }
@@ -384,6 +404,10 @@ public final class LlmsTools implements AutoCloseable {
 
     private synchronized String clearBreakpoints(Message given) {
         Optional<Path> file = given.text("file").map(this::findFile);
+        Optional<ServiceApp> serviceApp = serviceApp();
+        if (serviceApp.isPresent()) {
+            return serviceApp.get().clearBreakpoints(file, given.number("line").stream().boxed().findFirst());
+        }
         List<AskedBreakpoint> cleared = breakpoints.stream()
                 .filter(each -> file.isEmpty() || each.file().equals(file.get()))
                 .filter(each -> given.number("line").orElse(each.line()) == each.line()).toList();
@@ -413,20 +437,38 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private String makeApp(Message given) {
+        Path folder = findFolder(given.text("folder").orElseThrow());
+        Optional<ServiceApp> serviceApp = serviceApp();
+        if (serviceApp.isPresent()) {
+            return serviceApp.get().create(folder, given, readList(given, "platforms"));
+        }
         List<String> words = new ArrayList<>(List.of("new"));
         given.text("title").ifPresent(title -> words.addAll(List.of("--title", title)));
         given.text("id").ifPresent(identity -> words.addAll(List.of("--id", identity)));
         words.addAll(platformSwitches(given));
-        words.add(findFolder(given.text("folder").orElseThrow()).toString());
+        words.add(folder.toString());
         return new OwnCommand(ourselves, here).run(words, Duration.ofSeconds(USUAL_WAIT_FOR_PACKAGES));
     }
 
-    private String packageApp(Message given) {
+    private synchronized String packageApp(Message given) {
+        Path folder = given.text("folder").map(this::findFolder).orElse(newestFolder);
+        Duration longest = Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_PACKAGES));
+        boolean anotherApp = !folder.equals(newestFolder);
+        Optional<LocalService> connected = anotherApp && inUse.isEmpty() ? LocalService.connect(folder) : connectService();
+        if (connected.isPresent()) {
+            LocalService client = connected.get();
+            try {
+                return new ServiceApp(client).packageApp(folder, readList(given, "platforms"), longest);
+            } finally {
+                if (anotherApp) {
+                    client.close();
+                }
+            }
+        }
         List<String> words = new ArrayList<>(List.of("package"));
         words.addAll(platformSwitches(given));
-        words.add(given.text("folder").map(this::findFolder).orElse(newestFolder).toString());
-        return telling("packages the app", () -> new OwnCommand(ourselves, here).run(words,
-                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_PACKAGES))));
+        words.add(folder.toString());
+        return telling("packages the app", () -> new OwnCommand(ourselves, here).run(words, longest));
     }
 
     private static List<String> platformSwitches(Message given) {
@@ -493,11 +535,36 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private synchronized Optional<LocalService> connectService() {
+        if (inUse.isPresent()) {
+            return Optional.empty();
+        }
         if (service.filter(LocalService::isConnected).isEmpty()) {
             service.ifPresent(LocalService::close);
             service = LocalService.connect(newestFolder);
         }
         return service;
+    }
+
+    private Optional<ServiceApp> serviceApp() {
+        return connectService().map(ServiceApp::new);
+    }
+
+    private String checkApp(Message given) {
+        Wait wait = readWait(given);
+        return serviceApp().map(app -> app.check(wait)).orElseGet(() -> requireApp().check(wait));
+    }
+
+    private String resumeApp(Message given) {
+        String how = given.text("how").orElseThrow();
+        Wait wait = readWait(given);
+        return serviceApp().map(app -> app.resume(how, wait))
+                .orElseGet(() -> telling("lets the app go: " + how, () -> requireApp().resume(how, wait)));
+    }
+
+    private String look(Message given) {
+        int call = readCall(given);
+        Optional<String> value = given.text("value");
+        return serviceApp().map(app -> app.look(call, value)).orElseGet(() -> requireApp().look(call, value));
     }
 
     private String describeDialect(Message given) {

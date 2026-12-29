@@ -289,6 +289,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                     entry: field
                     add: button "Save" do [
                         note: get-face entry
+                        print ["saved" note]
                         view/no-wait compose [Title "Saved" label (note)]
                     ]
                 ]
@@ -304,8 +305,9 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
             assertThat(file).as("%s", Files.readString(log)).isRegularFile();
             try (Client owner = new Client(http, Files.readString(file), "owner")) {
                 assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
-                assertThat(owner.ask(2, """
-                        run-app until-output "ready for notes" timeout 30""")).contains("succeeded", "ready for notes");
+                String begun = owner.ask(2, """
+                        run-app until-output "ready for notes" timeout 30""");
+                assertThat(begun).as(() -> readLog(log)).contains("succeeded", "ready for notes");
                 Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
                         .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
                 try (AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream())) {
@@ -320,7 +322,8 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                     assertThat(llm.use("use_app", Message.empty().with("steps", """
                             click add
                             expect [sees "Ada"]
-                            """))).contains("Done in", "Ada", "Window 2");
+                            """))).contains("Done in", "Window 2", "Run 1 is going on", "saved Ada");
+                    assertThat(llm.use("check_app", Message.empty().with("wait", 0))).contains("Nothing was printed.");
                     assertThat(llm.failureOf("use_app", Message.empty())).contains("were done in this run already");
                     assertThat(llm.failureOf("use_app", Message.empty().with("steps", """
                             expect [sees "Ada"]
@@ -346,6 +349,131 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
             service.descendants().forEach(ProcessHandle::destroy);
             service.destroy();
             service.waitFor();
+        }
+    }
+
+    @Test
+    @DisplayName("MCP joins, debugs and tests the service app and only stops a run it started")
+    void managesTheServiceApp() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path log = scratch.resolve("service.log");
+        Path app = createNotes(tools, log);
+        Files.writeString(app.resolve("main.reb"), """
+                Rebol [title: "Notes"]
+                label-text: "Ready"
+                view/no-wait [label label-text]
+                print "ready for notes"
+                forever [wait 0.1]
+                """);
+        Files.writeString(Files.createDirectories(app.resolve("tests")).resolve("notes.reb"), """
+                Rebol []
+                test "ready label" [expect [sees "Ready"]]
+                """);
+        Files.writeString(Files.createDirectories(app.resolve(".jebol")).resolve("ai.json"), """
+                {"on":true,"allowed":["run","use","code","debug","test"]}
+                """);
+        Process service = startCompanion("--service").redirectOutput(log.toFile()).start();
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            Path file = connectionFile(service);
+            assertThat(file).as("%s", Files.readString(log)).isRegularFile();
+            try (Client owner = new Client(http, Files.readString(file), "owner")) {
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                String begun = owner.ask(2, """
+                        run-app until-output "ready for notes" timeout 30""");
+                assertThat(begun).as(() -> readLog(log)).contains("succeeded", "ready for notes");
+                Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
+                        .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                try (AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream())) {
+                    llm.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+                    Message empty = Message.empty();
+                    Message ready = empty.with("until", "ready for notes").with("wait", 20);
+                    assertThat(llm.use("run_app", ready)).contains("already running", "ready for notes");
+                    assertThat(llm.use("check_app", empty.with("wait", 0))).contains("going on", "Nothing was printed");
+                    Message fileLine = empty.with("file", "main.reb").with("line", 4);
+                    assertThat(llm.use("set_breakpoint", fileLine)).contains("main.reb", "4");
+                    assertThat(owner.ask(3, """
+                            restart-app timeout 15""")).contains("succeeded", "paused", "%main.reb 4");
+                    assertThat(llm.use("look", empty)).contains("main.reb line 4", "label-text", "Ready");
+                    assertThat(llm.use("look", empty.with("value", "label-text"))).contains("Ready");
+                    assertThat(llm.use("clear_breakpoints", fileLine)).contains("breakpoint");
+                    assertThat(llm.use("resume", ready.with("how", "on"))).contains("ready for notes");
+                    assertThat(llm.use("test_app", empty.with("file", "tests/notes.reb").with("name", "ready label")))
+                            .contains("1 passed", "ready label");
+                    assertThat(llm.use("stop_app")).contains("The app goes on");
+                    assertThat(owner.ask(4, "get-app-status")).contains("app-state [running");
+                    assertThat(owner.ask(5, "stop-app")).isEqualTo("[5 succeeded]");
+                    assertThat(llm.use("run_app", ready)).contains("ready for notes").doesNotContain("already running");
+                    assertThat(llm.use("stop_app")).contains("The app is stopped");
+                    assertThat(owner.ask(6, "get-app-status timeout 0")).contains("app-state [ended");
+                } finally {
+                    if (!mcp.waitFor(10, TimeUnit.SECONDS)) {
+                        mcp.destroyForcibly().waitFor();
+                    }
+                }
+                assertThat(mcp.exitValue()).isZero();
+                assertThat(owner.ask(7, "stop-service")).isEqualTo("[7 succeeded]");
+            }
+        } finally {
+            service.descendants().forEach(ProcessHandle::destroy);
+            service.destroy();
+            service.waitFor();
+        }
+    }
+
+    @Test
+    @DisplayName("MCP creates and packages apps through the service using the relevant app's permissions")
+    void createsAndPackagesThroughTheService() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path log = scratch.resolve("service.log");
+        Path app = createNotes(tools, log);
+        Path newApp = app.resolve("notes web");
+        Path settings = Files.createDirectories(app.resolve(".jebol")).resolve("ai.json");
+        Files.writeString(settings, """
+                {"on":true,"allowed":["package"]}
+                """);
+        Process service = startCompanion("--service").redirectOutput(log.toFile()).start();
+        try {
+            assertThat(connectionFile(service)).as("%s", Files.readString(log)).isRegularFile();
+            Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
+                    .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            try (AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream())) {
+                llm.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+                Message request = Message.empty().with("folder", "notes web").with("platforms", "web");
+                assertThat(llm.failureOf("new_app", request.with("title", "Notes on the web")))
+                        .contains("open-app requires run permission");
+                assertThat(newApp).doesNotExist();
+                Files.writeString(settings, """
+                        {"on":true,"allowed":["run","package"]}
+                        """);
+                assertThat(llm.use("new_app", request.with("title", "Notes on the web"))).contains("notes web");
+                assertThat(newApp.resolve("app.reb")).isRegularFile();
+                Path targetSettings = Files.createDirectories(newApp.resolve(".jebol")).resolve("ai.json");
+                Files.writeString(targetSettings, """
+                        {"on":true,"allowed":["package"]}
+                        """);
+                assertThat(llm.failureOf("package_app", request)).contains("open-app requires run permission");
+                Files.writeString(targetSettings, """
+                        {"on":true,"allowed":["run","package"]}
+                        """);
+                assertThat(llm.use("package_app", request)).contains("made the site in", "notes web");
+            } finally {
+                if (!mcp.waitFor(10, TimeUnit.SECONDS)) {
+                    mcp.destroyForcibly().waitFor();
+                }
+            }
+            assertThat(mcp.exitValue()).isZero();
+        } finally {
+            service.descendants().forEach(ProcessHandle::destroy);
+            service.destroy();
+            service.waitFor();
+        }
+    }
+
+    private static String readLog(Path log) {
+        try {
+            return Files.readString(log);
+        } catch (IOException unreadable) {
+            return unreadable.toString();
         }
     }
 
