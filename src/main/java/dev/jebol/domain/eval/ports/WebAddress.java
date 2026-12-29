@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 final class WebAddress {
 
     private static final char DELETE = 0x7F;
-    private static final Pattern SCHEME_AND_SERVER = Pattern.compile("(?i)^(https?):[/\\\\]*([^/\\\\?#]*)");
+    private static final Pattern SCHEME_AND_SERVER = Pattern.compile("(?i)^(https?|wss?):[/\\\\]*([^/\\\\?#]*)");
     private static final Pattern WRITTEN_PORT = Pattern.compile(":\\d+$");
 
     private WebAddress() {
@@ -22,7 +22,7 @@ final class WebAddress {
         }
         String server = read.group(2);
         String host = server.substring(server.lastIndexOf('@') + 1).toLowerCase(Locale.ROOT);
-        boolean isSecure = read.group(1).equalsIgnoreCase("https");
+        boolean isSecure = read.group(1).equalsIgnoreCase("https") || read.group(1).equalsIgnoreCase("wss");
         return UrlValue.of("tcp://" + host
                 + (WRITTEN_PORT.matcher(host).find() ? "" : isSecure ? ":443" : ":80"));
     }

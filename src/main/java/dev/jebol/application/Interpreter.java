@@ -128,6 +128,10 @@ public final class Interpreter implements AutoCloseable {
         declareApp(DeclaredApp.NONE);
         library.registerSchemes();
         evaluator.installHostsHttpActor();
+        this.ports.http().flatMap(HttpPort::webSockets).ifPresent(sockets -> {
+            library.registerWebSocketSchemes();
+            evaluator.installHostsWebSocketActors(sockets, boot.grantedServices());
+        });
         boot.grantOnly(bounds.grantedServices());
         evaluator.policies().letAskAtConsole(bounds.grantedServices().contains(HostService.CONSOLE));
         boot.markOnlyUnavailable(bounds.unavailableServices());

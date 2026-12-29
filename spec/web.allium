@@ -417,6 +417,29 @@ rule WhatEachKindOfDataSends {
 }
 
 ------------------------------------------------------------
+-- WebSocket connections in a browser
+------------------------------------------------------------
+
+rule AWebSocketOnAPageUsesTheBrowser {
+    when: a_script_opens_a_websocket(run, address)
+    requires: web in run.interpreter.bounds.granted_services
+
+    ensures: the_browser_opens_the_websocket_using_its_own_security_rules(address)
+    ensures: the_rebol_port_reports_connect_error_or_close_as_the_browser_reports_it(address)
+    ensures: a_write_sends_one_message_with_the_same_text_or_binary_kind(address)
+    ensures: a_read_gets_the_next_complete_message_with_its_kind_and_contents(address)
+    ensures: closing_the_port_closes_its_connection_and_stops_its_events(address)
+}
+
+rule AScriptsNetworkPolicyAlsoCoversWebSockets {
+    when: a_script_opens_a_websocket(run, address)
+    requires: the_scripts_network_policy_refuses(address)
+
+    ensures: the_browser_never_attempts_the_connection(address)
+    ensures: the_script_receives_a_security_error(address)
+}
+
+------------------------------------------------------------
 -- What an HTTP client believes of a server
 ------------------------------------------------------------
 

@@ -54,6 +54,10 @@ public interface HttpPort {
 
     Answer fetch(Request request);
 
+    default Optional<WebSocketPort> webSockets() {
+        return Optional.empty();
+    }
+
     final class Refused extends RuntimeException {
 
         private static final long serialVersionUID = 1L;

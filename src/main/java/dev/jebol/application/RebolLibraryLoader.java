@@ -104,6 +104,21 @@ final class RebolLibraryLoader {
         runBootStep(rebolFiles.schemes());
     }
 
+    void registerWebSocketSchemes() {
+        runStep.accept("""
+                do func [/local name] [
+                    foreach name [ws wss] [
+                        sys/make-scheme compose [
+                            name: (to lit-word! name)
+                            title: "WebSocket"
+                            spec: system/standard/port-spec-net
+                            awake: func [event] [true]
+                        ]
+                    ]
+                ]
+                """);
+    }
+
     void handOverToStart() {
         runBootStep(rebolFiles.handOverToStart());
         leaveBannerForStartToBuild();

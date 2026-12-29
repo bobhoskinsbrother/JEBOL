@@ -3,6 +3,7 @@ package dev.jebol.domain.eval;
 import dev.jebol.domain.host.*;
 import dev.jebol.domain.eval.ports.ActionSentToPort;
 import dev.jebol.domain.eval.ports.HttpSchemeActor;
+import dev.jebol.domain.eval.ports.WebSocketSchemeActor;
 import dev.jebol.domain.eval.security.PolicyEnforcement;
 import dev.jebol.domain.eval.watch.OpenBlock;
 import dev.jebol.domain.eval.watch.RunWatcher;
@@ -430,6 +431,13 @@ public final class Evaluator {
                         .setBeneathAnyProtection(new HttpSchemeActor(scheme, port));
             }
         });
+    }
+
+    public void installHostsWebSocketActors(WebSocketPort sockets, GrantedServices granted) {
+        for (String scheme : List.of("ws", "wss")) {
+            findSchemeNamed(scheme).orElseThrow().context().ownSlotFor("actor")
+                    .setBeneathAnyProtection(new WebSocketSchemeActor(sockets, granted));
+        }
     }
 
     private Optional<ObjectValue> findSchemeNamed(String name) {

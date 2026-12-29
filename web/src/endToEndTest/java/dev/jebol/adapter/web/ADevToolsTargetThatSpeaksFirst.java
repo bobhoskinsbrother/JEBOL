@@ -28,6 +28,7 @@ final class ADevToolsTargetThatSpeaksFirst implements AutoCloseable {
     private static final String EMPTY_ANSWER = """
             {"id":%s,"result":{}}""";
     private static final int FINAL_TEXT_FRAME = 0x81;
+    private static final int BINARY_OPCODE = 0x2;
     private static final int CLOSE_OPCODE = 0x8;
 
     private final ServerSocket listening;
@@ -79,9 +80,12 @@ final class ADevToolsTargetThatSpeaksFirst implements AutoCloseable {
     }
 
     private byte[] textFrame(String text) {
-        byte[] payload = text.getBytes(StandardCharsets.UTF_8);
+        return frame(FINAL_TEXT_FRAME, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private byte[] frame(int firstOctet, byte[] payload) {
         byte[] frame = new byte[payload.length + 2];
-        frame[0] = (byte) FINAL_TEXT_FRAME;
+        frame[0] = (byte) firstOctet;
         frame[1] = (byte) payload.length;
         System.arraycopy(payload, 0, frame, 2, payload.length);
         return frame;
@@ -100,6 +104,10 @@ final class ADevToolsTargetThatSpeaksFirst implements AutoCloseable {
             if (opcode == CLOSE_OPCODE) {
                 out.write(new byte[]{(byte) (0x80 | CLOSE_OPCODE), 0});
                 return;
+            }
+            if (opcode == BINARY_OPCODE) {
+                out.write(frame(0x80 | BINARY_OPCODE, payload));
+                continue;
             }
             Map<String, Object> asked = new Json().toType(new String(payload, StandardCharsets.UTF_8), Json.MAP_TYPE);
             out.write(textFrame(EMPTY_ANSWER.formatted(asked.get("id"))));

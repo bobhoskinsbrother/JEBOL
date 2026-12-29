@@ -1,6 +1,7 @@
 package dev.jebol.adapter.web;
 
 import dev.jebol.domain.host.HttpPort;
+import dev.jebol.domain.host.WebSocketPort;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.JSObject;
 import org.teavm.jso.core.JSPromise;
@@ -8,8 +9,14 @@ import org.teavm.jso.typedarrays.Int8Array;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 public final class WebHttp implements HttpPort {
+
+    @Override
+    public Optional<WebSocketPort> webSockets() {
+        return Optional.of(new BrowserWebSockets());
+    }
 
     private static final int WHEN_THE_SPEC_NAMES_NO_TIMEOUT = 30_000;
 

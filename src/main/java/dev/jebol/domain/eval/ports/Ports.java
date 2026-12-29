@@ -249,7 +249,7 @@ public final class Ports {
                     refuseToReachOutside();
             case "file", "dir" -> granted.require(HostService.FILES);
             case "tcp", "dns", "udp" -> granted.require(HostService.NETWORK);
-            case "http", "https" -> granted.require(HostService.WEB);
+            case "http", "https", "ws", "wss" -> granted.require(HostService.WEB);
             case "event" -> granted.require(HostService.WINDOWS);
             case "clipboard" -> granted.require(HostService.CLIPBOARD);
             case "midi" -> granted.require(HostService.MIDI);
