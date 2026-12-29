@@ -34,7 +34,8 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar open [--screen=window | --screen=web] [--port number] [folder]
                    java -jar jebol-devtools.jar service-request [arguments] [--rebol]
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
-                                                    [--port number] [--debug-port number [--with-editor]] [folder]
+                                                    [--port number] [--page-port number]
+                                                    [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
                                                      [--file name] [--name "one test"] [--results file] [folder]
                    java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
@@ -47,7 +48,8 @@ public final class DevtoolsCommand {
               new       write an app that runs, in a new or empty folder
               open      open the workbench on the local dev tools service
               service-request  use the name of a request, such as set-breakpoint main.reb 12 or get-changes
-              run        run the app and start it again as its files are saved: in a window, unless told where
+              run        run the app and start it again as its files are saved: in a window, or on a page over SSH
+              --page-port  choose the screen's port for run, from 0 to 65535
               test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
               ai         let an LLM work on the app, all of it or only what is named, or not; or say what is chosen
@@ -71,6 +73,7 @@ public final class DevtoolsCommand {
     private static final String IOS = "--ios";
     private static final String SCREEN = "--screen";
     private static final String PORT = "--port";
+    private static final String PAGE_PORT = "--page-port";
     private static final String DEBUG_PORT = "--debug-port";
     private static final String WITH_EDITOR = "--with-editor";
     private static final String DEVICE = "--device";
@@ -205,15 +208,20 @@ public final class DevtoolsCommand {
 
     private void runApp(List<String> words) {
         CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS, WITH_EDITOR),
-                Set.of(SCREEN, PORT, DEBUG_PORT, DEVICE));
-        PlaceToRun where = new PlaceToRun(given.has(WEB), given.has(ANDROID), given.has(IOS), given.valueOf(SCREEN),
+                Set.of(SCREEN, PORT, PAGE_PORT, DEBUG_PORT, DEVICE));
+        Optional<String> screen = given.valueOf(SCREEN);
+        if (!given.has(WEB) && !given.has(ANDROID) && !given.has(IOS)) {
+            screen = screen.or(() -> Optional.of(Workbench.defaultScreen()));
+        }
+        PlaceToRun where = new PlaceToRun(given.has(WEB), given.has(ANDROID), given.has(IOS), screen,
                 given.valueOf(PORT), given.valueOf(DEBUG_PORT), given.has(WITH_EDITOR), given.valueOf(DEVICE));
-        Workshop workshop = openWorkshop(given, false);
         Platform place = where.choose(false);
+        int pagePort = Workbench.pagePort(given.valueOf(PAGE_PORT), screen.orElse(""), PAGE_PORT);
+        Workshop workshop = openWorkshop(given, false);
         if (place == Platform.ANDROID || place == Platform.IOS) {
             Packaging.forPlatform(place).in(workshop).make();
         }
-        new AppRun(workshop, where).runUntilStopped();
+        new AppRun(workshop, where).runUntilStopped(pagePort);
     }
 
     private boolean testApp(List<String> words) {

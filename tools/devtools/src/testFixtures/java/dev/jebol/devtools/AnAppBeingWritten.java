@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -55,9 +56,15 @@ public final class AnAppBeingWritten implements AutoCloseable {
     }
 
     public void run(String... options) throws IOException {
+        run(Map.of(), options);
+    }
+
+    public void run(Map<String, String> environment, String... options) throws IOException {
         List<String> words = new ArrayList<>(running);
         words.addAll(List.of(options));
-        command = new ProcessBuilder(words).directory(directory.toFile()).redirectErrorStream(true).start();
+        ProcessBuilder starting = new ProcessBuilder(words).directory(directory.toFile()).redirectErrorStream(true);
+        starting.environment().putAll(environment);
+        command = starting.start();
         Thread.ofPlatform().daemon().start(() -> {
             command.inputReader(StandardCharsets.UTF_8).lines().forEach(said::add);
             said.add(THE_END_OF_THE_COMMAND);

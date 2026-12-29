@@ -57,12 +57,12 @@ class TheAppWritesTheDevtoolsCommandLineTest {
     }
 
     @Test
-    @DisplayName("a run in a window needs no option, and debugging asks for any free port")
-    void aWindowNeedsNoOption() {
+    @DisplayName("a run in a window selects the window explicitly, and debugging asks for any free port")
+    void selectsTheWindowWhenDebugging() {
         assertThat(app.answerTo("""
                 make-run-words make map! [folder %my-app place window device "" port "" debugged #(true)]
                 """)).isEqualTo("""
-                ["run" "--debug-port" "0" "my-app"]""");
+                ["run" "--screen=window" "--debug-port" "0" "my-app"]""");
     }
 
     @Test

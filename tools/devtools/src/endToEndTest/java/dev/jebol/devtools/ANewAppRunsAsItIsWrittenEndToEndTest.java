@@ -15,11 +15,15 @@ import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.io.BufferedReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -102,11 +106,43 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
                 print ["measured" pair? size-text make gob! [text: "Notes"]]
                 """);
 
-        app.run();
+        app.run(Map.of("SSH_CONNECTION", ""));
 
         app.waitForLine("measured true");
         app.stopAndSeeThatNothingIsLeft();
         assertThat(app.readTheRest()).noneMatch(line -> line.contains("status"));
+    }
+
+    @Test
+    @DisplayName("the tools jar runs an app from SSH on the chosen page port and tells the owner how to forward it")
+    void runsOnAnSshPage() throws Exception {
+        app.save("main.reb", """
+                Rebol []
+                view/options [label "First run"] [title: "Notes before a save"]
+                """);
+        int port;
+        try (ServerSocket freeOnLoopback = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+            port = freeOnLoopback.getLocalPort();
+        }
+
+        app.run(Map.of("SSH_CONNECTION", "192.0.2.10 61234 192.0.2.20 2202"),
+                "--page-port", Integer.toString(port));
+
+        String reloadAddress = app.waitForLine(line -> line.startsWith("http://127.0.0.1:"));
+        Matcher page = ADDRESS.matcher(app.waitForLine(line -> line.startsWith("Screen: a page at ")));
+        assertThat(page.find()).isTrue();
+        assertThat(URI.create(page.group()).getPort()).isEqualTo(port);
+        assertThat(URI.create(reloadAddress).getPort()).isNotEqualTo(port);
+        assertThat(app.waitForLine(line -> line.startsWith("ssh ")))
+                .contains("-L " + port + ":127.0.0.1:" + port + " -p 2202").endsWith("@192.0.2.20");
+        try (AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", page.group()).opensThePage()) {
+            operator.waitUntilTheTitleIs("Notes before a save");
+            app.save("main.reb", """
+                    Rebol []
+                    view/options [label "Second run"] [title: "Notes after a save"]
+                    """);
+            operator.waitUntilTheTitleIs("Notes after a save");
+        }
     }
 
     @Test

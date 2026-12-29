@@ -11,6 +11,7 @@ public final class AppRun {
 
     private static final String DEV_JAR = "jebol-dev.jar";
     private static final String WINDOW = "window";
+    private static final String PAGE = "web";
 
     private final Workshop workshop;
     private final PlaceToRun where;
@@ -21,13 +22,21 @@ public final class AppRun {
     }
 
     public void runUntilStopped() {
+        runUntilStopped(0);
+    }
+
+    void runUntilStopped(int pagePort) {
         Platform place = where.choose(workshop.release());
         Path run = workshop.work().resolve("run");
         AppDeclaration declaration = workshop.readDeclarationFor(place);
         Path jars = run.resolve("jars");
         gatherJars(declaration, jars);
-        List<String> command = new ArrayList<>(List.of(workshop.findJavaTool("java"),
-                "-Djebol.icon=" + declaration.icon(), "-jar", jars.resolve(DEV_JAR).toString()));
+        List<String> command = new ArrayList<>(List.of(workshop.findJavaTool("java"), "-Djebol.icon=" + declaration.icon()));
+        String screen = where.screen().orElse(WINDOW);
+        if (PAGE.equals(screen)) {
+            command.addAll(List.of("-Djebol.screen.port=" + pagePort, "-Djebol.screen.ssh=true"));
+        }
+        command.addAll(List.of("-jar", jars.resolve(DEV_JAR).toString()));
         where.port().ifPresent(port -> command.addAll(List.of("--port", port)));
         where.debugPort().ifPresent(port -> command.addAll(List.of("--debug-port", port,
                 "--note", OpenApp.noteIn(workshop.app()).toString())));
@@ -46,7 +55,7 @@ public final class AppRun {
                 if (where.withEditor()) {
                     command.add("--with-editor");
                 }
-                command.add("--screen=" + where.screen().orElse(WINDOW));
+                command.add("--screen=" + screen);
             }
         }
         command.add(workshop.app().toString());

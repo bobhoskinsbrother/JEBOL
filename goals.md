@@ -147,8 +147,9 @@ The order:
 2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in
    `jebol-devtools.jar` starts the service and opens the window, which that jar then carries.
    With no screen, `open` and `run` serve a page and print the `ssh` line to paste on the other
-   machine. The page's port can be chosen. A browser workbench can also take a service
-   WebSocket URL and connect to another machine, such as `coding-one` through Tailscale.
+   machine. Choose the page's port with `open --port` or `run --page-port`.
+   A browser workbench can also take a service WebSocket URL and connect to another
+   machine, such as `coding-one` through Tailscale.
    The service keeps its loopback listener and the proxy forwards the connection. Every
    request can be made from the jar as well, by
    its own name, as the owner works mostly over SSH: `java -jar jebol-devtools.jar

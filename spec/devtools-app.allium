@@ -1076,6 +1076,17 @@ rule AServiceRequestCanBeMadeFromTheTerminal {
     ensures: leaving_the_terminal_does_not_stop_the_service_or_its_apps()
 }
 
+rule AnAppRunFromSshCanBeSeenInABrowser {
+    when: RunCalledFromTerminal(folder, place, page_port)
+    requires: a_browser_was_requested(place) or default_screen_from_an_ssh_or_headless_terminal(place)
+
+    ensures: the_app_runs_on_the_machine_with_its_files(folder)
+    ensures: the_app_screen_listens_on_loopback_at_the_page_port(page_port)
+    ensures: the_terminal_prints_the_page_address_and_an_ssh_forward_for_that_port()
+    ensures: changes_reload_the_app_on_the_same_page(folder)
+    ensures: the_page_port_is_separate_from_the_reload_server_port()
+}
+
 rule ABrowserWorkbenchCanConnectToAnotherMachine {
     when: BrowserServiceChosen(workbench, address)
 
@@ -1233,6 +1244,7 @@ surface TheWindow {
         AppToolCalledThroughMcp(client, folder, tool)
         OpenCalledFromTerminal(folder, place, page_port)
         ServiceRequestCalledFromTerminal(folder, name, arguments, format)
+        RunCalledFromTerminal(folder, place, page_port)
         BrowserServiceChosen(workbench, address)
         BrowserServiceConnectionFailed(workbench, reason)
         BrowserServiceConnected(workbench, address)

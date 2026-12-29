@@ -1,15 +1,10 @@
 package dev.jebol.devtools;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.io.PrintStream;
-import java.net.InetAddress;
-import java.net.URI;
-import java.net.UnknownHostException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -25,7 +20,6 @@ public final class Workbench {
     private static final String IDENTITY = "dev.jebol.devtools";
     private static final String PAGE = "web";
     private static final String WINDOW = "window";
-    private static final String PAGE_ADDRESS_BEFORE = "Screen: a page at ";
     private static final Duration SERVICE_START = Duration.ofSeconds(25);
 
     private Workbench() {
@@ -77,7 +71,7 @@ public final class Workbench {
         if (!List.of(WINDOW, PAGE).contains(place)) {
             throw new PackagingRefused("choose --screen=window or --screen=web");
         }
-        int port = pagePort(askedPort, place);
+        int port = pagePort(askedPort, place, "--port");
         Optional<Path> app = folder.map(Path::toAbsolutePath).map(Path::normalize);
         app.filter(path -> !Files.isRegularFile(path.resolve("app.reb"))).ifPresent(path -> {
             throw new PackagingRefused("there is no app.reb in " + path);
@@ -96,12 +90,12 @@ public final class Workbench {
         }
     }
 
-    private static int pagePort(Optional<String> port, String screen) {
+    static int pagePort(Optional<String> port, String screen, String option) {
         if (port.isEmpty()) {
             return 0;
         }
         if (!PAGE.equals(screen)) {
-            throw new PackagingRefused("use --port with the browser workbench");
+            throw new PackagingRefused("use " + option + " with --screen=web");
         }
         try {
             int number = Integer.parseInt(port.get());
@@ -114,7 +108,7 @@ public final class Workbench {
         throw new PackagingRefused("the page port must be a number between 0 and 65535");
     }
 
-    private static String defaultScreen() {
+    static String defaultScreen() {
         Map<String, String> environment = System.getenv();
         if (!environment.getOrDefault("SSH_CONNECTION", "").isBlank()) {
             return PAGE;
@@ -160,7 +154,7 @@ public final class Workbench {
         List<String> command = new ArrayList<>();
         command.add(java);
         if (browserUsesPort) {
-            command.add("-Djebol.screen.port=" + port);
+            command.addAll(List.of("-Djebol.screen.port=" + port, "-Djebol.screen.ssh=true"));
         }
         command.addAll(List.of("-jar", runtime.resolve("jebol-full.jar").toString(),
                 "--packaged", IDENTITY, "--carried", app.toString(), "--icon", app.resolve("icon.png").toString(),
@@ -200,36 +194,14 @@ public final class Workbench {
         Process viewer = launching(command, runtime).start();
         Thread stopping = new Thread(viewer::destroy, "close the workbench");
         Runtime.getRuntime().addShutdownHook(stopping);
-        try (BufferedReader said = new BufferedReader(new InputStreamReader(viewer.getInputStream(), StandardCharsets.UTF_8))) {
-            for (String line = said.readLine(); line != null; line = said.readLine()) {
-                out.println(line);
-                if (line.startsWith(PAGE_ADDRESS_BEFORE)) {
-                    String address = line.substring(PAGE_ADDRESS_BEFORE.length()).split(" ", 2)[0];
-                    out.println(sshForwarding(URI.create(address).getPort()));
-                }
-            }
+        try (InputStream said = viewer.getInputStream()) {
+            said.transferTo(out);
             if (viewer.waitFor() != 0) {
                 throw new PackagingRefused("the workbench ended with status " + viewer.exitValue());
             }
         } finally {
             viewer.destroy();
             Runtime.getRuntime().removeShutdownHook(stopping);
-        }
-    }
-
-    private static String sshForwarding(int pagePort) {
-        String[] ssh = System.getenv().getOrDefault("SSH_CONNECTION", "").strip().split("\\s+");
-        String machine = ssh.length == 4 ? ssh[2] : machineName();
-        String sshPort = ssh.length == 4 && !ssh[3].equals("22") ? " -p " + ssh[3] : "";
-        return "ssh -L " + pagePort + ":127.0.0.1:" + pagePort + sshPort
-                + " " + System.getProperty("user.name") + "@" + machine;
-    }
-
-    private static String machineName() {
-        try {
-            return InetAddress.getLocalHost().getHostName();
-        } catch (UnknownHostException unnamed) {
-            return "this-machine";
         }
     }
 }

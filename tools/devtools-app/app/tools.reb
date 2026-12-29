@@ -96,7 +96,8 @@ make-new-words: func [asked [map!] /local words] [
 
 make-run-words: func [asked [map!] /local words] [
     words: copy ["run"]
-    switch asked/place [
+    switch any [asked/place 'window] [
+        window [append words "--screen=window"]
         page [append words "--screen=web"]
         browser [append words "--web"]
         android [append words "--android"]

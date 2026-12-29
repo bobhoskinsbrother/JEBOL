@@ -155,9 +155,11 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private Process openWorkbench(Path tools, Path app, int port) throws IOException {
-        return withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(),
+        ProcessBuilder starting = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(),
                 "open", "--screen=web", "--port", Integer.toString(port), app.toString()))
-                .directory(scratch.toFile()).redirectErrorStream(true).start();
+                .directory(scratch.toFile()).redirectErrorStream(true);
+        starting.environment().put("SSH_CONNECTION", "192.0.2.10 61234 192.0.2.20 2202");
+        return starting.start();
     }
 
     private static URI workbenchPage(Process opened) throws IOException {

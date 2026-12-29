@@ -36,6 +36,9 @@ enum PlaceOfApp {
     List<String> commandToRun(List<String> devtools, Path folder, Optional<String> device) {
         List<String> command = new ArrayList<>(devtools);
         command.addAll(List.of("run", "--debug-port", "0", runSwitch));
+        if (this == HERE) {
+            command.add("--screen=window");
+        }
         device.ifPresent(named -> command.addAll(List.of("--device", named)));
         command.add(folder.toString());
         return command;

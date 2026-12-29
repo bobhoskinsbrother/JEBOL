@@ -6,6 +6,8 @@ import dev.jebol.domain.host.HostPorts;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -25,22 +27,19 @@ public final class ServedPage implements AutoCloseable {
     }
 
     public static HostPorts attachTo(HostPorts ports, PrintStream out, boolean forScript) {
-        ServedPage page = serve(ports.carriedFiles(), Integer.getInteger("jebol.screen.port", ANY_AVAILABLE_PORT));
+        ServedPage page = serve(ports.carriedFiles());
         HostPorts attached = page.showScreenOf(ports);
         if (forScript) {
             page.announceTo(out);
             page.waitForBrowser(() -> false);
         } else {
-            out.println("Screen: a page at " + page.serving.address() + " -- open it, then VIEW.");
+            page.announceTo(out, " -- open it, then VIEW.");
         }
         return attached;
     }
 
     public static ServedPage serve(FilePort carriedFiles) {
-        return serve(carriedFiles, ANY_AVAILABLE_PORT);
-    }
-
-    private static ServedPage serve(FilePort carriedFiles, int port) {
+        int port = Integer.getInteger("jebol.screen.port", ANY_AVAILABLE_PORT);
         try {
             return new ServedPage(WebScreenServer.on(port, carriedFiles));
         } catch (IOException couldNotListen) {
@@ -50,7 +49,30 @@ public final class ServedPage implements AutoCloseable {
     }
 
     public void announceTo(PrintStream out) {
-        out.println("Screen: a page at " + serving.address() + " -- the script starts once it is open.");
+        announceTo(out, " -- the script starts once it is open.");
+    }
+
+    private void announceTo(PrintStream out, String hint) {
+        out.println("Screen: a page at " + serving.address() + hint);
+        if (Boolean.getBoolean("jebol.screen.ssh")) {
+            out.println(sshForwarding(serving.port()));
+        }
+    }
+
+    private static String sshForwarding(int pagePort) {
+        String[] ssh = System.getenv().getOrDefault("SSH_CONNECTION", "").strip().split("\\s+");
+        String machine = ssh.length == 4 ? ssh[2] : machineName();
+        String sshPort = ssh.length == 4 && !ssh[3].equals("22") ? " -p " + ssh[3] : "";
+        return "ssh -L " + pagePort + ":127.0.0.1:" + pagePort + sshPort
+                + " " + System.getProperty("user.name") + "@" + machine;
+    }
+
+    private static String machineName() {
+        try {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (UnknownHostException unnamed) {
+            return "this-machine";
+        }
     }
 
     public HostPorts showScreenOf(HostPorts ports) {
