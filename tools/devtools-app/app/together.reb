@@ -88,11 +88,15 @@ choose-for-llm: func [/local request] [
     request: either is-chosen 'let-llm [
         reduce ['allow-llm collect [foreach ability list-abilities [keep to word! ability]]]
     ] [copy [block-llm]]
-    unless send-command request [show-ai-settings]
+    unless send-command request [
+        either workbench/remote? [
+            show-ai-permissions workbench/ai-enabled? workbench/ai-abilities
+        ] [show-ai-settings]
+    ]
 ]
 
 show-ai-settings: func [/local file kept allowed] [
-    if workbench/browser? [exit]
+    if workbench/remote? [exit]
     file: workbench/folder
     kept: if file [
         file: file/:ai-settings
@@ -102,10 +106,16 @@ show-ai-settings: func [/local file kept allowed] [
     show-ai-permissions true? all [kept kept/on] allowed
 ]
 
-show-ai-permissions: func [enabled? allowed] [
+show-ai-permissions: func [enabled? allowed /local names] [
+    names: collect [foreach ability allowed [keep form ability]]
     set-face face-of 'let-llm enabled?
     repeat at length? ability-boxes [
-        set-face face-of ability-boxes/:at true? find allowed ability-words/:at
+        set-face face-of ability-boxes/:at true? find names ability-words/:at
+    ]
+    if workbench/remote? [
+        workbench/ai-enabled?: enabled?
+        workbench/ai-abilities: copy allowed
+        show-ai-setup enabled?
     ]
 ]
 

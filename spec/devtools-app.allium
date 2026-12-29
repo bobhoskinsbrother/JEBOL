@@ -356,6 +356,73 @@ rule ANewAppIsOpenedOnceWritten {
     ensures: FolderChosen(command.workbench, folder_written_by(command))
 }
 
+rule TheServiceBackedWorkbenchStartsAtStart {
+    when: WindowOpened(workbench)
+    requires: uses_the_service_connection(workbench)
+    requires: no_app_was_requested(workbench)
+
+    ensures: start_is_the_only_available_tab_until_an_app_is_open(workbench)
+    ensures: recent_apps_show_their_names_and_service_machine_folders(workbench)
+    ensures: the_start_tab_has_an_inline_form_for_a_new_app(workbench)
+    ensures: the_window_keeps_one_app_and_run_status_header_above_its_tabs(workbench)
+}
+
+rule TheStartFolderPickerUsesTheService {
+    when: StartFolderPickerOpened(workbench)
+
+    ensures: the_workbench_requests_directories_on_the_service_machine(workbench)
+    ensures: an_open_choice_asks_the_service_to_open_the_selected_folder(workbench)
+    ensures: a_new_app_folder_choice_only_fills_the_form(workbench)
+    ensures: cancelling_preserves_the_current_app_and_the_form(workbench)
+}
+
+rule TheStartFormCreatesAndOpensOneApp {
+    when: StartFormSubmitted(workbench)
+
+    ensures: a_missing_folder_or_platform_is_reported_in_the_form_without_creating_an_app(workbench)
+    ensures: only_one_create_request_can_be_pending(workbench)
+    ensures: an_app_created_successfully_is_opened_in_the_service(workbench)
+    ensures: once_open_the_start_tab_offers_build_it_with_ai_and_write_it_yourself(workbench)
+    ensures: a_refusal_keeps_the_entered_form_and_allows_a_retry(workbench)
+}
+
+rule TheAiTabShowsSetupAndActivity {
+    when: WorkbenchTabChosen(workbench, tab)
+    requires: is_the_build_with_ai_tab(tab)
+    requires: has_open_app(workbench)
+
+    ensures: one_switch_reflects_the_services_llm_permissions(workbench)
+    ensures: the_owner_can_copy_the_mcp_settings_and_a_first_request(workbench)
+    ensures: the_individual_permissions_are_folded_until_requested(workbench)
+    ensures: the_window_shows_activity_reported_by_the_service(workbench)
+    ensures: permission_changes_are_requested_from_the_service(workbench)
+}
+
+rule TheWorkbenchOffersChangesWhenThereAreChangedFiles {
+    when: SessionFilesReceived(workbench, files)
+
+    ensures: the_ai_activity_links_to_changes_only_when_files_have_changed(workbench, files)
+    ensures: the_changes_view_lists_only_files_reported_for_the_open_app(workbench, files)
+    ensures: an_empty_session_returns_the_workbench_to_source_if_changes_were_showing(workbench)
+}
+
+rule TheChangesLinkOpensReadOnlyDifferences {
+    when: ChangesLinkChosen(workbench)
+    requires: has_open_app(workbench)
+
+    ensures: code_and_debug_opens_on_the_session_changes(workbench)
+    ensures: changes_are_read_from_the_service_for_the_selected_file(workbench)
+    ensures: the_hunks_show_added_removed_and_unchanged_lines_with_their_line_numbers(workbench)
+    ensures: neither_the_app_files_nor_the_baseline_are_changed(workbench)
+}
+
+rule ASharedPauseShowsCodeAndDebug {
+    when: AppPausedInTheService(workbench)
+
+    ensures: the_code_and_debug_tab_is_selected(workbench)
+    ensures: the_file_with_the_paused_line_is_shown_instead_of_changes(workbench)
+}
+
 ------------------------------------------------------------
 -- What the commands need
 ------------------------------------------------------------
@@ -1265,6 +1332,12 @@ surface TheWindow {
         JavaHomeChosen(workbench, folder)
         WindowOpened(workbench)
         WindowClosed(workbench)
+        StartFolderPickerOpened(workbench)
+        StartFormSubmitted(workbench)
+        WorkbenchTabChosen(workbench, tab)
+        SessionFilesReceived(workbench, files)
+        ChangesLinkChosen(workbench)
+        AppPausedInTheService(workbench)
         FolderChosen(workbench, folder)
         EditorChosen(workbench, command)
         EditorRequested(workbench, path, line)

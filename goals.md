@@ -27,11 +27,9 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Mock up the workbench layout below.** Show the owner the screens for Start,
-   Build with AI, Code & debug, Changes, Test and Package before implementing the
-   layout. Deliver Start and Build with AI first, with a picker for folders on the
-   service machine. Then deliver Code & debug with Changes, followed by Test and
-   Package. The window asks the REBOL service for app operations.
+1. **Finish Code & debug and Package.** Complete the layouts below and use the
+   service-backed workbench in the installed app. Keep app operations in the
+   REBOL service.
 2. **Finish sharing the app between clients.** Remove the remaining discovery
    through `open.json` and `look-for-open-app` once the window, terminal and MCP
    use the same service for open apps. Connect editors to the app the service has
@@ -43,46 +41,23 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Workbench layout
 
-A line at the top never moves: the app, how it is doing, where to run it,
-Run and Stop. Below it are tabs, and only Start until an app is open.
-
 | Tab | What is there |
 | --- | --- |
-| Start | the apps opened before, Open, and New as a short form in the tab. Once made: "Build it with AI" or "Write it yourself" |
-| Build with AI | one switch; numbered steps to connect Claude Code, or settings to copy for another LLM; a first request to copy; what the LLM does as it does it, with a link to Changes. What it may do is folded away |
-| Code & debug | files, code with its syntax coloured, and output. Steps, calls and variables show only while the app is paused. A breakpoint's condition is asked for at its line. Changes shows what this session changed, file by file and line by line, whoever changed it, to read only |
-| Test | run, on each save, the results; one that failed leads to its line |
+| Code & debug | syntax-coloured code. Steps, calls and variables show only while the app is paused. A breakpoint's condition is asked for at its line. Show when the Changes session began |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 
-- **It moves for the user.** When the app pauses at a line, Code & debug is shown, whoever
-  paused it.
-- **Few buttons.** One real button a tab. Apps, files and tests are rows; where to run is a
-  drop-down; the LLM is a switch; breakpoints are dots beside the line numbers; resume, step
-  into, step over, step out and run to this line are icons and F-keys.
-- **Device and port** show only when where it runs needs them. An empty list says what
-  will be in it.
-- **It shows code and changes, and edits neither.** Open in my editor opens the file there, at
-  the line. From a browser its path is copied instead.
+- **Few buttons.** Where to run is a drop-down. Breakpoints are dots beside the
+  line numbers. Resume, step into, step over, step out and run to this line are
+  icons and F-keys.
+- **Open in my editor** opens the file at the line. From a browser its path is copied.
 - **Tabs are a style of JEBOL's own GUI,** so that every app has them. So are the
   drop-down, the switch and coloured code, where it has none.
-
-**How it looks.** Start, before anything is open:
-
-```
- JEBOL
- Your apps                                  New app
- +----------------------------------+       Name    [ My notes          ]
- | My notes       ~/apps/notes    > |       Folder  ~/apps/my-notes  change
- | Scoreboard     ~/apps/score    > |       For     (Mac)(Windows)(Linux)(Web)...
- | Open another folder...           |
- +----------------------------------+       [ Build it with AI ]   Write it myself
-```
 
 Code & debug, paused at a line:
 
 ```
  My notes v    * Paused at main.reb:12           Run in: Window v    Run  Stop
- Start   Build with AI   Code & debug   Test   Package
+ Start   Build with AI   Code & debug   Package
  Files  Changes 2                                | resume, over, into, out
  main.reb     10   save-note: func [text] [      | Calls      save-note
  lib/         11     file: join %notes/ now      |            on-click
@@ -106,8 +81,7 @@ Changes, in the same tab:
 - **One next step on every screen.** It is the only filled button. All else is quieter:
   rows, links and icons.
 - **Nothing empty.** A list with nothing in it says what will be there, and a part with
-  nothing to show is not shown. The right side of Code & debug goes when the app resumes, and
-  Changes is not there until something has changed.
+  nothing to show is not shown. The right side of Code & debug goes when the app resumes.
 - **It says how the app is doing,** always in the same place, with a coloured dot and a few
   words: running, paused, ended, or failed and why.
 - **It looks like jebol.dev:** its colours, the logo's O, and light or dark as the system is.

@@ -13,11 +13,11 @@
 
 <h1>The dev tools' window</h1>
 
-<p>An app that does everything <code>jebol-devtools.jar</code> does, and debugs. Start it from the <code>lib</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>, or double-click it there:</p>
+<p>Open the workbench with the dev tools' jar. It starts or joins the local service.</p>
 
-<pre class="language-bash">java -jar jebol-devtools-app-3.22.5.jar</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar open</pre>
 
-<p>It needs <code>jebol-devtools-3.22.5.jar</code> in the same folder, and a JDK, version 25 or later. It looks for a JDK where your system keeps them, and asks you for its folder if there is none.</p>
+<p>The jar comes in <a href="../builds/index.html#tools">JEBOL's zip with the tools</a> and needs JDK 25 or later. Give <code>open</code> an app folder to open it immediately. With no folder it shows <strong>Start</strong>.</p>
 
 <h2 id="browser-service">Connecting a browser workbench</h2>
 
@@ -29,16 +29,16 @@
 
 <h2 id="app">Opening an app</h2>
 
-<p><strong>New</strong> writes an app that already runs and opens it. Give a folder and tick the platforms. Without a title or an id, <a href="starting.html">they come from the folder's name</a>. <strong>Open</strong> takes a folder with an <code>app.reb</code> in it. The app you had open last is opened again next time.</p>
+<p>On <strong>Start</strong>, choose a recent app or use <strong>Open another folder</strong> to list folders on the service machine. To create an app, fill in <strong>New app</strong> and choose its platforms. When it opens, choose <strong>Build it with AI</strong> or <strong>Write it yourself</strong>.</p>
 
 <h2 id="running">Running it</h2>
 
-<p>Choose where, and press <strong>Run</strong>:</p>
+<p>Choose a destination under <strong>Run in</strong>, then press <strong>Run</strong>.</p>
 
 <table>
 <tbody>
 <tr><td>Window</td><td>in a window on this machine</td></tr>
-<tr><td>Page, run here</td><td>on this machine, shown on a page in your browser</td></tr>
+<tr><td>On a page</td><td>on the service machine, shown on a page in your browser</td></tr>
 <tr><td>Browser</td><td>in the browser, as the app's site would</td></tr>
 <tr><td>Android</td><td>on a phone or an emulator. <strong>Device</strong> says which, if there is more than one</td></tr>
 <tr><td>iOS simulator</td><td>on a Mac</td></tr>
@@ -71,13 +71,15 @@
 
 <h2 id="tests">Testing it</h2>
 
-<p>Choose <strong>Tests</strong> at the bottom, and press <strong>Run tests</strong>. <a href="../debugging/testing.html">The app's tests</a> run in the app that is open, or in one that is opened for them. Each is listed with how it went. Click one that failed to see its line. With <strong>On each save</strong> ticked, they run every time you save a script.</p>
+<p>Ask the LLM to run the app's tests with <code>test_app</code>, or <a href="../debugging/testing.html">run them from the terminal</a>. The results include individual failures.</p>
 
 <h2 id="ai">Working with an LLM</h2>
 
-<p>Choose <strong>AI</strong> at the bottom, and tick <strong>Allow AI</strong>. That writes the file with which <a href="../debugging/llm.html#connecting">Claude Code finds the tools</a>. The other ticks say what the LLM may do with this app: run it, debug it, run code, use its windows, run its tests and package it. A change counts at once.</p>
+<p>Open <strong>Build with AI</strong> and switch on <strong>Allow AI</strong>. Follow the connection steps, or copy the MCP settings and first request. Open <strong>What AI can do</strong> to choose the permissions for this app. A change counts at once.</p>
 
 <p>The list shows what the LLM does as it does it: the code it runs, the steps it takes in your app's windows, and how the tests went. When it stops the app at a line, the window shows that line, as it does for a breakpoint of your own.</p>
+
+<p>After a file changes, choose <strong>View changes</strong> to see what changed during this session. Choose a file to see its added and removed lines.</p>
 
 <h2 id="packaging">Packaging it</h2>
 

@@ -2,8 +2,18 @@ Rebol [title: "The browser workbench's connection and folder controls"]
 
 do %browser-connections.reb
 
-browser-layout: does [
-    compose/deep [
+browser-connection-controls: does [
+    [
+        group [
+            browser-service: info "No service is connected." options [size: 320x40]
+            toggle "Service URL" do [set-face face false open-browser-connection]
+        ]
+    ]
+]
+
+open-browser-connection: does [
+    if is-shown browser-connections/window [exit]
+    browser-connections/window: view/no-wait/options [
         group 1 [
             group [
                 label "Service URL"
@@ -13,8 +23,24 @@ browser-layout: does [
             connection-status: info "Enter the service's WebSocket URL."
             text "Connection history"
             service-history: recent-list do [choose-service value]
-            (lay-out-window)
         ]
+    ] [title: "Connect to a service"]
+    set-face face-of 'service-url browser-connections/active-address
+    show-service-history
+    focus face-of 'service-url
+]
+
+close-browser-connection: does [
+    if is-shown browser-connections/window [unview browser-connections/window]
+    browser-connections/window: none
+]
+
+browser-connection-face: func [name /local pane names] [
+    all [
+        browser-connections/window
+        pane: first browser-connections/window/data/faces
+        names: select pane 'names
+        select names name
     ]
 ]
 
@@ -34,7 +60,7 @@ clear-browser-app: does [
     workbench/folder: workbench/file: workbench/entry: workbench/line: workbench/paused: none
     workbench/call: workbench/value: workbench/answer: none
     workbench/running?: workbench/packaging?: workbench/files-changed?: false
-    workbench/opening?: false
+    workbench/opening?: workbench/creating?: workbench/created?: false
     testing/running?: testing/is-wanted-again: false
     debugger/connection: none
     debugger/is-stopped: false
@@ -45,11 +71,18 @@ clear-browser-app: does [
     service-folders/path: %/
     sharing/is-work-seen: false
     workbench/printed: copy/deep [""]
-    foreach name [recent files source calls values test-list llm-work] [show-list name []]
+    foreach name [files source calls values] [show-list name []]
+    update-start-apps
+    show-list 'llm-work ["AI activity will appear here."]
     foreach name [condition message new-value source-typed] [set-face face-of name ""]
     show-output
-    show-ai-permissions false copy []
+    show-changed-files copy []
+    show-ai-permissions false copy ability-words
     set-face face-of 'folder "No app is open"
+    workbench/page: 'start
+    mount-workbench-panel 'new-app-content workbench/parts/new-form
+    show-workbench-tabs
+    set-face face-of 'browser-service "No service is connected."
     tell-status "No service is connected."
 ]
 
@@ -70,67 +103,11 @@ connect-to-service: func [/local chosen opened] [
         focus face-of 'service-url
         exit
     ]
-    set-face face-of 'connection-status either browser-connections/remember chosen/1 chosen/2 [
+    browser-connections/active-address: chosen/1
+    set-face face-of 'browser-service either browser-connections/remember chosen/1 chosen/2 [
         "Connected"
     ] ["Connected. The browser could not save this address."]
-    show-service-history
+    close-browser-connection
     tell-status "Choose an app."
     owner-link/deliver :receive-message
-]
-
-service-folders: make object! [
-    path: %/
-    rows: copy []
-]
-
-list-service-folders: closure [/local folder dialog] [
-    folder: dirize to-rebol-file get-face in-dialog 'server-folder
-    dialog: workbench/dialog
-    send-request/then reduce ['list-dir folder] func [answer] [
-        if same? dialog workbench/dialog [show-service-folders folder first answer]
-    ]
-]
-
-show-service-folders: func [folder rows] [
-    service-folders/path: folder
-    service-folders/rows: collect [
-        foreach row rows [if dir? row/1 [keep/only row]]
-    ]
-    set-face/list in-dialog 'server-folders reduce [
-        'list collect [
-            foreach row service-folders/rows [keep either row/3 [row/3] [form row/1]]
-        ]
-        'value none
-    ]
-]
-
-choose-server-folder: func [row [integer! none!]] [
-    if row [
-        set-face in-dialog 'server-folder form join service-folders/path service-folders/rows/:row/1
-    ]
-]
-
-open-server-folder: does [
-    open-app dirize to-rebol-file get-face in-dialog 'server-folder
-]
-
-browse-service-folders: does [
-    if workbench/dialog [exit]
-    if owner-link/lost? [tell-user "Connect to a service first." exit]
-    workbench/dialog: view/no-wait/options [
-        group 1 [
-            label "Folder on the service machine"
-            group [
-                server-folder: field options [size: 420x38] do [list-service-folders]
-                button "List folders" do [list-service-folders]
-            ]
-            server-folders: file-list do [choose-server-folder value]
-            group [
-                button "Open" do [open-server-folder]
-                button "Cancel" do [close-dialog]
-            ]
-        ]
-    ] [title: "Open an app"]
-    set-face in-dialog 'server-folder form any [workbench/folder %/]
-    list-service-folders
 ]

@@ -2,6 +2,8 @@ Rebol [title: "The browser workbench's service addresses"]
 
 browser-connections: make object! [
     file: join system/options/data %devtools-connections.reb
+    window: none
+    active-address: copy ""
     addresses: copy []
     keys: make map! []
     path-char: complement charset "?#^M^/^- "

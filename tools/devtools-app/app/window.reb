@@ -9,7 +9,7 @@ do %together.reb
 do %tests.reb
 
 platform-names: ["Linux" "Mac" "Windows" "Web" "Android" "iOS"]
-place-names: ["In a window" "On a page" "In the browser" "On Android" "In iOS's simulator"]
+place-names: ["Window" "Page" "Browser" "Android" "iOS simulator"]
 places: [window page browser android ios]
 
 most-lines: 2000
@@ -28,6 +28,8 @@ workbench: make object! [
     files: copy []
     breakpoints: copy []
     opening?: false
+    creating?: false
+    created?: false
     paused: none
     client: none
     remote?: false
@@ -47,6 +49,17 @@ workbench: make object! [
     value: none
     is-open: false
     parts: make map! []
+    pages: make map! []
+    page: 'start
+    place: 'window
+    place-choice: 'window
+    run-port: copy ""
+    run-device: copy ""
+    ai-enabled?: false
+    ai-abilities: copy []
+    changed: copy []
+    change-file: none
+    change-request: none
     room: none
     size-left: none
 ]
@@ -55,7 +68,8 @@ ask-for-folder: func [title [string!]] [request-dir/title title]
 tell-user: func [text [string!]] [say text]
 
 face-of: func [name [word!] /local names found] [
-    foreach part values-of workbench/parts [
+    if all [workbench/browser? found: browser-connection-face name] [return found]
+    foreach part append values-of workbench/parts values-of workbench/pages [
         if all [names: select part 'names found: select names name] [return found]
     ]
     get-panel-var workbench/window name
@@ -154,12 +168,15 @@ receive-message: func [message /local rows] [
     switch message/1 [
         recent-apps [
             workbench/recent: message/2
-            rows: collect [foreach app message/2 [keep app/2]]
-            show-list 'recent rows
+            either workbench/remote? [update-start-apps] [
+                rows: collect [foreach app message/2 [keep app/2]]
+                show-list 'recent rows
+            ]
         ]
         current-app [
             if message/2 = 'none [exit]
             workbench/entry: message/6
+            if workbench/remote? [set-face face-of 'folder message/4]
             if strict-equal? workbench/folder message/2 [show-ai-settings exit]
             forget-stop
             sharing/is-stop-shown: sharing/is-pause-wanted: false
@@ -180,7 +197,7 @@ receive-message: func [message /local rows] [
             testing/running?: false
             testing/is-wanted-again: false
             clear testing/outcomes
-            show-list 'test-list []
+            unless workbench/remote? [show-list 'test-list []]
             if workbench/folder [
                 workbench/printed: copy/deep [""]
                 show-output
@@ -189,21 +206,34 @@ receive-message: func [message /local rows] [
             sharing/settings-seen: none
             clear sharing/work
             sharing/is-work-seen: false
-            show-list 'llm-work []
+            show-list 'llm-work either workbench/remote? [["AI activity will appear here."]] [[]]
             workbench/folder: message/2
             workbench/line: none
-            show-ai-settings
-            set-face face-of 'folder shorten-path to-local-file workbench/folder
+            either workbench/remote? [
+                show-changed-files copy []
+                show-ai-permissions false copy ability-words
+                show-workbench-tabs
+            ] [
+                show-ai-settings
+                set-face face-of 'folder shorten-path to-local-file workbench/folder
+            ]
         ]
         script-files [
             workbench/files: message/2
             show-list 'files collect [foreach file workbench/files [keep to string! file]]
         ]
+        changed-files [
+            if workbench/remote? [
+                show-changed-files either message/2 = 'since [message/4] [copy []]
+            ]
+        ]
         file-saved [workbench/files-changed?: true]
         breakpoints [workbench/breakpoints: message/2 show-source]
         llm-permissions [
-            either workbench/browser? [
-                show-ai-permissions block? message/2 any [all [block? message/2 message/2] []]
+            either workbench/remote? [
+                either block? message/2 [
+                    show-ai-permissions true message/2
+                ] [show-ai-permissions false copy ability-words]
             ] [show-ai-settings]
         ]
         llm-connected [add-work join message/3 " connected"]
@@ -214,11 +244,11 @@ receive-message: func [message /local rows] [
         packaging-started [workbench/packaging?: true tell-status "Packaging"]
         packaging-output-printed [say message/2]
         packaging-finished [workbench/packaging?: false]
-        tests-started test-passed test-failed tests-finished [show-test-event message]
+        tests-started test-passed test-failed tests-finished [unless workbench/remote? [show-test-event message]]
         service-stopped [
             tell-status message/3
             either workbench/browser? [
-                set-face face-of 'connection-status message/3
+                set-face face-of 'browser-service message/3
             ] [workbench/is-open: false]
         ]
     ]
@@ -255,7 +285,7 @@ ask-service: func [request /local number answer deadline] [
 ]
 
 open-app: func [folder [file!] /local result] [
-    if workbench/browser? [
+    if workbench/remote? [
         if workbench/opening? [return false]
         workbench/opening?: true
         tell-status "Opening the app..."
@@ -274,7 +304,13 @@ open-app: func [folder [file!] /local result] [
 ]
 
 finish-opening: func [answer] [
-    if workbench/browser? [close-dialog]
+    if workbench/remote? [
+        close-dialog
+        either workbench/created? [
+            workbench/created?: false
+            offer-created-app
+        ] [show-workbench-page 'code]
+    ]
     show-file find-entry
     tell-status "Ready"
     if workbench/paused [show-pause workbench/paused]
@@ -300,7 +336,7 @@ show-file: closure [file [file! none!] /local answer] [
         show-list 'source []
         exit
     ]
-    if workbench/browser? [
+    if workbench/remote? [
         send-request/then reduce ['read-file file] func [answer] [show-file-text file answer/2]
         exit
     ]
@@ -320,7 +356,7 @@ watch-files: does [
     unless workbench/remote? [service/watch-files]
     unless workbench/files-changed? [exit]
     workbench/files-changed?: false
-    if is-chosen 'test-on-save [start-tests]
+    if all [not workbench/remote? is-chosen 'test-on-save] [start-tests]
     show-file either find workbench/files workbench/file [workbench/file] [find-entry]
 ]
 
@@ -417,10 +453,20 @@ show-command-answer: func [answer /local pending name action] [
     name: pending/1
     remove/key workbench/pending answer/1
     if name = 'open-app [workbench/opening?: false]
+    if name = 'create-app [workbench/creating?: false]
     if all [not find [open-app create-app] name not strict-equal? pending/2 workbench/folder] [exit]
     workbench/answer: answer
     if answer/2 = 'failed [
-        if all [workbench/browser? name = 'open-app] [tell-status answer/4 exit]
+        if all [workbench/remote? name = 'get-changes] [
+            if answer/1 = workbench/change-request [set-face face-of 'change-lines answer/4]
+            exit
+        ]
+        if all [workbench/remote? find [open-app create-app allow-llm block-llm] name] [
+            if name = 'open-app [workbench/created?: false]
+            if find [allow-llm block-llm] name [show-ai-permissions workbench/ai-enabled? workbench/ai-abilities]
+            tell-status answer/4
+            exit
+        ]
         either name = 'run-tests [finish-tests answer/4] [
             unless find ["Stopped" "Restarted"] answer/4 [tell-user answer/4]
         ]
@@ -433,7 +479,10 @@ show-command-answer: func [answer /local pending name action] [
     ]
     switch name [
         list-calls [show-calls answer/3]
-        create-app [open-app answer/3]
+        create-app [
+            workbench/created?: workbench/remote?
+            open-app answer/3
+        ]
         run-tests [finish-tests none]
         package-app package-release [unless workbench/running? [tell-status "Done"]]
     ]
@@ -456,22 +505,26 @@ start-new: func [folder [file!] title [string! none!] id [string! none!] platfor
 ]
 
 chosen-place: func [/local at] [
+    if workbench/remote? [return workbench/place]
     repeat at length? places [
         if is-chosen pick [in-window on-page in-browser on-android on-ios] at [return places/:at]
     ]
     'window
 ]
 
-start-run: func [/local request device port] [
+start-run: func [/local request device port place] [
     unless has-app [exit]
     if sharing/joined [
         tell-user "The app is open already. Stop it first to run it another way."
         exit
     ]
-    request: reduce ['run-app 'place chosen-place]
-    device: trim copy get-face face-of 'device
+    place: chosen-place
+    request: reduce ['run-app 'place place]
+    device: either workbench/remote? [either find [android ios] place [workbench/run-device] [""]]
+        [trim copy get-face face-of 'device]
     unless empty? device [append request reduce ['device device]]
-    port: trim copy get-face face-of 'port
+    port: either workbench/remote? [either find [page browser] place [workbench/run-port] [""]]
+        [trim copy get-face face-of 'port]
     unless empty? port [
         unless parse port [some digits] [tell-user "Enter a port number." exit]
         append request reduce ['port to integer! port]
@@ -514,6 +567,10 @@ show-app-state: func [message] [
         starting [tell-status "Running: a save starts it again"]
         paused [
             workbench/paused: message
+            if workbench/remote? [
+                show-code-files
+                show-workbench-page 'code
+            ]
             unless workbench/opening? [show-pause message]
         ]
         ended failed [
@@ -748,6 +805,7 @@ debugger/when-refused: func [why] [say-line any [why "The debugger refused."]]
 
 list-sizes: [
     recent-list 300x60 300x60
+    app-list 400x110 520x110
     file-list 170x220 170x3000
     source-list 640x220 4000x3000
     call-list 280x120 280x3000
@@ -777,7 +835,7 @@ make-styles: does [
 ]
 
 lay-out-window: does [
-    [
+    compose/deep [
         group 2 [
             panel 1 [
                 title "The app"
@@ -806,53 +864,13 @@ lay-out-window: does [
                     run: button "Run" do [start-run]
                     stop: button "Stop" do [stop-command]
                 ]
-                title "Package"
-                group 3 [
-                    for-linux: check "Linux"
-                    for-mac: check "Mac"
-                    for-windows: check "Windows"
-                    for-web: check "Web"
-                    for-android: check "Android"
-                    for-ios: check "iOS"
-                    as-service: check "Service"
-                    as-release: check "Release"
-                ]
-                package: button "Package" do [start-package]
+                (lay-out-package)
             ] options [min-size: 340x100 max-size: 340x2000]
             group 1 [
-                group [
-                    go: button "Continue" do [go-on 'resume]
-                    pause: button "Pause" do [ask-to-pause]
-                    over: button "Step over" do [go-on 'step-over]
-                    into: button "Step into" do [go-on 'step-into]
-                    out: button "Step out" do [go-on 'step-out]
-        again: button "Restart" do [
-            either workbench/remote? [send-command [restart-app]] [debugger/start-again]
-        ]
-                ]
-                group 2 [
+                (lay-out-debug [group 2 [
                     status: info "Ready"
                     every-error: check "Stop at every error" do [choose-errors]
-                ]
-                group 2 [
-                    files: file-list do [choose-file value]
-                    source: source-list do [if value [click-line value]]
-                ]
-                group [
-                    label "Stop only if" options [valign: 'middle] condition: field
-                    label "Or print" options [valign: 'middle] message: field
-                    describe: button "Set" do [describe-line]
-                ]
-                group 2 [
-                    calls: call-list do [if value [choose-call value]]
-                    values: value-list do [choose-value value]
-                ]
-                group [
-                    new-value: field
-                    change: button "Change value" do [change-value]
-                    source-typed: field do [evaluate-typed]
-                    evaluate: button "Evaluate" do [evaluate-typed]
-                ]
+                ]])
                 group 3 [
                     on-output: radio "Output" on do [choose-part 'output-part]
                     on-tests: radio "Tests" do [choose-part 'tests-part]
@@ -862,6 +880,58 @@ lay-out-window: does [
                     group 1 [output: output-list]
                 ]
             ]
+        ]
+    ]
+]
+
+lay-out-package: does [
+    [
+        title "Package"
+        group 3 [
+            for-linux: check "Linux"
+            for-mac: check "Mac"
+            for-windows: check "Windows"
+            for-web: check "Web"
+            for-android: check "Android"
+            for-ios: check "iOS"
+            as-service: check "Service"
+            as-release: check "Release"
+        ]
+        package: button "Package" do [start-package]
+    ]
+]
+
+lay-out-debug: func [settings-line [block!]] [
+    compose [
+        group [
+            go: button "Continue" do [go-on 'resume]
+            pause: button "Pause" do [ask-to-pause]
+            over: button "Step over" do [go-on 'step-over]
+            into: button "Step into" do [go-on 'step-into]
+            out: button "Step out" do [go-on 'step-out]
+            again: button "Restart" do [
+                either workbench/remote? [send-command [restart-app]] [debugger/start-again]
+            ]
+        ]
+        (settings-line)
+        group 2 [
+            files: file-list do [choose-file value]
+            source: source-list do [if value [click-line value]]
+        ]
+        group [
+            label "Stop only if" options [valign: 'middle] condition: field
+            label "Or print" options [valign: 'middle] message: field
+            describe: button "Set" do [describe-line]
+        ]
+        group 2 [
+            calls: call-list do [if value [choose-call value]]
+            values: value-list do [choose-value value]
+        ]
+        group [
+            new-value: field
+            change: button "Change value" do [change-value]
+            source-typed: field do [evaluate-typed]
+            evaluate: button "Evaluate" do [evaluate-typed]
         ]
     ]
 ]
@@ -929,12 +999,12 @@ choose-file: func [number [integer! none!]] [
     if number [show-file pick workbench/files number]
 ]
 
-open-recent: func [number [integer! none!]] [
-    if number [open-app workbench/recent/:number/1]
+open-recent: func [number [integer! none!] /local app] [
+    if all [number app: pick workbench/recent number] [open-app app/1]
 ]
 
 ask-to-open: func [/local folder] [
-    if workbench/browser? [browse-service-folders exit]
+    if workbench/remote? [browse-service-folders exit]
     if folder: ask-for-folder "Which app?" [open-app folder]
 ]
 
@@ -1015,21 +1085,29 @@ open-window: func [given-tools [file! none!] /through folder [file! none!] /brow
         workbench/tools: find-tools given-tools
         workbench/java: find-java
     ]
-    workbench/window: view/no-wait/options either browser [browser-layout] [lay-out-window] [title: "JEBOL Devtools"]
+    if workbench/remote? [
+        do %service-folders.reb
+        do %workbench-layout.reb
+        do %workbench-changes.reb
+    ]
+    workbench/window: view/no-wait/options either workbench/remote? [
+        lay-out-workbench either browser [browser-connection-controls] [[]]
+    ] [lay-out-window] [title: "JEBOL Devtools"]
     workbench/is-open: true
-    make-parts
+    either workbench/remote? [make-workbench-pages] [make-parts]
     if browser [
         browser-connections/load-history
-        show-service-history
         clear-browser-app
-        focus face-of 'service-url
+        open-browser-connection
         exit
     ]
     show-ai-settings
     either workbench/remote? [
         owner-link/deliver :receive-message
     ] [workbench/client: service/connect "Window" 'all :receive-message]
-    either folder [open-app folder] [unless empty? workbench/recent [open-recent 1]]
+    either folder [open-app folder] [
+        unless any [workbench/remote? empty? workbench/recent] [open-recent 1]
+    ]
 ]
 
 take-turn: func ["Handles what has happened in the window, the command and the debugger."] [
@@ -1040,13 +1118,14 @@ take-turn: func ["Handles what has happened in the window, the command and the d
             either workbench/browser? [
                 owner-link/disconnect
                 clear-browser-app
-                set-face face-of 'connection-status "Disconnected. Connect again to continue."
+                set-face face-of 'browser-service "Disconnected. Connect again to continue."
             ] [tell-status "The dev tools' service is disconnected."]
         ]
     ] [wait [gui-event-port 0.1]]
     unless is-shown workbench/window [
         workbench/is-open: false
         debugger/in-view?: false
+        if workbench/browser? [close-browser-connection]
         either workbench/remote? [owner-link/disconnect] [service/disconnect workbench/client]
     ]
     unless is-shown workbench/dialog [workbench/dialog: none]
@@ -1055,7 +1134,7 @@ take-turn: func ["Handles what has happened in the window, the command and the d
         show-lasting-pause
         if 0:00:00.5 < difference now/precise workbench/looked-at [
             watch-files
-            unless workbench/browser? [watch-ai-settings]
+            unless workbench/remote? [watch-ai-settings]
             unless workbench/remote? [look-for-open-app]
             workbench/looked-at: now/precise
         ]

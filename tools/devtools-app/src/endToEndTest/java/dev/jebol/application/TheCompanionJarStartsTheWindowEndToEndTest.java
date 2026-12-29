@@ -57,6 +57,14 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     private static final String RECORD_SHOWN_TEXT = """
             () => {
                 window.shownText = new Map();
+                const clearRect = CanvasRenderingContext2D.prototype.clearRect;
+                CanvasRenderingContext2D.prototype.clearRect = function (x, y, width, height) {
+                    if (this.canvas.id === 'screen' && x === 0 && y === 0
+                            && width === this.canvas.width && height === this.canvas.height) {
+                        window.shownText.clear();
+                    }
+                    return clearRect.call(this, x, y, width, height);
+                };
                 const fillText = CanvasRenderingContext2D.prototype.fillText;
                 CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
                     if (this.canvas.id === 'screen') {
@@ -243,12 +251,25 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         waitForShownText(operator, "Service URL");
                         operator.types(address + key);
                         operator.pressesEnter();
-                        waitForShownText(operator, "Connected");
+                        waitForShownText(operator, "Choose an app.");
+                        waitForShownText(operator, "Your apps");
                         clickOnShownText(operator, "Notes");
                         waitForShownText(operator, "read from the service machine");
                         assertThat(owner.receive("[recent-apps ")).contains("Notes");
-                        clickOnShownText(operator, "Open...");
+                        clickOnShownText(operator, "Start");
+                        clickOnShownText(operator, "Open another folder");
                         waitForShownText(operator, "remote-documents/");
+                        clickOnShownText(operator, "Cancel");
+                        clickOnShownText(operator, "Build with AI");
+                        clickOnShownText(operator, "Allow AI");
+                        waitForShownText(operator, "Copy MCP settings");
+
+                        Files.writeString(app.resolve("main.reb"), """
+                                Rebol []
+                                print "a change made on the service machine"
+                                """);
+                        clickOnShownText(operator, "View changes");
+                        waitForShownText(operator, "+ print \"a change made on the service machine\"");
 
                         operator.browser().navigate().refresh();
                         waitForShownText(operator, address);
@@ -298,12 +319,14 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         List<?> offset = (List<?>) ((JavascriptExecutor) operator.browser()).executeScript("""
                 const screen = document.getElementById('screen');
                 const box = screen.getBoundingClientRect();
-                const [x, y] = window.shownText.get(arguments[0]);
+                const text = arguments[0];
+                const [x, y] = window.shownText.get(text) ??
+                    [...window.shownText.entries()].find(([label]) => label.startsWith(text))[1];
                 const left = Math.round(box.left + x * box.width / screen.width + 5);
                 const top = Math.round(box.top + y * box.height / screen.height);
-                return [left, top, document.elementFromPoint(left, top)?.id];
+                return [left, top, document.elementFromPoint(left, top)?.id, innerWidth, innerHeight, box.width, box.height];
                 """, text);
-        assertThat(offset.get(2)).as("what is above the text %s", text).isEqualTo("screen");
+        assertThat(offset.get(2)).as("what is above the text %s at %s", text, offset).isEqualTo("screen");
         new Actions(operator.browser()).moveToLocation(
                 ((Number) offset.getFirst()).intValue(), ((Number) offset.get(1)).intValue()).click().perform();
     }
