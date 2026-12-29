@@ -92,13 +92,18 @@ choose-for-llm: func [/local request] [
 ]
 
 show-ai-settings: func [/local file kept allowed] [
+    if workbench/browser? [exit]
     file: workbench/folder
     kept: if file [
         file: file/:ai-settings
         if exists? file [any [attempt [decode 'json read/string file] make map! [on #(false) allowed []]]]
     ]
     allowed: either kept [any [kept/allowed []]] [ability-words]
-    set-face face-of 'let-llm true? all [kept kept/on]
+    show-ai-permissions true? all [kept kept/on] allowed
+]
+
+show-ai-permissions: func [enabled? allowed] [
+    set-face face-of 'let-llm enabled?
     repeat at length? ability-boxes [
         set-face face-of ability-boxes/:at true? find allowed ability-words/:at
     ]

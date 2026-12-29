@@ -125,6 +125,21 @@ class TheServiceTalksToItsClientsTest implements WebSocket.Listener {
     }
 
     @Test
+    @DisplayName("a trusted browser origin is accepted with the owner key and refused with the LLM key")
+    void acceptsAnOwnerFromATrustedBrowser() {
+        app.answerTo("""
+                service-socket/browser-origins: ["https://workbench.example.org"]
+                """);
+        refuse(http.newWebSocketBuilder().header("Origin", "https://workbench.example.org"), "ViewerKey");
+        refuse(http.newWebSocketBuilder().header("Origin", "https://workbench.example.org"), "wrong");
+        connect(http.newWebSocketBuilder().header("Origin", "https://workbench.example.org"), "OwnerKey");
+        assertThat(received).contains("[permissions all]");
+        socket.sendText("[11 list-dir %./]", true).join();
+        pumpUntil(() -> received.stream().anyMatch(line -> line.startsWith("[11 ")));
+        assertThat(received).anyMatch(line -> line.startsWith("[11 succeeded "));
+    }
+
+    @Test
     @DisplayName("a failed upgrade never puts the service key in the access log")
     void keepsKeysOutOfLogs() throws Exception {
         app.answerTo("service-socket/server/extra/config/log-access: %traffic.txt");
@@ -147,7 +162,11 @@ class TheServiceTalksToItsClientsTest implements WebSocket.Listener {
     }
 
     private void connect(String key) {
-        CompletableFuture<WebSocket> opening = http.newWebSocketBuilder().buildAsync(URI.create(address + key), this);
+        connect(http.newWebSocketBuilder(), key);
+    }
+
+    private void connect(WebSocket.Builder client, String key) {
+        CompletableFuture<WebSocket> opening = client.buildAsync(URI.create(address + key), this);
         pumpUntil(opening::isDone);
         socket = opening.join();
         pumpUntil(() -> received.size() >= 4);

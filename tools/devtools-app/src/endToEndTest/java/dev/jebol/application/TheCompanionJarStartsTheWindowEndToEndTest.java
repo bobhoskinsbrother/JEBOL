@@ -1,12 +1,22 @@
 package dev.jebol.application;
 
+import dev.jebol.adapter.web.AnOperatorAtThePage;
+import dev.jebol.adapter.web.PageBrowsers;
+import dev.jebol.adapter.web.TheSuitesPageBrowsers;
 import dev.jebol.debug.dap.Message;
+import dev.jebol.devtools.AnAppBeingWritten;
+import dev.jebol.devtools.TheDevtoolsJar;
 import dev.jebol.devtools.llm.AnLlmsProgram;
 import dev.jebol.testing.RunsOn;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.bidi.module.Script;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -22,6 +32,7 @@ import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -43,6 +54,18 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
 
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
     private static final Pattern ADDRESS = Pattern.compile("http://[^ ]+");
+    private static final String RECORD_SHOWN_TEXT = """
+            () => {
+                window.shownText = new Map();
+                const fillText = CanvasRenderingContext2D.prototype.fillText;
+                CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+                    if (this.canvas.id === 'screen') {
+                        const point = this.getTransform().transformPoint(new DOMPoint(x, y));
+                        window.shownText.set(text, [point.x, point.y - 5]);
+                    }
+                    return fillText.call(this, text, x, y, ...rest);
+                };
+            }""";
 
     @TempDir
     Path scratch;
@@ -180,6 +203,109 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         if (!opened.waitFor(5, TimeUnit.SECONDS)) {
             opened.destroyForcibly().waitFor();
         }
+    }
+
+    @Test
+    @ExtendWith(TheSuitesPageBrowsers.class)
+    @DisplayName("the browser workbench opens a remote app and remembers only the service's address")
+    void connectsFromTheBrowser(PageBrowsers browsers) throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+        Files.writeString(app.resolve("main.reb"), """
+                Rebol []
+                print "read from the service machine"
+                """);
+        Files.createDirectory(app.resolve("remote-documents"));
+        try (AnAppBeingWritten browser = AnAppBeingWritten.withTheJar(scratch, copyBrowserWorkbench(),
+                new TheDevtoolsJar(tools))) {
+            browser.run("--web");
+            String page = browser.waitForLine(line -> line.startsWith("http://127.0.0.1:"));
+            useServiceFromThePage(browsers, page, app);
+        }
+    }
+
+    private void useServiceFromThePage(PageBrowsers browsers, String page, Path app) throws Exception {
+        ProcessBuilder starting = startCompanion("--service").redirectOutput(scratch.resolve("service.log").toFile());
+        URI site = URI.create(page);
+        starting.environment().put("JEBOL_WORKBENCH_ORIGINS", site.getScheme() + "://" + site.getRawAuthority());
+        Process service = starting.start();
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            String connection = Files.readString(connectionFile(service));
+            String address = "ws://127.0.0.1:" + Client.field(connection, "port", "\\d+") + "/";
+            String key = Client.field(connection, "owner", "[0-9A-Fa-f]{64}");
+            try (Client owner = new Client(http, connection, "owner")) {
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                try (AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", page).opensThePage()) {
+                    Script scripts = new Script(operator.browser());
+                    String recording = scripts.addPreloadScript(RECORD_SHOWN_TEXT);
+                    try {
+                        operator.browser().navigate().refresh();
+                        waitForShownText(operator, "Service URL");
+                        operator.types(address + key);
+                        operator.pressesEnter();
+                        waitForShownText(operator, "Connected");
+                        clickOnShownText(operator, "Notes");
+                        waitForShownText(operator, "read from the service machine");
+                        assertThat(owner.receive("[recent-apps ")).contains("Notes");
+                        clickOnShownText(operator, "Open...");
+                        waitForShownText(operator, "remote-documents/");
+
+                        operator.browser().navigate().refresh();
+                        waitForShownText(operator, address);
+                        clickOnShownText(operator, address);
+                        operator.pressesEnter();
+                        waitForShownText(operator, "Enter the owner key at the end of the service URL.");
+                    } finally {
+                        scripts.removePreloadScript(recording);
+                    }
+                }
+                assertThat(owner.ask(2, "stop-service")).isEqualTo("[2 succeeded]");
+                assertThat(service.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            }
+        } finally {
+            stopWorkbench(service);
+        }
+    }
+
+    private Path copyBrowserWorkbench() throws IOException {
+        Path browser = Files.createDirectory(scratch.resolve("browser workbench"));
+        try (Stream<Path> files = Files.list(Path.of(System.getProperty("jebol.browserWorkbench")))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Files.copy(file, browser.resolve(file.getFileName()));
+            }
+        }
+        return browser;
+    }
+
+    private static void waitForShownText(AnOperatorAtThePage operator, String text) {
+        new WebDriverWait(operator.browser(), Duration.ofSeconds(25)).withMessage(() ->
+                        "the page did not show " + text + ". It showed " + ((JavascriptExecutor) operator.browser()).executeScript("""
+                                return [...(window.shownText || new Map()).keys()].slice(-15)
+                                    .map(text => text.replace(/(wss?:\\/\\/[^/\\s]+)\\/.*/i, '$1/[path]'));
+                                """) + ". Output " + sanitizedPageText(operator.readOutput())
+                                + ". Errors " + sanitizedPageText(operator.readErrorOutput()))
+                .until(browser -> Boolean.TRUE.equals(((JavascriptExecutor) browser).executeScript("""
+                        return [...(window.shownText || new Map()).keys()].some(text => text.includes(arguments[0]));
+                        """, text)));
+    }
+
+    private static String sanitizedPageText(List<String> lines) {
+        return lines.toString().replaceAll("(wss?://[^/\\s]+)/[^\\s]+", "$1/[path]");
+    }
+
+    private static void clickOnShownText(AnOperatorAtThePage operator, String text) {
+        waitForShownText(operator, text);
+        List<?> offset = (List<?>) ((JavascriptExecutor) operator.browser()).executeScript("""
+                const screen = document.getElementById('screen');
+                const box = screen.getBoundingClientRect();
+                const [x, y] = window.shownText.get(arguments[0]);
+                const left = Math.round(box.left + x * box.width / screen.width + 5);
+                const top = Math.round(box.top + y * box.height / screen.height);
+                return [left, top, document.elementFromPoint(left, top)?.id];
+                """, text);
+        assertThat(offset.get(2)).as("what is above the text %s", text).isEqualTo("screen");
+        new Actions(operator.browser()).moveToLocation(
+                ((Number) offset.getFirst()).intValue(), ((Number) offset.get(1)).intValue()).click().perform();
     }
 
     @Test

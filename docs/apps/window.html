@@ -19,6 +19,14 @@
 
 <p>It needs <code>jebol-devtools-3.22.5.jar</code> in the same folder, and a JDK, version 25 or later. It looks for a JDK where your system keeps them, and asks you for its folder if there is none.</p>
 
+<h2 id="browser-service">Connecting a browser workbench</h2>
+
+<p>For a workbench site on a separate origin, set <code>JEBOL_WORKBENCH_ORIGINS</code> on the service machine before starting the service. Give the site’s origin, such as <code>https://workbench.example.org</code>. Include the port if the site uses one and separate multiple origins with spaces.</p>
+
+<p>In the browser workbench, paste the complete WebSocket address into <strong>Service URL</strong> and press <strong>Connect</strong>. The service's private <code>service/connection.reb</code> file contains its loopback port and the owner key. Through a Tailscale proxy the address can look like <code>wss://coding-one.example.ts.net/&lt;owner-key&gt;</code>. Use the owner key in the last path segment.</p>
+
+<p><strong>Connection history</strong> remembers successful addresses in this browser, most recent first. Select an address to fill the field. A new page asks you to enter the owner key again.</p>
+
 <h2 id="app">Opening an app</h2>
 
 <p><strong>New</strong> writes an app that already runs and opens it. Give a folder and tick the platforms. Without a title or an id, <a href="starting.html">they come from the folder's name</a>. <strong>Open</strong> takes a folder with an <code>app.reb</code> in it. The app you had open last is opened again next time.</p>

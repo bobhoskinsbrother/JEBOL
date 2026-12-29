@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":devtools"))
     "endToEndTestImplementation"(testFixtures(project(":devtools")))
     "endToEndTestImplementation"(jebol("jebol-debugger"))
+    "endToEndTestImplementation"(jebol("jebol-web-test-fixtures"))
     implementation(jebol("jebol-interpreter"))
     "testFixturesImplementation"(jebol("jebol-full"))
     listOf("functionalTest", "endToEndTest").forEach { suite ->
@@ -109,6 +110,29 @@ val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
     args("package", "--desktop", layout.buildDirectory.dir("installable").get().asFile.path)
 }
 
+val browserApp = tasks.register<Sync>("prepareBrowserWorkbench") {
+    from(appFolder) {
+        exclude("main.reb", "browser.reb", "build/**", "linux/**", "macos/**", "windows/**", ".gitignore")
+    }
+    from(appFolder.file("browser.reb")) {
+        rename { "main.reb" }
+    }
+    into(layout.buildDirectory.dir("browser-workbench"))
+    preserve {
+        include("build/**", "web/**")
+    }
+}
+
+tasks.register<JavaExec>("packageBrowserWorkbench") {
+    group = "build"
+    description = "Package the workbench as a site that connects directly to a dev tools service"
+    dependsOn(browserApp, ":devtools:devtoolsJar")
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
+    classpath = files(devtoolsJarFile)
+    mainClass = "dev.jebol.devtools.DevtoolsLauncher"
+    args("package", "--web", browserApp.get().destinationDir.absolutePath)
+}
+
 tasks.withType<Test>().configureEach {
     inputs.dir(appFolder).withPropertyName("app").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("jebol.devtoolsApp", appFolder.asFile.path)
@@ -122,8 +146,9 @@ fun Test.runsTheJars() {
 
 tasks.named<Test>("endToEndTests") {
     runsTheJars()
-    dependsOn(":installDist")
+    dependsOn(":installDist", browserApp)
     systemProperty("jebol.installedTools", tools.layout.buildDirectory.dir("install/jebol-tools").get().asFile.path)
+    systemProperty("jebol.browserWorkbench", browserApp.get().destinationDir.path)
 }
 
 tasks.register<Test>("windowTests") {

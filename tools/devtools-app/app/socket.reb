@@ -6,6 +6,11 @@ service-socket: make object! [
     server: none
     owner-path: none
     viewer-path: none
+    browser-origins: collect [
+        foreach origin split any [get-env "JEBOL_WORKBENCH_ORIGINS" ""] " " [
+            if any [find/match origin "https://" find/match origin "http://"] [keep origin]
+        ]
+    ]
     peers: copy []
     limit: 1048576
     watched: none
@@ -78,11 +83,19 @@ service-socket: make object! [
             listen: 127.0.0.1
             origins: []
             actor: [
-                on-header: func [ctx /local allowed? owner?] [
+                on-header: func [ctx /local allowed? owner? origin] [
                     allowed?: service-socket/accepts? ctx
                     owner?: strict-equal? service-socket/owner-path to string! ctx/inp/target/original
                     ctx/inp/target/original: "/"
                     either allowed? [
+                        if all [
+                            owner?
+                            origin: select ctx/inp/header 'Origin
+                            find/case service-socket/browser-origins origin
+                        ] [
+                            ctx/config: copy ctx/config
+                            ctx/config/origins: reduce [origin]
+                        ]
                         actor/ws-handshake ctx
                         if ctx/out/status = 101 [service-socket/join-client ctx owner?]
                     ] [

@@ -27,28 +27,16 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Connect from the browser.** Package the REBOL workbench as a browser app. Paste a
-   complete WebSocket address into **Service URL** and press **Connect**. Through
-   Tailscale it can be `wss://coding-one.<tailnet>.ts.net/<owner-key>`. The proxy forwards
-   the connection to the service's loopback listener. Use the host, port and path
-   as entered and verify the protocol version and owner permissions before sending
-   app requests. Show the connected machine's apps and folders. Explain a refused key,
-   unreachable host or wrong version beside the field. When the address changes,
-   disconnect the previous service and clear its app, files and pending requests.
-
-   **Connection history** keeps successful addresses once each, most recent first.
-   Choosing one fills the field. Keep keys in the open page's memory. A new page
-   asks for the key when it uses a saved address.
-2. **Mock up the workbench layout below.** Show the owner the screens for Start,
+1. **Mock up the workbench layout below.** Show the owner the screens for Start,
    Build with AI, Code & debug, Changes, Test and Package before implementing the
    layout. Deliver Start and Build with AI first, with a picker for folders on the
    service machine. Then deliver Code & debug with Changes, followed by Test and
    Package. The window asks the REBOL service for app operations.
-3. **Finish sharing the app between clients.** Remove the remaining discovery
+2. **Finish sharing the app between clients.** Remove the remaining discovery
    through `open.json` and `look-for-open-app` once the window, terminal and MCP
    use the same service for open apps. Connect editors to the app the service has
    open through the Debug Adapter Protocol. Keep the existing MCP tests passing.
-4. **Use it by hand.** Try Linux, Windows, an ARM Mac, the owner's Intel Mac and
+3. **Use it by hand.** Try Linux, Windows, an ARM Mac, the owner's Intel Mac and
    a browser over SSH. Cancel folder selection, press twice, choose the wrong folder
    and close partway through. Add a test that repeats each fault and fix it. The
    goal is done after a full pass finds no faults and the owner agrees.

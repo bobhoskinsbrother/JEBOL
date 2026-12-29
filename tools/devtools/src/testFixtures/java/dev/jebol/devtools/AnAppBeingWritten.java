@@ -20,7 +20,6 @@ public final class AnAppBeingWritten implements AutoCloseable {
 
     private static final String THE_END_OF_THE_COMMAND = "(the command ended)";
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-    private static final Path GRADLES_CLIENT = Path.of(System.getProperty("jebol.gradleClient"));
     private static final Duration PATIENCE = Duration.ofMinutes(2);
 
     private final Path scratch;
@@ -41,7 +40,8 @@ public final class AnAppBeingWritten implements AutoCloseable {
 
     public static AnAppBeingWritten fromTheExampleIn(Path scratch) {
         Path directory = TheExampleApp.copiedInto(scratch).directory();
-        return new AnAppBeingWritten(scratch, directory, List.of(JAVA, "-jar", GRADLES_CLIENT.toString(),
+        String gradleClient = System.getProperty("jebol.gradleClient");
+        return new AnAppBeingWritten(scratch, directory, List.of(JAVA, "-jar", gradleClient,
                 "-p", directory.toString(), "--no-daemon", "--console=plain", "runApp"));
     }
 

@@ -1,6 +1,10 @@
 Rebol [title: "The dev tools' window"]
 
-do %service.reb
+either all [value? 'browser-workbench? browser-workbench?] [
+    do %messages.reb
+    do %tools.reb
+    do %debug.reb
+] [do %service.reb]
 do %together.reb
 do %tests.reb
 
@@ -27,6 +31,7 @@ workbench: make object! [
     paused: none
     client: none
     remote?: false
+    browser?: false
     awaiting: make map! []
     request-number: 0
     answer: none
@@ -196,7 +201,11 @@ receive-message: func [message /local rows] [
         ]
         file-saved [workbench/files-changed?: true]
         breakpoints [workbench/breakpoints: message/2 show-source]
-        llm-permissions [show-ai-settings]
+        llm-permissions [
+            either workbench/browser? [
+                show-ai-permissions block? message/2 any [all [block? message/2 message/2] []]
+            ] [show-ai-settings]
+        ]
         llm-connected [add-work join message/3 " connected"]
         llm-disconnected [add-work join message/3 " disconnected"]
         action-performed [add-work message/5]
@@ -208,7 +217,9 @@ receive-message: func [message /local rows] [
         tests-started test-passed test-failed tests-finished [show-test-event message]
         service-stopped [
             tell-status message/3
-            workbench/is-open: false
+            either workbench/browser? [
+                set-face face-of 'connection-status message/3
+            ] [workbench/is-open: false]
         ]
     ]
 ]
@@ -244,14 +255,29 @@ ask-service: func [request /local number answer deadline] [
 ]
 
 open-app: func [folder [file!] /local result] [
+    if workbench/browser? [
+        if workbench/opening? [return false]
+        workbench/opening?: true
+        tell-status "Opening the app..."
+        unless send-request/then reduce ['open-app folder] :finish-opening [
+            workbench/opening?: false
+            return false
+        ]
+        return true
+    ]
     workbench/opening?: true
     result: ask-service reduce ['open-app dirize clean-path folder]
     workbench/opening?: false
     unless result [return false]
+    finish-opening result
+    true
+]
+
+finish-opening: func [answer] [
+    if workbench/browser? [close-dialog]
     show-file find-entry
     tell-status "Ready"
     if workbench/paused [show-pause workbench/paused]
-    true
 ]
 
 longest-path-shown: 30
@@ -266,7 +292,7 @@ find-entry: does [
     either find workbench/files workbench/entry [workbench/entry] [first workbench/files]
 ]
 
-show-file: func [file [file! none!] /local answer] [
+show-file: closure [file [file! none!] /local answer] [
     unless file [
         workbench/file: none
         workbench/line: none
@@ -274,10 +300,18 @@ show-file: func [file [file! none!] /local answer] [
         show-list 'source []
         exit
     ]
+    if workbench/browser? [
+        send-request/then reduce ['read-file file] func [answer] [show-file-text file answer/2]
+        exit
+    ]
     unless answer: ask-service reduce ['read-file file] [exit]
+    show-file-text file answer/2
+]
+
+show-file-text: func [file text] [
     if file <> workbench/file [workbench/line: none]
     workbench/file: file
-    workbench/source: split replace/all answer/2 "^-" "    " #"^/"
+    workbench/source: split replace/all text "^-" "    " #"^/"
     choose-row 'files index? find workbench/files file
     show-source
 ]
@@ -382,9 +416,11 @@ show-command-answer: func [answer /local pending name action] [
     pending: select workbench/pending answer/1
     name: pending/1
     remove/key workbench/pending answer/1
-    if all [name <> 'create-app not strict-equal? pending/2 workbench/folder] [exit]
+    if name = 'open-app [workbench/opening?: false]
+    if all [not find [open-app create-app] name not strict-equal? pending/2 workbench/folder] [exit]
     workbench/answer: answer
     if answer/2 = 'failed [
+        if all [workbench/browser? name = 'open-app] [tell-status answer/4 exit]
         either name = 'run-tests [finish-tests answer/4] [
             unless find ["Stopped" "Restarted"] answer/4 [tell-user answer/4]
         ]
@@ -898,6 +934,7 @@ open-recent: func [number [integer! none!]] [
 ]
 
 ask-to-open: func [/local folder] [
+    if workbench/browser? [browse-service-folders exit]
     if folder: ask-for-folder "Which app?" [open-app folder]
 ]
 
@@ -936,6 +973,7 @@ close-dialog: does [
 ]
 
 choose-new-place: func [/local folder] [
+    if workbench/browser? [focus in-dialog 'new-place exit]
     if folder: ask-for-folder "Where is the new app to be written?" [
         set-face in-dialog 'new-place to-local-file folder
     ]
@@ -966,15 +1004,28 @@ is-shown: func [window [gob! none!]] [
     true? all [window find system/view/screen-gob window]
 ]
 
-open-window: func [given-tools [file! none!] /through folder [file! none!]] [
+open-window: func [given-tools [file! none!] /through folder [file! none!] /browser] [
     make-styles
-    workbench/tools: find-tools given-tools
-    workbench/java: find-java
-    workbench/window: view/no-wait/options lay-out-window [title: "JEBOL Devtools"]
+    workbench/browser?: true? browser
+    workbench/remote?: true? any [through browser]
+    either browser [
+        do %owner-link.reb
+        do %browser-controls.reb
+    ] [
+        workbench/tools: find-tools given-tools
+        workbench/java: find-java
+    ]
+    workbench/window: view/no-wait/options either browser [browser-layout] [lay-out-window] [title: "JEBOL Devtools"]
     workbench/is-open: true
     make-parts
+    if browser [
+        browser-connections/load-history
+        show-service-history
+        clear-browser-app
+        focus face-of 'service-url
+        exit
+    ]
     show-ai-settings
-    workbench/remote?: true? through
     either workbench/remote? [
         owner-link/deliver :receive-message
     ] [workbench/client: service/connect "Window" 'all :receive-message]
@@ -985,7 +1036,13 @@ take-turn: func ["Handles what has happened in the window, the command and the d
     either all [workbench/remote? owner-link/socket] [
         wait [gui-event-port owner-link/socket 0.1]
         owner-link/deliver :receive-message
-        if owner-link/lost? [tell-status "The dev tools' service is disconnected."]
+        if owner-link/lost? [
+            either workbench/browser? [
+                owner-link/disconnect
+                clear-browser-app
+                set-face face-of 'connection-status "Disconnected. Connect again to continue."
+            ] [tell-status "The dev tools' service is disconnected."]
+        ]
     ] [wait [gui-event-port 0.1]]
     unless is-shown workbench/window [
         workbench/is-open: false
@@ -998,7 +1055,7 @@ take-turn: func ["Handles what has happened in the window, the command and the d
         show-lasting-pause
         if 0:00:00.5 < difference now/precise workbench/looked-at [
             watch-files
-            watch-ai-settings
+            unless workbench/browser? [watch-ai-settings]
             unless workbench/remote? [look-for-open-app]
             workbench/looked-at: now/precise
         ]

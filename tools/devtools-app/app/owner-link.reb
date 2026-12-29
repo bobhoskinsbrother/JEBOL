@@ -9,28 +9,42 @@ owner-link: make object! [
     usual-wait: 0:00:10
     hex: charset "0123456789abcdefABCDEF"
 
-    connect: func [/local kept number key deadline first-message] [
+    local-address: func [/local kept number key] [
         unless all [
             kept: attempt [transcode read join own-folder %service/connection.reb]
             parse kept ['port set number integer! 'owner set key string! 'llm string!]
             number > 0 number <= 65535
             parse key [64 hex]
         ] [return "Cannot read the dev tools' service connection file."]
-        if error? try [
-            socket: open to url! ajoin ["ws://127.0.0.1:" number "/" key]
-        ] [return "Cannot connect to the dev tools' service."]
+        to url! ajoin ["ws://127.0.0.1:" number "/" key]
+    ]
+
+    connect: func [/at address [url!] /local deadline version permissions] [
+        disconnect
+        address: either at [address] [local-address]
+        if string? address [return address]
+        lost?: false
+        if error? try [socket: open address] [return "Cannot reach the service. Check the URL and owner key."]
         attach socket
         deadline: now/precise + usual-wait
         while [all [empty? heard not lost? now/precise < deadline]] [wait [socket 0.05]]
-        first-message: take heard
+        unless version: take heard [
+            disconnect
+            return "Cannot reach the service. Check the URL and owner key."
+        ]
         unless all [
-            block? first-message
-            messages/is-event first-message
-            first-message/1 = 'service-version
-            first-message/5 = messages/version
+            messages/is-event version
+            version/1 = 'service-version
+            version/5 = messages/version
         ] [
             disconnect
             return "The dev tools' service did not answer with a compatible message version."
+        ]
+        while [all [empty? heard not lost? now/precise < deadline]] [wait [socket 0.05]]
+        permissions: take heard
+        unless permissions = [permissions all] [
+            disconnect
+            return "The service requires an owner key."
         ]
         true
     ]
@@ -38,6 +52,7 @@ owner-link: make object! [
     attach: closure [port /local awake] [
         awake: :port/awake
         port/awake: func [event /local message] [
+            unless same? port owner-link/socket [return true]
             if find [close error] event/type [owner-link/lost?: true return true]
             if :awake [awake event]
             if find [connect read] event/type [
@@ -54,6 +69,7 @@ owner-link: make object! [
     disconnect: does [
         if socket [attempt [close socket]]
         socket: none
+        clear heard
         lost?: true
     ]
 

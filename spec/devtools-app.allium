@@ -118,7 +118,7 @@ rule AnotherServiceCannotReplaceTheConnectionFile {
 
 rule AServiceAcceptsOnlyLocalAuthorisedConnections {
     when: ConnectionRequested(workbench, path, origin)
-    requires: local_request_with_matching_origin_or_no_origin(origin)
+    requires: local_request_with_matching_origin_or_no_origin(origin) or local_request_with_trusted_browser_origin_and_owner_key(origin, path)
     requires: exactly_matches_one_service_key(path)
 
     ensures: the_key_selects_owner_or_restricted_permissions(workbench, path)
@@ -128,9 +128,9 @@ rule AServiceAcceptsOnlyLocalAuthorisedConnections {
     ensures: each_answer_or_event_is_one_text_message(workbench)
 }
 
-rule TheHandshakeRefusesUnknownKeysAndOtherOrigins {
+rule TheHandshakeRefusesUnknownKeysAndUntrustedOrigins {
     when: ConnectionRequested(workbench, path, origin)
-    requires: not local_request_with_matching_origin_or_no_origin(origin) or not exactly_matches_one_service_key(path)
+    requires: not exactly_matches_one_service_key(path) or not (local_request_with_matching_origin_or_no_origin(origin) or local_request_with_trusted_browser_origin_and_owner_key(origin, path))
 
     ensures: the_connection_is_refused_before_upgrade(workbench)
     ensures: no_client_is_created_and_no_app_information_is_sent(workbench)
@@ -1094,6 +1094,7 @@ rule ABrowserWorkbenchCanConnectToAnotherMachine {
     ensures: the_field_accepts_a_full_ws_or_wss_url_including_the_owner_key_as_its_last_path_segment(address)
     ensures: the_browser_uses_that_host_port_and_path_for_its_websocket(address)
     ensures: a_wss_url_can_be_forwarded_to_the_services_loopback_listener_by_a_tailnet_proxy(address)
+    ensures: the_owner_can_configure_the_exact_origins_of_browser_workbenches()
     ensures: the_workbench_checks_the_service_version_and_owner_permissions_before_opening_an_app()
     ensures: the_workbench_shows_the_connected_machines_recent_apps_and_lists_that_machines_folders()
     ensures: the_owner_key_stays_only_in_the_connection_and_the_open_pages_memory()
