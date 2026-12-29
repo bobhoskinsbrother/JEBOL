@@ -165,6 +165,10 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     from(unpacked.dir("ios/full")) { into("runtime/ios") }
     from(unpacked.dir("ios/core")) { into("runtime/ios-core") }
     from(unpacked.dir("manual")) { into("manual") }
+    from(tools.file("devtools-app/app")) {
+        exclude("build/**", "linux/**", "macos/**", "windows/**", ".gitignore")
+        into("workbench")
+    }
     doLast {
         val root = destinationDir
         val listed = root.walkTopDown().filter { it.isFile && it.name != "carried.txt" }

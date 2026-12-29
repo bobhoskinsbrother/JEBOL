@@ -25,7 +25,7 @@ public final class ServedPage implements AutoCloseable {
     }
 
     public static HostPorts attachTo(HostPorts ports, PrintStream out, boolean forScript) {
-        ServedPage page = serve(ports.carriedFiles());
+        ServedPage page = serve(ports.carriedFiles(), Integer.getInteger("jebol.screen.port", ANY_AVAILABLE_PORT));
         HostPorts attached = page.showScreenOf(ports);
         if (forScript) {
             page.announceTo(out);
@@ -37,8 +37,12 @@ public final class ServedPage implements AutoCloseable {
     }
 
     public static ServedPage serve(FilePort carriedFiles) {
+        return serve(carriedFiles, ANY_AVAILABLE_PORT);
+    }
+
+    private static ServedPage serve(FilePort carriedFiles, int port) {
         try {
-            return new ServedPage(WebScreenServer.on(ANY_AVAILABLE_PORT, carriedFiles));
+            return new ServedPage(WebScreenServer.on(port, carriedFiles));
         } catch (IOException couldNotListen) {
             throw new IllegalStateException(
                     "the page could not be served: " + couldNotListen.getMessage(), couldNotListen);

@@ -1,6 +1,7 @@
 package dev.jebol.devtools.llm;
 
 import dev.jebol.debug.dap.Message;
+import dev.jebol.devtools.Workbench;
 import dev.jebol.domain.read.Transcoder;
 import dev.jebol.domain.value.AnyBlockValue;
 import dev.jebol.domain.value.BinaryValue;
@@ -53,22 +54,6 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         }
     }
 
-    private static Path connectionFile() {
-        String system = System.getProperty("os.name");
-        String home = Optional.ofNullable(System.getenv("HOME")).filter(value -> !value.isEmpty())
-                .orElse(System.getProperty("user.home"));
-        Path data;
-        if (system.startsWith("Windows")) {
-            data = Path.of(System.getenv().getOrDefault("APPDATA", home + "/AppData/Roaming"));
-        } else if (system.startsWith("Mac")) {
-            data = Path.of(home, "Library", "Application Support");
-        } else {
-            data = Optional.ofNullable(System.getenv("XDG_DATA_HOME")).filter(value -> value.startsWith("/"))
-                    .map(Path::of).orElseGet(() -> Path.of(home, ".local", "share"));
-        }
-        return data.resolve("dev.jebol.devtools/service/connection.reb");
-    }
-
     private static URI readAddress(Path file) {
         try {
             List<Value> fields = read(Files.readString(file));
@@ -85,7 +70,7 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
     }
 
     static Optional<LocalService> connect(Path app) {
-        Path file = connectionFile();
+        Path file = Workbench.connectionFile();
         if (!Files.isRegularFile(app.resolve("app.reb")) || Files.notExists(file)) {
             return Optional.empty();
         }

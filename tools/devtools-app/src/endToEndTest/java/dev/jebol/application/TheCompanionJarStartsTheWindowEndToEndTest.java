@@ -9,6 +9,10 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -86,6 +90,94 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 .filter(child -> child.info().command().map(Path::of).map(Path::getFileName).map(Path::toString)
                         .filter(name -> name.startsWith("java")).isPresent())
                 .findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("the tools jar alone opens two workbenches on one service and prints how to reach each page over SSH")
+    void opensFromTheToolsJar() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+        Files.writeString(app.resolve("main.reb"), """
+                Rebol []
+                print "ready for both workbenches"
+                forever [wait 0.1]
+                """);
+        Process first = openWorkbench(tools, app, 0);
+        Process second = null;
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            URI firstPage = workbenchPage(first);
+            assertThat(http.send(HttpRequest.newBuilder(firstPage).build(), HttpResponse.BodyHandlers.ofString())
+                    .statusCode()).isEqualTo(200);
+            Path file = connectionFile(first);
+            String connection = Files.readString(file);
+            try (InputStream firstPaint = watchPage(http, firstPage);
+                 Client owner = new Client(http, connection, "owner")) {
+                assertThat(firstPaint.read()).isEqualTo(':');
+                String recent = owner.receive("[recent-apps ");
+                if (!recent.contains("Notes")) {
+                    recent = owner.receive("[recent-apps ");
+                }
+                assertThat(recent).contains("Notes");
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                assertThat(owner.ask(2, """
+                        run-app until-output "ready for both workbenches" timeout 30"""))
+                        .contains("succeeded", "ready for both workbenches");
+                int port;
+                try (ServerSocket freeOnLoopback = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+                    port = freeOnLoopback.getLocalPort();
+                }
+                second = openWorkbench(tools, app, port);
+                URI secondPage = workbenchPage(second);
+                assertThat(secondPage.getPort()).isEqualTo(port);
+                assertThat(secondPage.getPort()).isNotEqualTo(firstPage.getPort());
+                assertThat(http.send(HttpRequest.newBuilder(secondPage).build(), HttpResponse.BodyHandlers.ofString())
+                        .statusCode()).isEqualTo(200);
+                try (InputStream secondPaint = watchPage(http, secondPage)) {
+                    assertThat(secondPaint.read()).isEqualTo(':');
+                    assertThat(owner.receive("[recent-apps ")).contains("Notes");
+                    HttpRequest closeFirst = HttpRequest.newBuilder(firstPage.resolve("event"))
+                            .POST(HttpRequest.BodyPublishers.ofString("""
+                                    {"type":"close"}""")).build();
+                    assertThat(http.send(closeFirst, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(204);
+                    assertThat(first.waitFor(10, TimeUnit.SECONDS)).isTrue();
+                    assertThat(first.exitValue()).isZero();
+                    assertThat(Files.readString(file).equals(connection)).as("both pages use one service").isTrue();
+                    assertThat(owner.ask(3, "get-app-status")).contains("succeeded app-state [running");
+                    assertThat(owner.ask(4, "stop-service")).isEqualTo("[4 succeeded]");
+                }
+            }
+        } finally {
+            if (second != null) {
+                stopWorkbench(second);
+            }
+            stopWorkbench(first);
+        }
+    }
+
+    private Process openWorkbench(Path tools, Path app, int port) throws IOException {
+        return withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(),
+                "open", "--screen=web", "--port", Integer.toString(port), app.toString()))
+                .directory(scratch.toFile()).redirectErrorStream(true).start();
+    }
+
+    private static URI workbenchPage(Process opened) throws IOException {
+        BufferedReader said = new BufferedReader(new InputStreamReader(opened.getInputStream(), StandardCharsets.UTF_8));
+        URI page = URI.create(readAddress(said));
+        assertThat(said.readLine()).contains("ssh", "-L " + page.getPort() + ":127.0.0.1:" + page.getPort());
+        return page;
+    }
+
+    private static InputStream watchPage(HttpClient http, URI page) throws IOException, InterruptedException {
+        return http.send(HttpRequest.newBuilder(page.resolve("paint")).build(), HttpResponse.BodyHandlers.ofInputStream())
+                .body();
+    }
+
+    private static void stopWorkbench(Process opened) throws InterruptedException {
+        opened.descendants().forEach(ProcessHandle::destroy);
+        opened.destroy();
+        if (!opened.waitFor(5, TimeUnit.SECONDS)) {
+            opened.destroyForcibly().waitFor();
+        }
     }
 
     private Path createNotes(Path tools, Path log) throws IOException, InterruptedException {

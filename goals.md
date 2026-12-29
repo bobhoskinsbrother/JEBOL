@@ -147,11 +147,27 @@ The order:
 2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in
    `jebol-devtools.jar` starts the service and opens the window, which that jar then carries.
    With no screen, `open` and `run` serve a page and print the `ssh` line to paste on the other
-   machine. The page's port can be chosen. Every request can be made from the jar as well, by
+   machine. The page's port can be chosen. A browser workbench can also take a service
+   WebSocket URL and connect to another machine, such as `coding-one` through Tailscale.
+   The service keeps its loopback listener and the proxy forwards the connection. Every
+   request can be made from the jar as well, by
    its own name, as the owner works mostly over SSH: `java -jar jebol-devtools.jar
    set-breakpoint main.reb 12`, then `step-over`, `list-variables 1` or `get-changes`. It asks
    the service that is running, starts one if there is none, and prints the answer to be read,
    or as REBOL for a script to use. `new`, `run`, `test` and `package` stay as they are.
+
+   In the browser workbench, paste the full WebSocket address into **Service URL** and
+   press **Connect**. For a service reached over Tailscale, the address can be
+   `wss://coding-one.<tailnet>.ts.net/<owner-key>`. The host, port and path go to the
+   WebSocket as entered. A successful connection shows the remote machine's apps and
+   folders. A refused key, unreachable host or different protocol version is reported
+   beside the field so the address can be corrected. Changing the address disconnects
+   the previous service and clears its files and pending requests from the page.
+
+   **Connection history** keeps the addresses that successfully connected in this
+   browser, most recent first. Choosing one fills the Service URL field. The key stays
+   in the open page's memory for that address. When a new page uses a saved address,
+   it asks for the key.
 3. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
    browser's would show the wrong machine's folders.
 4. Code & debug, with Changes.

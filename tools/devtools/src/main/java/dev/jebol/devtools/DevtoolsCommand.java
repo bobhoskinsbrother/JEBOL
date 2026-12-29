@@ -31,6 +31,7 @@ public final class DevtoolsCommand {
 
     static final String USAGE = """
             usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
+                   java -jar jebol-devtools.jar open [--screen=window | --screen=web] [--port number] [folder]
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
                                                     [--port number] [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
@@ -43,6 +44,7 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar compare-word name
                    java -jar jebol-devtools.jar version
               new       write an app that runs, in a new or empty folder
+              open      open the workbench on the local dev tools service
               run        run the app and start it again as its files are saved: in a window, unless told where
               test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
@@ -137,6 +139,7 @@ public final class DevtoolsCommand {
             List<String> words = arguments.stream().skip(1).toList();
             switch (command) {
                 case "new" -> writeNewApp(words);
+                case "open" -> openWorkbench(words);
                 case "run" -> runApp(words);
                 case "test" -> {
                     return testApp(words) ? 0 : REFUSED;
@@ -164,6 +167,13 @@ public final class DevtoolsCommand {
             err.println(refused.getMessage());
             return REFUSED;
         }
+    }
+
+    private void openWorkbench(List<String> words) {
+        CommandWords given = CommandWords.read(words, Set.of(), Set.of(SCREEN, PORT));
+        Workbench.open(findJava(), findThisJar(), given.folder().map(here::resolve)
+                        .or(() -> Files.isRegularFile(here.resolve("app.reb")) ? Optional.of(here) : Optional.empty()),
+                given.valueOf(SCREEN), given.valueOf(PORT), out);
     }
 
     private void writeNewApp(List<String> words) {

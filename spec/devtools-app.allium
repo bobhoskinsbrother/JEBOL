@@ -1044,6 +1044,72 @@ rule McpRunsAndTestsTheAppThroughTheService {
     ensures: when_there_is_no_service_the_standalone_tools_still_work(client, tool)
 }
 
+rule TheToolsJarOpensAWorkbench {
+    when: OpenCalledFromTerminal(folder, place, page_port)
+
+    ensures: the_tools_jar_carries_the_rebol_workbench_and_service()
+    ensures: open_reuses_a_compatible_service_or_starts_one_and_waits_until_it_accepts_requests()
+    ensures: the_native_window_opens_the_requested_folder_through_the_owner_connection(folder)
+    ensures: a_file_or_launcher_error_is_reported_without_opening_a_second_service(folder)
+    ensures: closing_the_workbench_disconnects_its_client_and_leaves_running_apps_with_the_service()
+}
+
+rule AWorkbenchWithoutADisplayCanBeOpenedOverSsh {
+    when: OpenCalledFromTerminal(folder, place, page_port)
+    requires: the_terminal_has_no_display() or a_browser_was_requested(place)
+
+    ensures: the_service_listens_on_loopback_and_serves_the_workbench_on_the_requested_port(page_port)
+    ensures: the_terminal_prints_the_ssh_forwarding_command_and_the_page_address(page_port)
+    ensures: the_page_uses_the_same_service_messages_as_the_native_window(folder)
+    ensures: the_owner_connection_is_authorized_from_the_forwarded_page()
+}
+
+rule ABrowserWorkbenchCanConnectToAnotherMachine {
+    when: BrowserServiceChosen(workbench, address)
+
+    ensures: the_browser_workbench_has_a_service_url_field_and_a_connect_button()
+    ensures: the_field_accepts_a_full_ws_or_wss_url_including_the_owner_key_as_its_last_path_segment(address)
+    ensures: the_browser_uses_that_host_port_and_path_for_its_websocket(address)
+    ensures: a_wss_url_can_be_forwarded_to_the_services_loopback_listener_by_a_tailnet_proxy(address)
+    ensures: the_workbench_checks_the_service_version_and_owner_permissions_before_opening_an_app()
+    ensures: the_workbench_shows_the_connected_machines_recent_apps_and_lists_that_machines_folders()
+    ensures: the_owner_key_stays_only_in_the_connection_and_the_open_pages_memory()
+}
+
+rule ARefusedBrowserConnectionLeavesTheFieldAvailable {
+    when: BrowserServiceConnectionFailed(workbench, reason)
+
+    ensures: the_workbench_explains_a_bad_url_unreachable_service_refused_key_or_version_mismatch(reason)
+    ensures: the_owner_can_correct_the_address_and_connect_again()
+    ensures: the_workbench_sends_no_app_request_until_the_service_has_accepted_the_connection()
+}
+
+rule ChangingTheServiceClearsThePreviousMachinesState {
+    when: BrowserServiceChosen(workbench, address)
+    requires: the_workbench_has_a_previous_service(workbench)
+
+    ensures: the_previous_socket_is_closed_and_its_late_replies_are_ignored()
+    ensures: the_old_app_files_and_pending_requests_are_cleared_before_showing_the_new_machine(address)
+    ensures: disconnecting_the_browser_leaves_running_apps_with_their_service()
+}
+
+rule ASuccessfulBrowserConnectionIsRemembered {
+    when: BrowserServiceConnected(workbench, address)
+
+    ensures: this_browsers_private_workbench_storage_keeps_the_address_without_the_owner_key(address)
+    ensures: successful_addresses_are_listed_most_recent_first_without_duplicates()
+    ensures: refused_or_unreachable_addresses_are_never_added()
+    ensures: the_owner_key_is_never_written_to_page_history_storage_status_or_logs()
+}
+
+rule ARememberedServiceCanBeChosenAgain {
+    when: BrowserServiceHistoryEntryChosen(workbench, address)
+
+    ensures: the_service_url_field_is_populated_with_the_saved_address(address)
+    ensures: connect_uses_the_key_for_that_address_if_still_held_in_the_open_page(address)
+    ensures: the_page_asks_for_the_key_if_it_has_none_for_that_address(address)
+}
+
 rule ViewersKnowWhichLlmsAreWorkingOnTheirApp {
     when: AppViewerChanged(client, app)
 
@@ -1153,6 +1219,11 @@ surface TheWindow {
         DialectAskedThroughMcp(client, folder, dialect, command)
         WindowToolCalledThroughMcp(client, folder, tool)
         AppToolCalledThroughMcp(client, folder, tool)
+        OpenCalledFromTerminal(folder, place, page_port)
+        BrowserServiceChosen(workbench, address)
+        BrowserServiceConnectionFailed(workbench, reason)
+        BrowserServiceConnected(workbench, address)
+        BrowserServiceHistoryEntryChosen(workbench, address)
         CodeToolCalledThroughMcp(client, folder, tool)
         MessageReceived(workbench, text)
         ServiceStopRequested(workbench)

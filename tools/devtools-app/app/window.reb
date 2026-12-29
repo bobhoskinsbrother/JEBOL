@@ -26,6 +26,8 @@ workbench: make object! [
     opening?: false
     paused: none
     client: none
+    remote?: false
+    awaiting: make map! []
     request-number: 0
     answer: none
     recent: copy []
@@ -140,6 +142,7 @@ say-line: func [text [string!]] [
 receive-message: func [message /local rows] [
     if integer? first message [
         if select workbench/pending message/1 [show-command-answer message exit]
+        if select workbench/awaiting message/1 [put workbench/awaiting message/1 message exit]
         if message/1 = workbench/request-number [workbench/answer: message]
         exit
     ]
@@ -153,14 +156,19 @@ receive-message: func [message /local rows] [
             if message/2 = 'none [exit]
             workbench/entry: message/6
             if strict-equal? workbench/folder message/2 [show-ai-settings exit]
-            let-go-of-open-app
-            debugger/in-view?: false
             forget-stop
             sharing/is-stop-shown: sharing/is-pause-wanted: false
             sharing/held-since: none
             workbench/paused: none
-            debugger: workbench/client/current-app/debug
-            debugger/in-view?: true
+            either workbench/remote? [
+                debugger/connection: none
+                debugger/is-stopped: false
+            ] [
+                let-go-of-open-app
+                debugger/in-view?: false
+                debugger: workbench/client/current-app/debug
+                debugger/in-view?: true
+            ]
             set-face face-of 'every-error debugger/error-filter = 'every
             workbench/running?: false
             workbench/packaging?: false
@@ -198,14 +206,38 @@ receive-message: func [message /local rows] [
         packaging-output-printed [say message/2]
         packaging-finished [workbench/packaging?: false]
         tests-started test-passed test-failed tests-finished [show-test-event message]
+        service-stopped [
+            tell-status message/3
+            workbench/is-open: false
+        ]
     ]
 ]
 
-ask-service: func [request /local answer] [
-    workbench/request-number: workbench/request-number + 1
+transmit-request: func [request] [
+    either workbench/remote? [owner-link/send request] [
+        service/take-message workbench/client messages/write-message request
+        true
+    ]
+]
+
+ask-service: func [request /local number answer deadline] [
+    number: workbench/request-number: workbench/request-number + 1
     workbench/answer: none
-    service/take-message workbench/client messages/write-message head insert copy request workbench/request-number
-    answer: workbench/answer
+    if workbench/remote? [put workbench/awaiting number 'waiting]
+    transmit-request head insert copy request number
+    either workbench/remote? [
+        deadline: now/precise + owner-link/usual-wait
+        while [all [not owner-link/lost? now/precise < deadline]] [
+            owner-link/deliver :receive-message
+            if block? answer: select workbench/awaiting number [break]
+            wait [owner-link/socket 0.05]
+        ]
+        remove/key workbench/awaiting number
+        unless block? answer [
+            tell-user "The dev tools' service did not answer."
+            return none
+        ]
+    ] [answer: workbench/answer]
     unless answer [return none]
     if answer/2 = 'failed [tell-user answer/4 return none]
     skip answer 2
@@ -251,7 +283,7 @@ show-file: func [file [file! none!] /local answer] [
 ]
 
 watch-files: does [
-    service/watch-files
+    unless workbench/remote? [service/watch-files]
     unless workbench/files-changed? [exit]
     workbench/files-changed?: false
     if is-chosen 'test-on-save [start-tests]
@@ -326,9 +358,11 @@ has-tools: does [
 ]
 
 send-command: func [request] [
-    unless has-tools [return false]
-    commands/java: workbench/java
-    commands/tools: workbench/tools
+    unless workbench/remote? [
+        unless has-tools [return false]
+        commands/java: workbench/java
+        commands/tools: workbench/tools
+    ]
     send-request request
 ]
 
@@ -336,7 +370,11 @@ send-request: func [request /then action [any-function!] /local number] [
     number: workbench/request-number: workbench/request-number + 1
     put workbench/pending number reduce [request/1 workbench/folder :action]
     workbench/answer: none
-    service/take-message workbench/client messages/write-message head insert copy request number
+    unless transmit-request head insert copy request number [
+        remove/key workbench/pending number
+        tell-user "The dev tools' service is disconnected."
+        return false
+    ]
     not all [workbench/answer workbench/answer/2 = 'failed]
 ]
 
@@ -431,6 +469,11 @@ stop-command: does [
 show-app-state: func [message] [
     workbench/running?: not none? find [starting running paused awaiting-browser] message/2
     workbench/paused: none
+    if workbench/remote? [
+        debugger/connection: all [workbench/running? message/2 <> 'starting 'remote]
+        debugger/is-stopped: message/2 = 'paused
+        if message/2 = 'running [debugger/when-going-on]
+    ]
     switch message/2 [
         starting [tell-status "Running: a save starts it again"]
         paused [
@@ -594,9 +637,17 @@ evaluate-typed: func [/local source] [
         exit
     ]
     say-line join ">> " source
-    debugger/evaluate source any [workbench/call 0] func [body] [
-        say-line join "== " body/result
-        if workbench/call [show-values workbench/call]
+    either workbench/remote? [
+        send-request/then reduce ['evaluate-code source 'target 'app 'call any [workbench/call 1]] func [answer] [
+            if select answer 'output [say select answer 'output]
+            say-line join "== " answer/2
+            if workbench/call [show-values workbench/call]
+        ]
+    ] [
+        debugger/evaluate source any [workbench/call 0] func [body] [
+            say-line join "== " body/result
+            if workbench/call [show-values workbench/call]
+        ]
     ]
     set-face face-of 'source-typed ""
 ]
@@ -739,7 +790,9 @@ lay-out-window: does [
                     over: button "Step over" do [go-on 'step-over]
                     into: button "Step into" do [go-on 'step-into]
                     out: button "Step out" do [go-on 'step-out]
-                    again: button "Restart" do [debugger/start-again]
+        again: button "Restart" do [
+            either workbench/remote? [send-command [restart-app]] [debugger/start-again]
+        ]
                 ]
                 group 2 [
                     status: info "Ready"
@@ -913,7 +966,7 @@ is-shown: func [window [gob! none!]] [
     true? all [window find system/view/screen-gob window]
 ]
 
-open-window: func [given-tools [file! none!]] [
+open-window: func [given-tools [file! none!] /through folder [file! none!]] [
     make-styles
     workbench/tools: find-tools given-tools
     workbench/java: find-java
@@ -921,25 +974,32 @@ open-window: func [given-tools [file! none!]] [
     workbench/is-open: true
     make-parts
     show-ai-settings
-    workbench/client: service/connect "Window" 'all :receive-message
-    unless empty? workbench/recent [open-recent 1]
+    workbench/remote?: true? through
+    either workbench/remote? [
+        owner-link/deliver :receive-message
+    ] [workbench/client: service/connect "Window" 'all :receive-message]
+    either folder [open-app folder] [unless empty? workbench/recent [open-recent 1]]
 ]
 
 take-turn: func ["Handles what has happened in the window, the command and the debugger."] [
-    wait [gui-event-port 0.1]
+    either all [workbench/remote? owner-link/socket] [
+        wait [gui-event-port owner-link/socket 0.1]
+        owner-link/deliver :receive-message
+        if owner-link/lost? [tell-status "The dev tools' service is disconnected."]
+    ] [wait [gui-event-port 0.1]]
     unless is-shown workbench/window [
         workbench/is-open: false
         debugger/in-view?: false
-        service/disconnect workbench/client
+        either workbench/remote? [owner-link/disconnect] [service/disconnect workbench/client]
     ]
     unless is-shown workbench/dialog [workbench/dialog: none]
     if workbench/is-open [
-        commands/poll
+        unless workbench/remote? [commands/poll]
         show-lasting-pause
         if 0:00:00.5 < difference now/precise workbench/looked-at [
             watch-files
             watch-ai-settings
-            look-for-open-app
+            unless workbench/remote? [look-for-open-app]
             workbench/looked-at: now/precise
         ]
         show-now
