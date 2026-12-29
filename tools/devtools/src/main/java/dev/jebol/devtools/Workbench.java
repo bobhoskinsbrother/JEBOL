@@ -50,6 +50,27 @@ public final class Workbench {
                 .map(Path::of).orElseGet(() -> Path.of(home, ".local", "share")).resolve(IDENTITY);
     }
 
+    static int ask(String java, Path tools, List<String> request, PrintStream out) {
+        try {
+            Path runtime = prepare(java, tools);
+            List<String> command = starting(java, runtime, false, 0);
+            command.add("terminal-request.reb");
+            command.addAll(request);
+            Process terminal = launching(command, runtime).start();
+            try (var answer = terminal.getInputStream()) {
+                answer.transferTo(out);
+                return terminal.waitFor();
+            } finally {
+                terminal.destroy();
+            }
+        } catch (IOException problem) {
+            throw new PackagingRefused("cannot ask the dev tools' service: " + problem.getMessage());
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new PackagingRefused("waiting for the dev tools' service was interrupted");
+        }
+    }
+
     static void open(String java, Path tools, Optional<Path> folder, Optional<String> screen,
                      Optional<String> askedPort, PrintStream out) {
         String place = screen.orElseGet(Workbench::defaultScreen);

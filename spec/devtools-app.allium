@@ -1064,6 +1064,18 @@ rule AWorkbenchWithoutADisplayCanBeOpenedOverSsh {
     ensures: the_owner_connection_is_authorized_from_the_forwarded_page()
 }
 
+rule AServiceRequestCanBeMadeFromTheTerminal {
+    when: ServiceRequestCalledFromTerminal(folder, name, arguments, format)
+
+    ensures: the_tools_jar_starts_or_joins_the_same_local_service_as_open()
+    ensures: request_names_and_arguments_are_checked_against_the_service_message_rules(name, arguments)
+    ensures: relative_script_names_are_resolved_against_the_app_on_the_service_machine(folder)
+    ensures: the_terminal_uses_the_app_in_the_current_folder_or_the_most_recent_app(folder)
+    ensures: the_terminal_prints_the_answer_as_readable_text_or_a_complete_rebol_block(format)
+    ensures: a_failed_answer_prints_the_reason_and_returns_a_nonzero_status()
+    ensures: leaving_the_terminal_does_not_stop_the_service_or_its_apps()
+}
+
 rule ABrowserWorkbenchCanConnectToAnotherMachine {
     when: BrowserServiceChosen(workbench, address)
 
@@ -1220,6 +1232,7 @@ surface TheWindow {
         WindowToolCalledThroughMcp(client, folder, tool)
         AppToolCalledThroughMcp(client, folder, tool)
         OpenCalledFromTerminal(folder, place, page_port)
+        ServiceRequestCalledFromTerminal(folder, name, arguments, format)
         BrowserServiceChosen(workbench, address)
         BrowserServiceConnectionFailed(workbench, reason)
         BrowserServiceConnected(workbench, address)

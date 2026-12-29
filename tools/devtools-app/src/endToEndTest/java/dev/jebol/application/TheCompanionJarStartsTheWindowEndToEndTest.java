@@ -180,6 +180,83 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         }
     }
 
+    @Test
+    @DisplayName("the tools jar sends terminal requests to one service and prints numbered REBOL answers")
+    void asksTheServiceFromATerminal() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+        Files.writeString(app.resolve("main.reb"), """
+                Rebol []
+                total: 40
+                total: total + 2
+                print ["total" total]
+                forever [wait 0.1]
+                """);
+        Path file = serviceData().resolve("service/connection.reb");
+        List<ProcessHandle> started = List.of();
+        Process first = startTerminal(tools, app, "set-breakpoint", "main.reb", "3", "--rebol");
+        try {
+            connectionFile(first);
+            started = first.descendants().toList();
+            TerminalAnswer point = terminalAnswer(first, "set-breakpoint", "main.reb", "3", "--rebol");
+            assertThat(point.status()).as(point.text()).isZero();
+            assertThat(point.text()).contains("succeeded pending 3");
+            assertThat(started).anyMatch(ProcessHandle::isAlive);
+            assertThat(file).isRegularFile();
+            String connection = Files.readString(file);
+            assertThat(inTerminal(tools, app, "run-app", "timeout", "20", "--rebol").text())
+                    .contains("succeeded app-state [paused %main.reb 3");
+            assertThat(inTerminal(tools, app, "list-variables", "1", "--rebol").text()).contains("total", "40");
+            assertThat(inTerminal(tools, app, "step-over", "timeout", "10", "--rebol").text())
+                    .contains("succeeded app-state [paused %main.reb 4");
+            assertThat(inTerminal(tools, app, "resume", "until-output", "total 42").text()).contains("total 42");
+            assertThat(inTerminal(tools, app, "get-changes", "--rebol").text()).contains("succeeded");
+            TerminalAnswer refused = inTerminal(tools, app, "set-breakpoint", "../outside.reb", "3", "--rebol");
+            assertThat(refused.status()).isNotZero();
+            assertThat(refused.text()).contains("failed reason", "Choose a script in the app");
+            assertThat(Files.readString(file).equals(connection)).as("terminal requests reuse one service").isTrue();
+        } finally {
+            try {
+                if (Files.isRegularFile(file)) {
+                    TerminalAnswer stopped = inTerminal(tools, scratch, "stop-service", "--rebol");
+                    assertThat(stopped.status()).as(stopped.text()).isZero();
+                    assertThat(stopped.text()).contains("succeeded");
+                    for (ProcessHandle child : started) {
+                        child.onExit().get(10, TimeUnit.SECONDS);
+                    }
+                    assertThat(file).doesNotExist();
+                }
+            } finally {
+                started.forEach(ProcessHandle::destroyForcibly);
+                first.destroyForcibly();
+            }
+        }
+    }
+
+    private record TerminalAnswer(int status, String text) {
+    }
+
+    private TerminalAnswer inTerminal(Path tools, Path folder, String... request)
+            throws IOException, InterruptedException {
+        return terminalAnswer(startTerminal(tools, folder, request), request);
+    }
+
+    private Process startTerminal(Path tools, Path folder, String... request) throws IOException {
+        List<String> words = new ArrayList<>(List.of(JAVA, "-jar", tools.toString()));
+        words.addAll(List.of(request));
+        return withTestHome(new ProcessBuilder(words)).directory(folder.toFile()).redirectErrorStream(true).start();
+    }
+
+    private static TerminalAnswer terminalAnswer(Process going, String... request)
+            throws IOException, InterruptedException {
+        try {
+            assertThat(going.waitFor(40, TimeUnit.SECONDS)).as("%s", List.of(request)).isTrue();
+            return new TerminalAnswer(going.exitValue(), new String(going.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+        } finally {
+            going.destroyForcibly();
+        }
+    }
+
     private Path createNotes(Path tools, Path log) throws IOException, InterruptedException {
         Path app = scratch.resolve("my notes");
         Process create = new ProcessBuilder(JAVA, "-jar", tools.toString(), "new", app.toString(), "--desktop",

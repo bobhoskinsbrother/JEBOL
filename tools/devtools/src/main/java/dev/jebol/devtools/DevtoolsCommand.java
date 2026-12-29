@@ -32,6 +32,7 @@ public final class DevtoolsCommand {
     static final String USAGE = """
             usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
                    java -jar jebol-devtools.jar open [--screen=window | --screen=web] [--port number] [folder]
+                   java -jar jebol-devtools.jar service-request [arguments] [--rebol]
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
                                                     [--port number] [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
@@ -45,6 +46,7 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar version
               new       write an app that runs, in a new or empty folder
               open      open the workbench on the local dev tools service
+              service-request  use the name of a request, such as set-breakpoint main.reb 12 or get-changes
               run        run the app and start it again as its files are saved: in a window, unless told where
               test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
@@ -140,6 +142,13 @@ public final class DevtoolsCommand {
             switch (command) {
                 case "new" -> writeNewApp(words);
                 case "open" -> openWorkbench(words);
+                case "request" -> {
+                    if (words.isEmpty()) {
+                        throw new PackagingRefused("give the service request after request");
+                    }
+                    return TerminalRequest.run(findJava(), findThisJar(), here, words.getFirst(),
+                            words.subList(1, words.size()), out);
+                }
                 case "run" -> runApp(words);
                 case "test" -> {
                     return testApp(words) ? 0 : REFUSED;
@@ -160,7 +169,9 @@ public final class DevtoolsCommand {
                 case "version", "--version" -> out.println("JEBOL " + release() + ", a port of Rebol "
                         + DevtoolsCommand.class.getPackage().getSpecificationVersion());
                 case "--help", "-h", "help" -> out.println(USAGE);
-                default -> throw new PackagingRefused(USAGE);
+                default -> {
+                    return TerminalRequest.run(findJava(), findThisJar(), here, command, words, out);
+                }
             }
             return 0;
         } catch (PackagingRefused | ToolFailed refused) {
