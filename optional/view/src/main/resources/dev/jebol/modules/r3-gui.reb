@@ -4391,19 +4391,20 @@ xy [pair!]
 size [pair!]
 area-color
 fstyle [object!]
-contents [string!]
+contents [string! block!]
+/local text
 ] [
+text: append reduce [
+'font fstyle/font
+'para fstyle/para
+'anti-alias fstyle/anti-alias
+] contents
 reduce [
 'translate xy
 'fill-pen area-color
 'box 0x0 size
 'text
-reduce [
-'font fstyle/font
-'para fstyle/para
-'anti-alias fstyle/anti-alias
-contents
-]
+text
 'reset-matrix
 ]
 ]
@@ -4418,7 +4419,8 @@ color: get-facet face 'area-color
 fstyle: face-font? face
 size: face/facets/row-size
 foreach item list [
-append out draw-list-cell xy size color fstyle form item
+contents: either all [get-facet face 'rich-list-items block? item] [item] [form item]
+append out draw-list-cell xy size color fstyle contents
 xy: size * 0x1 + xy
 ]
 gob/size: as-pair size/x xy/y
@@ -4472,6 +4474,7 @@ area-color: snow
 over-color: snow - 32
 mark-color: sky
 text-style: 'list-item
+rich-list-items: false
 all-over: true
 contents: []
 ]

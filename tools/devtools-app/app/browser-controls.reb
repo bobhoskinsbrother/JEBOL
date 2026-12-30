@@ -67,7 +67,7 @@ clear-browser-app: does [
     debugger/connection: none
     debugger/is-stopped: false
     foreach items reduce [
-        workbench/recent workbench/files workbench/source workbench/breakpoints workbench/calls
+        workbench/recent workbench/files workbench/source workbench/source-tones workbench/breakpoints workbench/calls
         workbench/values workbench/pending workbench/awaiting testing/outcomes sharing/work service-folders/rows
     ] [clear items]
     service-folders/path: %/

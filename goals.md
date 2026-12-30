@@ -48,11 +48,10 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 | Tab | What is there |
 | --- | --- |
-| Code & debug | syntax-coloured code |
+| Code & debug | F-key shortcuts for resume, stepping and run to this line |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 
-- **Few buttons.** Where to run is a drop-down. Breakpoints are dots beside the
-  line numbers. Add F-key shortcuts for resume, stepping and run to this line.
+- **Few buttons.** Where to run is a drop-down.
 - **Tabs are a style of JEBOL's own GUI,** so that every app has them. So are the
   drop-down, the switch and coloured code, where it has none.
 

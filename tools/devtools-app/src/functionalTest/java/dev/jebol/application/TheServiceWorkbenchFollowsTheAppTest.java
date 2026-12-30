@@ -124,6 +124,71 @@ class TheServiceWorkbenchFollowsTheAppTest {
     }
 
     @Test
+    @DisplayName("the source view colours REBOL syntax and keeps incomplete source as text without evaluating it")
+    void showsColouredSourceWithoutEvaluatingIt() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [script-files [%main.reb]]
+                press 'code-tab
+                choose-file 1
+                colouring-ran?: false
+                receive-message compose/deep [
+                    1 succeeded text (
+                        ajoin [
+                            "Rebol []" newline
+                            "name: {one; inside" newline
+                            "two} ; a comment" newline
+                            {print "a; b" 42} newline
+                            {value: #(object! [changed: (colouring-ran?: true)])} newline
+                            {"unfinished} newline
+                            "print 1"
+                        ]
+                    )
+                ]
+                rows: get-facet first select face-of 'source 'faces 'contents
+                colour-of: func [row text /local found] [
+                    if all [found: find/case row text not head? found] [first back found]
+                ]
+                row-text: func [row] [
+                    rejoin collect [foreach [colour text] skip row 2 [keep text]]
+                ]
+                reduce [
+                    colouring-ran?
+                    all [
+                        block? rows/1
+                        tuple? string-colour: colour-of rows/2 "{one; inside"
+                        string-colour = colour-of rows/3 "two}"
+                        string-colour = colour-of rows/4 {"a; b"}
+                        string-colour <> colour-of rows/3 "; a comment"
+                        string-colour <> colour-of rows/4 "42"
+                        string-colour <> colour-of rows/2 "name:"
+                        (row-text rows/6) = {"unfinished}
+                        (row-text rows/7) = "print 1"
+                        true
+                    ]
+                ]
+                """)).isEqualTo("[#(false) #(true)]");
+    }
+
+    @Test
+    @DisplayName("the source gutter shows distinct dots for pending, verified, and conditional breakpoints")
+    void distinguishesBreakpointDotsAtTheirLines() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [script-files [%main.reb]]
+                press 'code-tab
+                choose-file 1
+                receive-message [1 succeeded text "Rebol []^/print 1^/print 2"]
+                receive-message [breakpoints [
+                    [%main.reb 1 pending]
+                    [%main.reb 2 verified]
+                    [%main.reb 3 verified condition "true"]
+                ]]
+                get-facet first select face-of 'source 'faces 'contents
+                """)).contains("○", "●", "◉");
+    }
+
+    @Test
     @DisplayName("a shared pause selects the reported line and shows controls until the app goes on")
     void showsTheReportedLineOnlyWithCurrentPauseTools() {
         assertThat(app.answerTo("""

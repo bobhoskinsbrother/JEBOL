@@ -69,7 +69,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
                     if (this.canvas.id === 'screen') {
                         const point = this.getTransform().transformPoint(new DOMPoint(x, y));
-                        window.shownText.set(text, [point.x, point.y - 5]);
+                        window.shownText.set(text, [point.x, point.y - 5, this.fillStyle]);
                     }
                     return fillText.call(this, text, x, y, ...rest);
                 };
@@ -255,6 +255,12 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         waitForShownText(operator, "Your apps");
                         clickOnShownText(operator, "Notes");
                         waitForShownText(operator, "read from the service machine");
+                        assertThat(((JavascriptExecutor) operator.browser()).executeScript("""
+                                const keyword = window.shownText.get('Rebol');
+                                const literal = [...window.shownText.entries()]
+                                    .find(([text]) => text.includes('read from the service machine'));
+                                return Boolean(keyword && literal && keyword[2] !== literal[1][2]);
+                                """)).isEqualTo(true);
                         assertThat(owner.receive("[recent-apps ")).contains("Notes");
                         clickOnShownText(operator, "Start");
                         clickOnShownText(operator, "Open another folder");
@@ -274,6 +280,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         assertThat(owner.ask(2, "set-breakpoint %main.reb 2")).startsWith("[2 succeeded");
                         assertThat(owner.ask(3, "run-app")).startsWith("[3 succeeded");
                         waitForShownText(operator, "Paused at main.reb:2");
+                        waitForShownText(operator, "●");
                         waitForShownText(operator, "Variables");
                         clickOnShownText(operator, "Breakpoint...");
                         waitForShownText(operator, "Breakpoint at main.reb:2");

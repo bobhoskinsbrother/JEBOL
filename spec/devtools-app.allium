@@ -442,6 +442,16 @@ rule AnEarlierSourceReplyDoesNotReplaceTheSelectedFile {
     ensures: the_selected_file_and_its_text_are_preserved(workbench)
 }
 
+rule SourceIsColouredAsText {
+    when: SourceReplyReceived(workbench, request)
+    requires: the_request_is_for_the_current_file_selection(workbench, request)
+
+    ensures: the_workbench_shows_the_source_with_distinct_colours_for_comments_strings_literals_and_definitions(workbench)
+    ensures: quoted_and_braced_text_keeps_its_colour_including_any_semicolons_inside_it(workbench)
+    ensures: incomplete_source_still_shows_its_original_text(workbench)
+    ensures: showing_source_does_not_evaluate_it_or_change_any_file(workbench)
+}
+
 rule TheDesktopWorkbenchHandsTheSelectedFileToTheEditor {
     when: SourceHandoffChosen(workbench, path, line)
     requires: is_a_native_workbench(workbench)
@@ -772,6 +782,7 @@ rule ABreakpointIsShownWhereItStands {
     ensures: breakpoint.line = line
     ensures: every_viewer_receives_the_apps_breakpoints(breakpoint.folder)
     ensures: the_requester_receives_the_verification_and_actual_line_once(breakpoint, stands, line)
+    ensures: the_service_workbench_shows_a_dot_beside_the_line_and_distinguishes_pending_and_conditional_breakpoints(breakpoint)
 }
 
 rule LosingTheDebuggerEndsOutstandingRequests {

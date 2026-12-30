@@ -44,6 +44,7 @@ workbench: make object! [
     files-changed?: false
     looked-at: now/precise
     source: copy []
+    source-tones: copy []
     printed: copy [""]
     calls: copy []
     call: none
@@ -340,6 +341,7 @@ show-file: closure [file [file! none!] /at line [integer!] /local answer sent] [
         workbench/line: none
         workbench/source-request: none
         clear workbench/source
+        clear workbench/source-tones
         show-list 'source []
         exit
     ]
@@ -348,6 +350,7 @@ show-file: closure [file [file! none!] /at line [integer!] /local answer sent] [
             workbench/file: file
             workbench/line: none
             clear workbench/source
+            clear workbench/source-tones
             show-list 'source []
         ]
         if at [workbench/line: line]
@@ -365,6 +368,7 @@ show-file-text: func [file text] [
     if file <> workbench/file [workbench/line: none]
     workbench/file: file
     workbench/source: split replace/all text "^-" "    " #"^/"
+    if workbench/remote? [workbench/source-tones: read-source-tones workbench/source]
     choose-row 'files index? find workbench/files file
     show-source
 ]
@@ -396,17 +400,28 @@ mark-line: func [line [integer!] /local point] [
     point: breakpoint-at line
     case [
         not point [digit-wide-space]
+        workbench/remote? [
+            case [
+                point/3 = 'pending [#"○"]
+                point/4 [#"◉"]
+                true [#"●"]
+            ]
+        ]
         point/4 [#"+"]
         all [debugger/connection point/3 = 'pending] [#"?"]
         true [#"*"]
     ]
 ]
 
-show-source: func [/local rows line] [
+show-source: func [/local rows line prefix palette] [
     unless workbench/file [exit]
+    palette: if workbench/remote? [source-palette]
     rows: collect [
         repeat line length? workbench/source [
-            keep ajoin [mark-line line " " pad-number line "  " workbench/source/:line]
+            prefix: ajoin [mark-line line " " pad-number line "  "]
+            keep/only either palette [
+                coloured-source-row prefix workbench/source-tones/:line palette
+            ] [join prefix workbench/source/:line]
         ]
     ]
     show-list 'source rows
@@ -851,7 +866,7 @@ make-styles: does [
         box: to word! join name "-box"
         stylize compose/deep [
             (to set-word! box) text-list-box [
-                facets: [text-style: 'code]
+                facets: [text-style: 'code rich-list-items: (name = 'code-source-list)]
                 faced: [text-style: 'code size: (size - 20x0) max-size: (most - 20x0)]
             ]
             (to set-word! name) text-list [
@@ -1121,6 +1136,7 @@ open-window: func [given-tools [file! none!] /through folder [file! none!] /brow
         do %workbench-layout.reb
         do %workbench-changes.reb
         do %workbench-debug.reb
+        do %workbench-source.reb
     ]
     workbench/window: view/no-wait/options either workbench/remote? [
         lay-out-workbench either browser [browser-connection-controls] [[]]
