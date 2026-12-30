@@ -21,12 +21,13 @@ class TheServiceWorkbenchFollowsTheAppTest {
         app = TheDevtoolsApp.copiedInto(scratch);
         app.answerTo("system/options/data: %/data/");
         app.load("window.reb");
-        app.answerTo("""
+        assertThat(app.answerTo("""
                 open-window/browser none
                 requests: copy []
                 owner-link/lost?: false
                 owner-link/send: func [request] [append/only requests request true]
-                """);
+                true
+                """)).isEqualTo("#(true)");
     }
 
     @Test
@@ -123,6 +124,61 @@ class TheServiceWorkbenchFollowsTheAppTest {
     }
 
     @Test
+    @DisplayName("a shared pause selects the reported line and shows controls until the app goes on")
+    void showsTheReportedLineOnlyWithCurrentPauseTools() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [script-files [%main.reb %lib/store.reb]]
+                press 'ai-tab
+                empty? select first select face-of 'pause-tools 'faces 'faces
+                """)).isEqualTo("#(true)");
+        assertThat(app.answerTo("""
+                receive-message [app-state paused %lib/store.reb 2 reason breakpoint]
+                receive-message [1 succeeded text "Rebol []^/print {saved}"]
+                reduce [
+                    workbench/page workbench/file workbench/line
+                    get-face face-of 'status
+                    same? workbench/parts/paused-tools first select face-of 'pause-tools 'faces
+                    requests
+                ]
+                """)).isEqualTo("""
+                [code %lib/store.reb 2 "Paused at lib/store.reb:2" #(true) [[1 read-file %lib/store.reb] [2 list-calls]]]""");
+        assertThat(app.answerTo("""
+                receive-message [app-state running place window]
+                receive-message [2 succeeded [[1 "save" %lib/store.reb 2]]]
+                reduce [
+                    workbench/page workbench/file
+                    empty? workbench/calls
+                    empty? select first select face-of 'pause-tools 'faces 'faces
+                    length? requests
+                ]
+                """)).isEqualTo("[code %lib/store.reb #(true) #(true) 2]");
+    }
+
+    @Test
+    @DisplayName("the browser copies the selected service file's path even when an older source reply arrives last")
+    void copiesTheLatestSelectedPath() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [script-files [%main.reb %lib/store.reb]]
+                press 'code-tab
+                choose-file 1
+                choose-file 2
+                receive-message [2 succeeded text "newer"]
+                receive-message [1 succeeded text "older"]
+                reduce [workbench/file workbench/source]
+                """)).isEqualTo("""
+                [%lib/store.reb ["newer"]]""");
+        assertThat(app.answerTo("""
+                copied: none
+                copy-workbench-text: func [text] [copied: text]
+                press 'hand-off-source
+                reduce [copied length? requests]
+                """)).isEqualTo("""
+                ["/apps/notes/lib/store.reb" 2]""");
+    }
+
+    @Test
     @DisplayName("the AI activity links to service changes and shows only the selected file's read-only differences")
     void opensTheSessionChangesFromTheAiTab() {
         assertThat(app.answerTo("""
@@ -132,13 +188,17 @@ class TheServiceWorkbenchFollowsTheAppTest {
                 empty? select first select face-of 'ai-changes 'faces 'faces
                 """)).isEqualTo("#(true)");
         assertThat(app.answerTo("""
-                receive-message [changed-files since 29-Dec-2026 [
+                receive-message [changed-files since 29-Dec-2026/9:15 [
                     [%main.reb modified added 1 removed 1]
                     [%notes.bin created]
                 ]]
                 press 'view-changes
-                reduce [workbench/page requests/1 get-facet first select face-of 'changed-paths 'faces 'contents]
-                """)).contains("[code [1 get-changes %main.reb]", "main.reb", "+1", "-1", "notes.bin");
+                reduce [
+                    workbench/page requests/1
+                    get-facet first select face-of 'changed-paths 'faces 'contents
+                    get-face face-of 'changes-since
+                ]
+                """)).contains("[code [1 get-changes %main.reb]", "main.reb", "+1", "-1", "notes.bin", "Since", "9:15");
         assertThat(app.answerTo("""
                 receive-message [1 succeeded [[%main.reb [
                     [old-line 8 new-line 8 lines [unchanged "context" removed "old" added "new"]]

@@ -403,6 +403,7 @@ rule TheWorkbenchOffersChangesWhenThereAreChangedFiles {
 
     ensures: the_ai_activity_links_to_changes_only_when_files_have_changed(workbench, files)
     ensures: the_changes_view_lists_only_files_reported_for_the_open_app(workbench, files)
+    ensures: the_changes_view_shows_when_the_session_began(workbench)
     ensures: an_empty_session_returns_the_workbench_to_source_if_changes_were_showing(workbench)
 }
 
@@ -421,6 +422,37 @@ rule ASharedPauseShowsCodeAndDebug {
 
     ensures: the_code_and_debug_tab_is_selected(workbench)
     ensures: the_file_with_the_paused_line_is_shown_instead_of_changes(workbench)
+    ensures: the_reported_file_and_line_are_selected_and_named_in_the_header(workbench)
+    ensures: stepping_calls_variables_and_evaluation_are_shown_while_paused(workbench)
+}
+
+rule TheWorkbenchFoldsThePausedControlsWhenARunGoesOnOrEnds {
+    when: AppLeftItsPause(workbench)
+
+    ensures: stepping_calls_variables_and_evaluation_are_hidden(workbench)
+    ensures: a_reply_for_an_earlier_pause_cannot_restore_its_calls_or_variables(workbench)
+    ensures: the_files_and_output_remain_available(workbench)
+}
+
+rule AnEarlierSourceReplyDoesNotReplaceTheSelectedFile {
+    when: SourceReplyReceived(workbench, request)
+    requires: the_request_precedes_the_current_file_selection(workbench, request)
+
+    ensures: the_selected_file_and_its_text_are_preserved(workbench)
+}
+
+rule TheDesktopWorkbenchHandsTheSelectedFileToTheEditor {
+    when: SourceHandoffChosen(workbench, path, line)
+    requires: is_a_native_workbench(workbench)
+
+    ensures: EditorRequested(workbench, path, line)
+}
+
+rule TheBrowserWorkbenchCopiesTheSelectedPath {
+    when: SourceHandoffChosen(workbench, path, line)
+    requires: is_a_browser_workbench(workbench)
+
+    ensures: the_absolute_path_on_the_service_machine_is_copied(workbench, path)
 }
 
 ------------------------------------------------------------
@@ -1338,6 +1370,9 @@ surface TheWindow {
         SessionFilesReceived(workbench, files)
         ChangesLinkChosen(workbench)
         AppPausedInTheService(workbench)
+        AppLeftItsPause(workbench)
+        SourceReplyReceived(workbench, request)
+        SourceHandoffChosen(workbench, path, line)
         FolderChosen(workbench, folder)
         EditorChosen(workbench, command)
         EditorRequested(workbench, path, line)

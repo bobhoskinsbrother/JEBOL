@@ -48,13 +48,11 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 | Tab | What is there |
 | --- | --- |
-| Code & debug | syntax-coloured code. Steps, calls and variables show only while the app is paused. A breakpoint's condition is asked for at its line. Show when the Changes session began |
+| Code & debug | syntax-coloured code. A breakpoint's condition is asked for at its line |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 
 - **Few buttons.** Where to run is a drop-down. Breakpoints are dots beside the
-  line numbers. Resume, step into, step over, step out and run to this line are
-  icons and F-keys.
-- **Open in my editor** opens the file at the line. From a browser its path is copied.
+  line numbers. Add F-key shortcuts for resume, stepping and run to this line.
 - **Tabs are a style of JEBOL's own GUI,** so that every app has them. So are the
   drop-down, the switch and coloured code, where it has none.
 

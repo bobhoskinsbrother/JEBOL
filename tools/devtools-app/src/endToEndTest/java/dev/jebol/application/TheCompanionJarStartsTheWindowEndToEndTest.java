@@ -215,7 +215,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
 
     @Test
     @ExtendWith(TheSuitesPageBrowsers.class)
-    @DisplayName("the browser workbench opens a remote app and remembers only the service's address")
+    @DisplayName("the browser workbench opens and debugs a remote app and remembers only the service's address")
     void connectsFromTheBrowser(PageBrowsers browsers) throws Exception {
         Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
         Path app = createNotes(tools, scratch.resolve("create.log"));
@@ -271,6 +271,13 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         clickOnShownText(operator, "View changes");
                         waitForShownText(operator, "+ print \"a change made on the service machine\"");
 
+                        assertThat(owner.ask(2, "set-breakpoint %main.reb 2")).startsWith("[2 succeeded");
+                        assertThat(owner.ask(3, "run-app")).startsWith("[3 succeeded");
+                        waitForShownText(operator, "Paused at main.reb:2");
+                        waitForShownText(operator, "Variables");
+                        clickOnShownText(operator, "▶");
+                        assertThat(owner.receive("[app-state ended")).startsWith("[app-state ended");
+
                         operator.browser().navigate().refresh();
                         waitForShownText(operator, address);
                         clickOnShownText(operator, address);
@@ -280,7 +287,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         scripts.removePreloadScript(recording);
                     }
                 }
-                assertThat(owner.ask(2, "stop-service")).isEqualTo("[2 succeeded]");
+                assertThat(owner.ask(4, "stop-service")).isEqualTo("[4 succeeded]");
                 assertThat(service.waitFor(10, TimeUnit.SECONDS)).isTrue();
             }
         } finally {

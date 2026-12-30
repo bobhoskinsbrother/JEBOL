@@ -101,9 +101,9 @@ lay-out-ai-setup: does [
             text "2. Add the MCP settings and point them at your tools jar."
             text "3. Reconnect Claude Code."
             mcp-configuration: info-area options [size: 540x150]
-            button "Copy MCP settings" do [copy-ai-text get-face face-of 'mcp-configuration]
+            button "Copy MCP settings" do [copy-workbench-text get-face face-of 'mcp-configuration]
             text "Run my app and tell me what it does."
-            toggle "Copy first request" do [set-face face false copy-ai-text "Run my app and tell me what it does."]
+            toggle "Copy first request" do [set-face face false copy-workbench-text "Run my app and tell me what it does."]
         ]
     ]
 ]
@@ -125,16 +125,7 @@ make-workbench-pages: does [
     workbench/pages: make map! reduce [
         'start first select face-of 'tab-body 'faces
         'ai make-panel 'group lay-out-build-with-ai none
-        'code make-panel 'group compose/deep [
-            group 1 [
-                code-changes: group 1 [group []]
-                code-content: group 1 [
-                    group 1 [(lay-out-debug [every-error: check "Stop at every error" do [choose-errors]])]
-                ]
-                text "Output"
-                output: output-list
-            ]
-        ] none
+        'code make-panel 'group lay-out-workbench-code none
         'package make-panel 'panel lay-out-package none
     ]
     workbench/parts: make map! reduce [
@@ -157,10 +148,16 @@ make-workbench-pages: does [
         ] none
         'no-code-changes first select face-of 'code-changes 'faces
         'code-changes make-panel 'group [
-            toggle "Changes" do [set-face face false show-changes]
+            toggle "Changes" options [size: 132x40 max-size: 132x40] do [set-face face false show-changes]
         ] none
         'code-files first select face-of 'code-content 'faces
         'changes make-panel 'group lay-out-changes none
+        'no-pause-tools first select face-of 'pause-tools 'faces
+        'paused-tools make-panel 'group lay-out-paused-tools none
+    ]
+    if workbench/browser? [
+        set-facet face-of 'hand-off-source 'text-body "Copy file path"
+        set-facet face-of 'hand-off-change 'text-body "Copy file path"
     ]
     update-start-apps
     show-list 'llm-work ["AI activity will appear here."]
@@ -214,7 +211,7 @@ offer-created-app: does [
     show-workbench-page 'start
 ]
 
-copy-ai-text: func [text [string!]] [
+copy-workbench-text: func [text [string!]] [
     either error? try [write clipboard:// text] [
         tell-status "The clipboard is unavailable."
     ] [tell-status "Copied."]

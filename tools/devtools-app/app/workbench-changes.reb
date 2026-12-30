@@ -3,10 +3,16 @@ Rebol [title: "Read-only changes in the workbench"]
 lay-out-changes: does [
     [
         group 1 [
-            toggle "Files" do [set-face face false show-code-files]
+            group [
+                toggle "Files" do [set-face face false show-code-files]
+                changes-since: info "" options [size: 260x40]
+                hand-off-change: toggle "Open in my editor" do [
+                    set-face face false hand-off-file workbench/change-file none
+                ]
+            ]
             group 2 [
-                changed-paths: file-list do [if value [show-change pick workbench/changed value]]
-                change-lines: info-area options [size: 590x240 max-size: 4000x3000]
+                changed-paths: code-file-list do [if value [show-change pick workbench/changed value]]
+                change-lines: info-area options [size: 550x190 max-size: 4000x3000]
             ]
         ]
     ]
@@ -18,8 +24,13 @@ show-code-files: does [
     mount-workbench-panel 'code-content workbench/parts/code-files
 ]
 
-show-changed-files: func [files [block!] /local current rows] [
+show-changed-files: func [files [block!] /since began [date!] /local current rows date-label clock] [
     workbench/changed: files
+    if since [
+        date-label: form began/date
+        if clock: began/time [append date-label ajoin [" " clock/hour ":" next form 100 + clock/minute]]
+        set-face face-of 'changes-since join "Since " date-label
+    ]
     either empty? files [
         mount-workbench-panel 'ai-changes workbench/parts/no-ai-changes
         mount-workbench-panel 'code-changes workbench/parts/no-code-changes

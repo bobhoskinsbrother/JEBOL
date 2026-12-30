@@ -53,7 +53,7 @@
 
 <h2 id="debugging">Debugging it</h2>
 
-<p>With <strong>Debug it</strong> ticked, click a line to stop there, and click it again to take the stop away. You can do this before the app runs or while it does, and the lines are kept when the app starts again.</p>
+<p>In <strong>Code &amp; debug</strong>, click a line to set a breakpoint there. Click it again to clear it. Breakpoints are shared with other clients of the service and are kept when the app starts again.</p>
 
 <table>
 <tbody>
@@ -63,7 +63,9 @@
 </tbody>
 </table>
 
-<p>When it has stopped, the calls are on the left and their values on the right. Choose a call to see its line and its values. Choose a value to open it, or to type another and press <strong>Change value</strong>. <strong>Evaluate</strong> runs what you type inside the call you have chosen.</p>
+<p>When the app pauses, the workbench opens <strong>Code &amp; debug</strong> at the paused line. The controls beside the source let you resume, step, or run to a line. Choose a call to see its line and variables. Choose a variable to expand it or enter another value and press <strong>Change</strong>. <strong>Evaluate</strong> runs what you type inside the call you chose.</p>
+
+<p><strong>Open in my editor</strong> asks the service to open the selected file at the chosen line. In the browser, <strong>Copy file path</strong> copies the file's absolute path on the service machine.</p>
 
 <p><strong>Stop at every error</strong> stops at an error the script handles too. An error it does not handle always stops it.</p>
 
@@ -79,7 +81,7 @@
 
 <p>The list shows what the LLM does as it does it: the code it runs, the steps it takes in your app's windows, and how the tests went. When it stops the app at a line, the window shows that line, as it does for a breakpoint of your own.</p>
 
-<p>After a file changes, choose <strong>View changes</strong> to see what changed during this session. Choose a file to see its added and removed lines.</p>
+<p>After a file changes, choose <strong>View changes</strong> to see what changed since the session began. Choose a file to see its added and removed lines.</p>
 
 <h2 id="packaging">Packaging it</h2>
 

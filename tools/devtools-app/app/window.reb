@@ -21,6 +21,7 @@ workbench: make object! [
     tools: none
     folder: none
     file: none
+    source-request: none
     pending: make map! []
     running?: false
     packaging?: false
@@ -210,6 +211,7 @@ receive-message: func [message /local rows] [
             workbench/folder: message/2
             workbench/line: none
             either workbench/remote? [
+                show-file none
                 show-changed-files copy []
                 show-ai-permissions false copy ability-words
                 show-workbench-tabs
@@ -224,7 +226,9 @@ receive-message: func [message /local rows] [
         ]
         changed-files [
             if workbench/remote? [
-                show-changed-files either message/2 = 'since [message/4] [copy []]
+                either message/2 = 'since [
+                    show-changed-files/since message/4 message/3
+                ] [show-changed-files copy []]
             ]
         ]
         file-saved [workbench/files-changed?: true]
@@ -310,6 +314,7 @@ finish-opening: func [answer] [
             workbench/created?: false
             offer-created-app
         ] [show-workbench-page 'code]
+        if workbench/paused [show-pause workbench/paused exit]
     ]
     show-file find-entry
     tell-status "Ready"
@@ -328,16 +333,27 @@ find-entry: does [
     either find workbench/files workbench/entry [workbench/entry] [first workbench/files]
 ]
 
-show-file: closure [file [file! none!] /local answer] [
+show-file: closure [file [file! none!] /at line [integer!] /local answer sent] [
     unless file [
         workbench/file: none
         workbench/line: none
+        workbench/source-request: none
         clear workbench/source
         show-list 'source []
         exit
     ]
     if workbench/remote? [
-        send-request/then reduce ['read-file file] func [answer] [show-file-text file answer/2]
+        if file <> workbench/file [
+            workbench/file: file
+            workbench/line: none
+            clear workbench/source
+            show-list 'source []
+        ]
+        if at [workbench/line: line]
+        sent: workbench/source-request: workbench/request-number + 1
+        send-request/then reduce ['read-file file] func [answer] [
+            if sent = workbench/source-request [show-file-text file answer/2]
+        ]
         exit
     ]
     unless answer: ask-service reduce ['read-file file] [exit]
@@ -393,7 +409,9 @@ show-source: func [/local rows line] [
         ]
     ]
     show-list 'source rows
-    if workbench/line [choose-row 'source workbench/line]
+    if all [workbench/line positive? workbench/line workbench/line <= length? workbench/source] [
+        choose-row 'source workbench/line
+    ]
 ]
 
 is-chosen: func [name [word!]] [true? get-face face-of name]
@@ -561,16 +579,14 @@ show-app-state: func [message] [
     if workbench/remote? [
         debugger/connection: all [workbench/running? message/2 <> 'starting 'remote]
         debugger/is-stopped: message/2 = 'paused
+        unless debugger/is-stopped [show-pause-tools false]
         if message/2 = 'running [debugger/when-going-on]
     ]
     switch message/2 [
         starting [tell-status "Running: a save starts it again"]
+        running [if workbench/remote? [tell-status "Running"]]
         paused [
             workbench/paused: message
-            if workbench/remote? [
-                show-code-files
-                show-workbench-page 'code
-            ]
             unless workbench/opening? [show-pause message]
         ]
         ended failed [
@@ -581,6 +597,7 @@ show-app-state: func [message] [
 ]
 
 show-pause: func [message /local reason] [
+    if workbench/remote? [show-workbench-pause message exit]
     reason: find message 'reason
     debugger/when-stopped switch/default reason/2 [
         error ["exception"]
@@ -597,6 +614,7 @@ forget-stop: does [
     workbench/value: none
     show-list 'calls copy []
     show-list 'values copy []
+    if workbench/remote? [show-pause-tools false]
     show-source
 ]
 
@@ -613,18 +631,23 @@ choose-call: func [number [integer!] /local frame] [
     workbench/call: frame/1
     choose-row 'calls number
     unless empty? frame/3 [
-        if frame/3 <> workbench/file [show-file frame/3]
-        workbench/line: frame/4
-        show-source
+        either all [workbench/remote? frame/3 <> workbench/file] [
+            show-file/at frame/3 frame/4
+        ] [
+            if frame/3 <> workbench/file [show-file frame/3]
+            workbench/line: frame/4
+            show-source
+        ]
     ]
     show-values frame/1
 ]
 
-show-values: closure [frame [integer!]] [
+show-values: closure [frame [integer!] /local pause] [
     clear workbench/values
     workbench/value: none
+    pause: workbench/paused
     send-request/then reduce ['list-variables frame 'with-references] func [answer /local row] [
-        unless frame = workbench/call [exit]
+        unless all [frame = workbench/call same? pause workbench/paused] [exit]
         foreach scope answer/1 [
             row: make-value-row 0 none scope/1 none scope/3
             row/contents: scope/2
@@ -808,6 +831,9 @@ list-sizes: [
     app-list 400x110 520x110
     file-list 170x220 170x3000
     source-list 640x220 4000x3000
+    code-file-list 145x190 145x3000
+    code-source-list 420x190 4000x3000
+    paused-list 230x75 230x3000
     call-list 280x120 280x3000
     value-list 530x120 4000x3000
     output-list 820x142 4000x3000
@@ -1089,6 +1115,7 @@ open-window: func [given-tools [file! none!] /through folder [file! none!] /brow
         do %service-folders.reb
         do %workbench-layout.reb
         do %workbench-changes.reb
+        do %workbench-debug.reb
     ]
     workbench/window: view/no-wait/options either workbench/remote? [
         lay-out-workbench either browser [browser-connection-controls] [[]]
