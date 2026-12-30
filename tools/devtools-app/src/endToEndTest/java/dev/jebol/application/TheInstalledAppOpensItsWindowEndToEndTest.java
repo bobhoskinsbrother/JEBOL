@@ -16,13 +16,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 
 @Tag("opens-a-real-window")
 @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -39,12 +40,27 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
 
     private Process watching;
     private Process app;
+    private Path tools;
 
     @AfterEach
-    void closeTheApp() throws InterruptedException {
+    void closeTheApp() throws IOException, InterruptedException {
         for (Process started : Stream.of(watching, app).filter(Objects::nonNull).toList()) {
             started.destroy();
             started.waitFor();
+        }
+        Path connection = scratch.resolve("data/dev.jebol.devtools/service/connection.reb");
+        if (tools != null && Files.isRegularFile(connection)) {
+            String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+            Process stopped = withTestHome(new ProcessBuilder(java, "-jar", tools.toString(), "stop-service", "--rebol")
+                    .redirectErrorStream(true)).start();
+            assertThat(stopped.waitFor(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(stopped.exitValue()).as(new String(stopped.getInputStream().readAllBytes(),
+                    StandardCharsets.UTF_8)).isZero();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (Files.exists(connection) && System.nanoTime() < deadline) {
+                Thread.sleep(50);
+            }
+            assertThat(connection).doesNotExist();
         }
     }
 
@@ -87,12 +103,31 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
     }
 
     private Process launch(Path launcher) throws IOException {
-        ProcessBuilder starting = new ProcessBuilder(launcher.toString())
-                .redirectErrorStream(true).redirectOutput(scratch.resolve("said.txt").toFile());
+        return withTestHome(new ProcessBuilder(launcher.toString())
+                .redirectErrorStream(true).redirectOutput(scratch.resolve("said.txt").toFile())).start();
+    }
+
+    private ProcessBuilder withTestHome(ProcessBuilder starting) throws IOException {
         Map<String, String> environment = starting.environment();
         environment.put("HOME", Files.createDirectories(scratch.resolve("home")).toString());
         environment.put("XDG_DATA_HOME", scratch.resolve("data").toString());
-        return starting.start();
+        return starting;
+    }
+
+    private static boolean savedSettings(WatchService writes, Path settings) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        for (long remaining; (remaining = deadline - System.nanoTime()) > 0; ) {
+            WatchKey key = writes.poll(remaining, TimeUnit.NANOSECONDS);
+            if (key == null) {
+                return false;
+            }
+            boolean saved = key.pollEvents().stream().anyMatch(event -> settings.getFileName().equals(event.context()));
+            key.reset();
+            if (saved) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String listWindows() throws IOException, InterruptedException {
@@ -118,13 +153,13 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
     @DisplayName("the .deb made by the dev tools carries them, opens its window with the app that was open last, and keeps its settings")
     void theInstalledAppOpens() throws Exception {
         Path installed = unpackDeb();
-        assertThat(findIn(installed, "tools/jebol-devtools.jar"))
-                .hasSameBinaryContentAs(Path.of(System.getProperty("jebol.devtoolsJar")));
+        tools = findIn(installed, "tools/jebol-devtools.jar");
+        assertThat(tools).hasSameBinaryContentAs(Path.of(System.getProperty("jebol.devtoolsJar")));
         Path settings = rememberAnApp();
         watching = new ProcessBuilder("xprop", "-root", "-spy", "_NET_CLIENT_LIST").start();
         try (BufferedReader changes = watching.inputReader(StandardCharsets.UTF_8);
              WatchService writes = settings.getFileSystem().newWatchService()) {
-            settings.getParent().register(writes, StandardWatchEventKinds.ENTRY_MODIFY);
+            settings.getParent().register(writes, StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_CREATE);
             changes.readLine();
             assertThat(listWindows()).doesNotContain(WINDOW_TITLE);
 
@@ -132,10 +167,10 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
 
             app.onExit().thenRun(() -> stopWaiting(watching, writes));
             waitForWindow(changes);
-            assertThatCode(writes::take)
-                    .as("the app ended without keeping its settings, having said "
-                            + Files.readString(scratch.resolve("said.txt")))
-                    .doesNotThrowAnyException();
+            assertThat(savedSettings(writes, settings))
+                    .as("the workbench restored its remembered app. The launcher said %s",
+                            Files.readString(scratch.resolve("said.txt")))
+                    .isTrue();
             assertThat(app.isAlive()).isTrue();
             assertThat(scratch.resolve("said.txt")).content().doesNotContain("rror");
         }

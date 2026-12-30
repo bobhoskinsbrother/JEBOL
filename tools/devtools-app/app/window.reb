@@ -24,6 +24,7 @@ workbench: make object! [
     source-request: none
     breakpoint-editor: none
     debugger-shortcuts?: false
+    reopen-recent?: false
     package-check-request: none
     package-files: copy []
     pending: make map! []
@@ -177,6 +178,10 @@ receive-message: func [message /local rows] [
             either workbench/remote? [update-start-apps] [
                 rows: collect [foreach app message/2 [keep app/2]]
                 show-list 'recent rows
+            ]
+            if workbench/reopen-recent? [
+                workbench/reopen-recent?: false
+                unless empty? workbench/recent [open-recent 1]
             ]
         ]
         current-app [
@@ -1142,6 +1147,15 @@ make-asked-for: func [/local place platforms] [
 
 is-shown: func [window [gob! none!]] [
     true? all [window find system/view/screen-gob window]
+]
+
+open-owner-workbench: func [given-tools [file! none!] folder [file! none!] /reopen /local opened] [
+    do %owner-link.reb
+    opened: owner-link/connect
+    if string? opened [print opened quit/return 1]
+    workbench/reopen-recent?: true? all [reopen none? folder]
+    open-window/through given-tools folder
+    run-window
 ]
 
 open-window: func [given-tools [file! none!] /through folder [file! none!] /browser] [

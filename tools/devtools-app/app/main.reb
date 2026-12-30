@@ -17,4 +17,5 @@ status: call/wait/output/error reduce [
 ] explanation explanation
 unless zero? status [print trim explanation quit/return status]
 
-do %open-window.reb
+do %window.reb
+open-owner-workbench/reopen tools-jar none
