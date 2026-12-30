@@ -48,7 +48,7 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 | Tab | What is there |
 | --- | --- |
-| Code & debug | syntax-coloured code. A breakpoint's condition is asked for at its line |
+| Code & debug | syntax-coloured code |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 
 - **Few buttons.** Where to run is a drop-down. Breakpoints are dots beside the

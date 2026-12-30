@@ -22,6 +22,7 @@ workbench: make object! [
     folder: none
     file: none
     source-request: none
+    breakpoint-editor: none
     pending: make map! []
     running?: false
     packaging?: false
@@ -475,6 +476,7 @@ show-command-answer: func [answer /local pending name action] [
     if all [not find [open-app create-app] name not strict-equal? pending/2 workbench/folder] [exit]
     workbench/answer: answer
     if answer/2 = 'failed [
+        if all [workbench/remote? name = 'set-breakpoint show-breakpoint-refusal answer/1 answer/4] [exit]
         if all [workbench/remote? name = 'get-changes] [
             if answer/1 = workbench/change-request [set-face face-of 'change-lines answer/4]
             exit
@@ -735,14 +737,17 @@ click-line: func [line [integer!] /local action] [
     send-request reduce [action workbench/file line]
 ]
 
-describe-line: func [/local request condition message] [
+describe-line: does [
     unless workbench/line [tell-user "Click a line first." exit]
-    request: reduce ['set-breakpoint workbench/file workbench/line]
-    condition: get-face face-of 'condition
-    message: get-face face-of 'message
+    send-request line-breakpoint-request workbench/file workbench/line
+        get-face face-of 'condition get-face face-of 'message
+]
+
+line-breakpoint-request: func [file line condition message /local request] [
+    request: reduce ['set-breakpoint file line]
     unless empty? condition [append request reduce ['condition condition]]
     unless empty? message [append request reduce ['message message]]
-    send-request request
+    request
 ]
 
 evaluate-typed: func [/local source] [

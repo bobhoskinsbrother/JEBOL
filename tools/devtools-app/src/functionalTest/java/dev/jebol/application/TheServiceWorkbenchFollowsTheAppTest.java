@@ -156,6 +156,16 @@ class TheServiceWorkbenchFollowsTheAppTest {
     }
 
     @Test
+    @DisplayName("the workbench shows the reported error when it pauses on an exception")
+    void showsTheReasonForAnErrorPause() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [app-state paused %main.reb 2 reason error "Cannot divide by zero."]
+                reduce [get-face face-of 'status workbench/printed]
+                """)).contains("Paused at main.reb:2", "Cannot divide by zero.");
+    }
+
+    @Test
     @DisplayName("the browser copies the selected service file's path even when an older source reply arrives last")
     void copiesTheLatestSelectedPath() {
         assertThat(app.answerTo("""
@@ -176,6 +186,48 @@ class TheServiceWorkbenchFollowsTheAppTest {
                 reduce [copied length? requests]
                 """)).isEqualTo("""
                 ["/apps/notes/lib/store.reb" 2]""");
+    }
+
+    @Test
+    @DisplayName("a breakpoint editor keeps its file and line when the selection changes and preserves a refused condition")
+    void editsTheBreakpointAtTheLineItOpenedOn() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [script-files [%main.reb %lib/store.reb]]
+                receive-message [app-state paused %main.reb 2 reason breakpoint]
+                receive-message [1 succeeded text "Rebol []^/print count"]
+                receive-message [breakpoints [[%main.reb 2 verified condition "count > 0" message "saved"]]]
+                press 'edit-breakpoint
+                reduce [
+                    get-face in-dialog 'breakpoint-heading
+                    get-face in-dialog 'breakpoint-condition
+                    get-face in-dialog 'breakpoint-message
+                ]
+                """)).isEqualTo("""
+                ["Breakpoint at main.reb:2" "count > 0" "saved"]""");
+
+        assertThat(app.answerTo("""
+                choose-file 2
+                set-face in-dialog 'breakpoint-condition "count > 1"
+                do-face in-dialog 'save-breakpoint
+                do-face in-dialog 'save-breakpoint
+                reduce [length? requests last requests]
+                """)).isEqualTo("""
+                [4 [4 set-breakpoint %main.reb 2 condition "count > 1" message "saved"]]""");
+
+        assertThat(app.answerTo("""
+                receive-message [4 failed reason "The debugger refused that condition."]
+                reduce [
+                    get-face in-dialog 'breakpoint-status
+                    get-face in-dialog 'breakpoint-condition
+                ]
+                """)).isEqualTo("""
+                ["The debugger refused that condition." "count > 1"]""");
+        assertThat(app.answerTo("""
+                do-face in-dialog 'save-breakpoint
+                receive-message [5 succeeded verified 2]
+                none? workbench/dialog
+                """)).isEqualTo("#(true)");
     }
 
     @Test

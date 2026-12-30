@@ -59,6 +59,7 @@ clear-browser-app: does [
     close-dialog
     workbench/folder: workbench/file: workbench/entry: workbench/line: workbench/paused: none
     workbench/source-request: none
+    workbench/breakpoint-editor: none
     workbench/call: workbench/value: workbench/answer: none
     workbench/running?: workbench/packaging?: workbench/files-changed?: false
     workbench/opening?: workbench/creating?: workbench/created?: false
@@ -75,7 +76,7 @@ clear-browser-app: does [
     foreach name [files source calls values] [show-list name []]
     update-start-apps
     show-list 'llm-work ["AI activity will appear here."]
-    foreach name [condition message new-value source-typed] [set-face face-of name ""]
+    foreach name [new-value source-typed] [set-face face-of name ""]
     show-output
     show-pause-tools false
     show-changed-files copy []

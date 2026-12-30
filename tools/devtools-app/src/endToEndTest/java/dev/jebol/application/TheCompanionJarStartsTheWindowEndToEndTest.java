@@ -275,6 +275,9 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         assertThat(owner.ask(3, "run-app")).startsWith("[3 succeeded");
                         waitForShownText(operator, "Paused at main.reb:2");
                         waitForShownText(operator, "Variables");
+                        clickOnShownText(operator, "Breakpoint...");
+                        waitForShownText(operator, "Breakpoint at main.reb:2");
+                        clickOnShownText(operator, "Cancel");
                         clickOnShownText(operator, "▶");
                         assertThat(owner.receive("[app-state ended")).startsWith("[app-state ended");
 

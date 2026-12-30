@@ -14,19 +14,13 @@ lay-out-workbench-code: does [
                         ]
                         pause: toggle "Pause" do [set-face face false ask-to-pause]
                         again: toggle "Restart" do [set-face face false send-command [restart-app]]
+                        edit-breakpoint: toggle "Breakpoint..." do [set-face face false open-breakpoint-editor]
                         every-error: check "Stop at every error" do [choose-errors]
                     ]
                     group 2 [
-                        group 1 [
-                            group 2 [
-                                files: code-file-list do [choose-file value]
-                                source: code-source-list do [if value [click-line value]]
-                            ]
-                            group [
-                                label "Stop only if" condition: field options [size: 126x38]
-                                label "Or print" message: field options [size: 126x38]
-                                describe: toggle "Set" do [set-face face false describe-line]
-                            ]
+                        group 2 [
+                            files: code-file-list do [choose-file value]
+                            source: code-source-list do [if value [click-line value]]
                         ]
                         pause-tools: group 1 [group []]
                     ]
@@ -69,7 +63,7 @@ show-pause-tools: func [paused?] [
     mount-workbench-panel 'pause-tools either paused? [workbench/parts/paused-tools] [workbench/parts/no-pause-tools]
 ]
 
-show-workbench-pause: closure [message [block!] /local file line] [
+show-workbench-pause: closure [message [block!] /local file line reason] [
     show-code-files
     show-workbench-page 'code
     show-pause-tools true
@@ -85,6 +79,8 @@ show-workbench-pause: closure [message [block!] /local file line] [
             show-source
         ] [show-file/at file line]
     ] [tell-status "Paused"]
+    reason: find message 'reason
+    if all [reason reason/2 = 'error string? reason/3] [say-line reason/3]
     send-request/then [list-calls] func [answer] [
         if same? message workbench/paused [show-calls answer/1]
     ]
@@ -94,6 +90,71 @@ run-to-chosen-line: does [
     if all [debugger/is-stopped workbench/file workbench/line] [
         send-request reduce ['run-to-line workbench/file workbench/line]
     ]
+]
+
+open-breakpoint-editor: func [/local file line point options heading] [
+    if workbench/dialog [exit]
+    unless all [workbench/file workbench/line positive? workbench/line] [
+        tell-status "Select a line first."
+        exit
+    ]
+    file: workbench/file
+    line: workbench/line
+    point: breakpoint-at line
+    options: either point [skip point 3] [[]]
+    heading: ajoin ["Breakpoint at " file ":" line]
+    workbench/dialog: view/no-wait/options [
+        group 1 [
+            breakpoint-heading: info "" options [size: 400x40]
+            label "Stop only if"
+            breakpoint-condition: field options [size: 400x40]
+            label "Or print"
+            breakpoint-message: field options [size: 400x40]
+            breakpoint-status: info "" options [size: 400x40]
+            group [
+                save-breakpoint: button "Set breakpoint" do [save-breakpoint-editor]
+                toggle "Cancel" do [close-dialog]
+            ]
+        ]
+    ] [title: "Breakpoint"]
+    workbench/breakpoint-editor: make map! reduce [
+        'folder workbench/folder 'file file 'line line 'window workbench/dialog 'request none
+    ]
+    set-face in-dialog 'breakpoint-heading heading
+    set-face in-dialog 'breakpoint-condition any [select options 'condition ""]
+    set-face in-dialog 'breakpoint-message any [select options 'message ""]
+    focus in-dialog 'breakpoint-condition
+]
+
+active-breakpoint-editor: func [/local editor] [
+    all [
+        editor: workbench/breakpoint-editor
+        same? editor/window workbench/dialog
+        strict-equal? editor/folder workbench/folder
+        editor
+    ]
+]
+
+save-breakpoint-editor: closure [/local editor request window] [
+    unless editor: active-breakpoint-editor [exit]
+    if all [editor/request select workbench/pending editor/request] [exit]
+    request: line-breakpoint-request editor/file editor/line
+        get-face in-dialog 'breakpoint-condition
+        get-face in-dialog 'breakpoint-message
+    window: workbench/dialog
+    editor/request: workbench/request-number + 1
+    set-face in-dialog 'breakpoint-status "Saving..."
+    unless send-request/then request func [reply] [
+        if same? window workbench/dialog [close-dialog]
+    ] [
+        unless workbench/answer [set-face in-dialog 'breakpoint-status "The dev tools' service is disconnected."]
+    ]
+]
+
+show-breakpoint-refusal: func [number reason /local editor] [
+    unless all [editor: active-breakpoint-editor number = editor/request] [return false]
+    set-face in-dialog 'breakpoint-status reason
+    true
 ]
 
 hand-off-file: func [path [file! none!] line [integer! none!] /local request] [
