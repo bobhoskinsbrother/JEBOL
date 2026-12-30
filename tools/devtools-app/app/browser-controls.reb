@@ -89,10 +89,10 @@ clear-browser-app: does [
     tell-status "No service is connected."
 ]
 
-connect-to-service: func [/local chosen opened] [
+connect-to-service: func [/at address [string!] /local chosen opened] [
     owner-link/disconnect
     clear-browser-app
-    chosen: browser-connections/with-key trim copy get-face face-of 'service-url
+    chosen: browser-connections/with-key either at [address] [trim copy get-face face-of 'service-url]
     if string? chosen [
         set-face face-of 'connection-status chosen
         focus face-of 'service-url
@@ -100,7 +100,7 @@ connect-to-service: func [/local chosen opened] [
     ]
     set-face face-of 'connection-status "Connecting..."
     opened: owner-link/connect/at chosen/3
-    set-face face-of 'service-url chosen/1
+    unless at [set-face face-of 'service-url chosen/1]
     if string? opened [
         set-face face-of 'connection-status opened
         focus face-of 'service-url

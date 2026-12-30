@@ -36,6 +36,28 @@ class TheBrowserWorkbenchConnectsToServicesTest {
     }
 
     @Test
+    @DisplayName("only the site's own default route can be chosen without an owner key")
+    void usesTheSecureOriginForTheDefaultRoute() {
+        assertThat(page.answerTo("""
+                open-window/browser none
+                browser-connections/use-page-origin "https://coding-one:8443"
+                owner-link/connect: func [/at address [url!]] [
+                    attempted: address
+                    "The service refused the connection."
+                ]
+                connect-to-service/at browser-connections/host-address
+                reduce [
+                    attempted
+                    get-face face-of 'service-url
+                    get-face face-of 'connection-status
+                    browser-connections/addresses
+                    browser-connections/with-key "wss://coding-two:8443/jebol-service/"
+                ]
+                """)).isEqualTo("""
+                [wss://coding-one:8443/jebol-service/ "" "The service refused the connection." [] "Enter the owner key at the end of the service URL."]""");
+    }
+
+    @Test
     @DisplayName("selecting a recent app uses the service connection and reports a lost connection")
     void asksTheServiceWhenARecentAppIsChosen() {
         assertThat(page.answerTo("""

@@ -21,6 +21,7 @@ import dev.jebol.domain.host.HostPorts;
 import dev.jebol.domain.host.ImagePort;
 import dev.jebol.domain.render.DrawingCommand;
 import dev.jebol.domain.render.TextMeasurement;
+import dev.jebol.domain.value.StringValue;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.core.JSPromise;
 import org.teavm.jso.function.JSConsumer;
@@ -82,8 +83,12 @@ final class WorkerSession implements PageViewer {
         Bounds bounds = addSiteExtensions(new ShippedPageBounds().bounds(), allowed);
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
                 debugger.map(PageDebugger::breakpointWord).map(bounds::add).orElse(bounds));
+        interpreter.setSystemValue("page-origin", StringValue.of(pageOrigin()));
         debugger.ifPresent(watching -> watching.watch(interpreter));
     }
+
+    @JSBody(script = "return self.location.origin;")
+    private static native String pageOrigin();
 
     private static Bounds addSiteExtensions(Bounds bounds, SiteExtensions allowed) {
         Bounds added = bounds;

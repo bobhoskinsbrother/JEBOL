@@ -4,11 +4,23 @@ browser-connections: make object! [
     file: join system/options/data %devtools-connections.reb
     window: none
     active-address: copy ""
+    host-address: copy ""
     addresses: copy []
     keys: make map! []
     path-char: complement charset "?#^M^/^- "
     authority-char: complement charset "/@?#^M^/^- "
     hex: charset "0123456789abcdefABCDEF"
+
+    use-page-origin: func [origin [string! none!] /local address] [
+        address: all [
+            origin
+            case [
+                find/match origin "https://" [join "wss://" skip origin 8]
+                find/match origin "http://" [join "ws://" skip origin 7]
+            ]
+        ]
+        host-address: either address [join address "/jebol-service/"] [copy ""]
+    ]
 
     is-address?: func [text /local authority] [
         all [
@@ -31,6 +43,7 @@ browser-connections: make object! [
 
     with-key: func [text /local slash base key] [
         unless is-address? text [return "Enter a ws:// or wss:// service URL."]
+        if strict-equal? text host-address [return reduce [text none to url! text]]
         slash: find/last text #"/"
         base: copy/part text next slash
         key: either tail? next slash [select/case keys base] [copy next slash]
@@ -41,7 +54,7 @@ browser-connections: make object! [
     remember: func [address key /local previous] [
         if previous: find/case addresses address [remove previous]
         insert addresses address
-        put/case keys address key
+        if key [put/case keys address key]
         true? attempt [
             make-dir/deep system/options/data
             write file mold addresses

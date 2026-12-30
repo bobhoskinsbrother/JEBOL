@@ -21,11 +21,13 @@
 
 <h2 id="browser-service">Connecting a browser workbench</h2>
 
-<p>For a workbench site on a separate origin, set <code>JEBOL_WORKBENCH_ORIGINS</code> on the service machine before starting the service. Give the site’s origin, such as <code>https://workbench.example.org</code>. Include the port if the site uses one and separate multiple origins with spaces.</p>
+<p>When you open the hosted workbench, it tries the <code>/jebol-service/</code> WebSocket route on the same origin. On the serving host, have the reverse proxy authorize access to that route and forward upgrades to the local service's <code>ws://127.0.0.1:&lt;port&gt;/&lt;owner-key&gt;</code>. Keep the owner key in the proxy configuration.</p>
 
-<p>In the browser workbench, paste the complete WebSocket address into <strong>Service URL</strong> and press <strong>Connect</strong>. The service's private <code>service/connection.reb</code> file contains its loopback port and the owner key. Through a Tailscale proxy the address can look like <code>wss://coding-one.example.ts.net/&lt;owner-key&gt;</code>. Use the owner key in the last path segment.</p>
+<p>Set <code>JEBOL_WORKBENCH_ORIGINS</code> on the service machine before starting the service. Give the workbench site's origin, such as <code>https://coding-one.example.ts.net</code>. Include the port if the site uses one and separate multiple origins with spaces. The service's private <code>service/connection.reb</code> file contains the loopback port and owner key.</p>
 
-<p><strong>Connection history</strong> remembers successful addresses in this browser, most recent first. Select an address to fill the field. A new page asks you to enter the owner key again.</p>
+<p>To choose another machine, paste its complete WebSocket address into <strong>Service URL</strong> and press <strong>Connect</strong>. Through a Tailscale proxy the address can look like <code>wss://coding-two.example.ts.net/&lt;owner-key&gt;</code>. Use the owner key in the last path segment.</p>
+
+<p><strong>Connection history</strong> remembers successful addresses in this browser, most recent first. Select an address to fill the field. A new page asks you to enter the owner key again for another machine. History lasts while the page is open if the browser provides only in-memory storage.</p>
 
 <h2 id="app">Opening an app</h2>
 

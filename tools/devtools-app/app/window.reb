@@ -1149,8 +1149,12 @@ open-window: func [given-tools [file! none!] /through folder [file! none!] /brow
     ] [make-parts]
     if browser [
         browser-connections/load-history
+        browser-connections/use-page-origin select system/options 'page-origin
         clear-browser-app
         open-browser-connection
+        unless empty? browser-connections/host-address [
+            connect-to-service/at browser-connections/host-address
+        ]
         exit
     ]
     show-ai-settings

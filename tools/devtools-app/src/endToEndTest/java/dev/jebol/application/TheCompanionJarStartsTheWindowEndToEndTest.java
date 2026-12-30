@@ -18,11 +18,13 @@ import org.openqa.selenium.bidi.module.Script;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -249,6 +251,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                     try {
                         operator.browser().navigate().refresh();
                         waitForShownText(operator, "Service URL");
+                        waitForShownText(operator, "Cannot reach the service.");
                         operator.types(address + key);
                         operator.pressesEnter();
                         waitForShownText(operator, "Choose an app.");
@@ -286,6 +289,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         clickOnShownText(operator, "Breakpoint...");
                         waitForShownText(operator, "Breakpoint at main.reb:2");
                         clickOnShownText(operator, "Cancel");
+                        waitForHiddenText(operator, "Breakpoint at main.reb:2");
                         assertThat(pressesF5(operator, true)).isFalse();
                         assertThat(pressesF5(operator, false)).isTrue();
                         String ended = owner.receive("[app-state ended");
@@ -309,6 +313,171 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         }
     }
 
+    @Test
+    @ExtendWith(TheSuitesPageBrowsers.class)
+    @DisplayName("a browser workbench connects to its serving host on arrival")
+    void connectsToTheServingHost(PageBrowsers browsers) throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+
+        Path workbench = copyBrowserWorkbench();
+        new TheDevtoolsJar(tools).run(workbench, "package", "--web");
+        try (WorkbenchSite site = new WorkbenchSite(workbench.resolve("build/jebol/web/site"))) {
+            URI page = URI.create(site.origin() + "/");
+            ProcessBuilder starting = startCompanion("--service")
+                    .redirectOutput(scratch.resolve("service.log").toFile());
+            starting.environment().put("JEBOL_WORKBENCH_ORIGINS", site.origin());
+            Process service = starting.start();
+            try (HttpClient http = HttpClient.newHttpClient()) {
+                HttpResponse<String> workbenchPage = http.send(
+                        HttpRequest.newBuilder(page).timeout(Duration.ofSeconds(10)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                assertThat(workbenchPage.statusCode()).as("the workbench page from %s", page).isEqualTo(200);
+                assertThat(workbenchPage.body()).contains("<canvas");
+                String connection = Files.readString(connectionFile(service));
+                site.forwardServiceTo(connection);
+                try (Client owner = new Client(http, connection, "owner")) {
+                    assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                    try (AnOperatorAtThePage operator =
+                                 new AnOperatorAtThePage(browsers, "chrome", site.origin()).opensThePage()) {
+                        Script scripts = new Script(operator.browser());
+                        String recording = scripts.addPreloadScript(RECORD_SHOWN_TEXT);
+                        try {
+                            operator.browser().navigate().to(page.toString());
+                            waitForShownText(operator, "Service URL");
+                            waitForShownText(operator, "Choose an app.");
+                            waitForShownText(operator, "Notes");
+                            clickOnShownText(operator, "Service URL");
+                            waitForShownText(operator, "Connection history");
+                            waitForShownText(operator, "ws://" + site.address() + "/jebol-service/");
+                        } finally {
+                            scripts.removePreloadScript(recording);
+                        }
+                    }
+                    assertThat(owner.ask(2, "stop-service")).isEqualTo("[2 succeeded]");
+                    assertThat(service.waitFor(10, TimeUnit.SECONDS)).isTrue();
+                }
+            } finally {
+                stopWorkbench(service);
+            }
+        }
+    }
+
+    private static final class WorkbenchSite implements AutoCloseable {
+        private final Path site;
+        private final ServerSocket listening;
+        private volatile URI service;
+
+        WorkbenchSite(Path site) throws IOException {
+            this.site = site;
+            listening = new ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"));
+            Thread.startVirtualThread(() -> {
+                try {
+                    while (!listening.isClosed()) {
+                        Socket browser = listening.accept();
+                        Thread.startVirtualThread(() -> forward(browser));
+                    }
+                } catch (IOException stopped) {
+                    if (!listening.isClosed()) {
+                        throw new java.io.UncheckedIOException(stopped);
+                    }
+                }
+            });
+        }
+
+        String origin() {
+            return "http://" + address();
+        }
+
+        String address() {
+            return "127.0.0.1:" + listening.getLocalPort();
+        }
+
+        void forwardServiceTo(String connection) {
+            String port = Client.field(connection, "port", "\\d+");
+            String key = Client.field(connection, "owner", "[0-9A-Fa-f]{64}");
+            service = URI.create("ws://127.0.0.1:" + port + "/" + key);
+        }
+
+        private void forward(Socket browser) {
+            try (browser) {
+                var input = new BufferedInputStream(browser.getInputStream());
+                String line = readLine(input);
+                if (line.startsWith("GET /jebol-service/ ")) {
+                    forwardWebSocket(line, input, browser);
+                } else if (line.startsWith("GET /")) {
+                    serveFile(line, input, browser);
+                }
+            } catch (IOException closed) {
+                // Requests already in flight can end when the browser is closed.
+            }
+        }
+
+        private void serveFile(String request, InputStream input, Socket browser) throws IOException {
+            while (!readLine(input).isBlank()) {
+                // Consume the remainder of the HTTP request headers.
+            }
+            String path = URI.create(request.split(" ", 3)[1]).getPath();
+            Path file = site.resolve(path.equals("/") ? "index.html" : path.substring(1)).normalize();
+            var output = browser.getOutputStream();
+            if (!file.startsWith(site) || !Files.isRegularFile(file)) {
+                output.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                return;
+            }
+            output.write(("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: " + contentType(path)
+                    + "\r\nContent-Length: " + Files.size(file) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            Files.copy(file, output);
+        }
+
+        private static String contentType(String path) {
+            if (path.equals("/")) {
+                return "text/html";
+            }
+            return switch (path.substring(path.lastIndexOf('.') + 1)) {
+                case "html" -> "text/html";
+                case "js" -> "text/javascript";
+                case "css" -> "text/css";
+                case "json" -> "application/json";
+                case "wasm" -> "application/wasm";
+                default -> "application/octet-stream";
+            };
+        }
+
+        private void forwardWebSocket(String request, InputStream input, Socket browser) throws IOException {
+            URI upstream = service;
+            try (Socket server = new Socket(upstream.getHost(), upstream.getPort())) {
+                server.getOutputStream().write(
+                        request.replace("/jebol-service/", upstream.getRawPath()).getBytes(StandardCharsets.US_ASCII));
+                Thread.startVirtualThread(() -> {
+                    try {
+                        input.transferTo(server.getOutputStream());
+                        server.shutdownOutput();
+                    } catch (IOException closed) {
+                        // The browser or the upstream closed the connection.
+                    }
+                });
+                server.getInputStream().transferTo(browser.getOutputStream());
+            }
+        }
+
+        private static String readLine(InputStream input) throws IOException {
+            StringBuilder line = new StringBuilder();
+            for (int octet; line.length() < 8192 && (octet = input.read()) >= 0; ) {
+                line.append((char) octet);
+                if (octet == '\n') {
+                    return line.toString();
+                }
+            }
+            return "";
+        }
+
+        @Override
+        public void close() throws IOException {
+            listening.close();
+        }
+    }
+
     private Path copyBrowserWorkbench() throws IOException {
         Path browser = Files.createDirectory(scratch.resolve("browser workbench"));
         try (Stream<Path> files = Files.list(Path.of(System.getProperty("jebol.browserWorkbench")))) {
@@ -320,13 +489,24 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private static void waitForShownText(AnOperatorAtThePage operator, String text) {
+        waitForText(operator, text, true);
+    }
+
+    private static void waitForHiddenText(AnOperatorAtThePage operator, String text) {
+        waitForText(operator, text, false);
+    }
+
+    private static void waitForText(AnOperatorAtThePage operator, String text, boolean shouldShow) {
         new WebDriverWait(operator.browser(), Duration.ofSeconds(25)).withMessage(() ->
-                        "the page did not show " + text + ". It showed " + ((JavascriptExecutor) operator.browser()).executeScript("""
+                        "the page did not " + (shouldShow ? "show " : "hide ") + text
+                                + ". It showed " + ((JavascriptExecutor) operator.browser()).executeScript("""
                                 return [...(window.shownText || new Map()).keys()].slice(-15)
                                     .map(text => text.replace(/(wss?:\\/\\/[^/\\s]+)\\/.*/i, '$1/[path]'));
                                 """) + ". Output " + sanitizedPageText(operator.readOutput())
-                                + ". Errors " + sanitizedPageText(operator.readErrorOutput()))
-                .until(browser -> Boolean.TRUE.equals(((JavascriptExecutor) browser).executeScript("""
+                                + ". Errors " + sanitizedPageText(operator.readErrorOutput())
+                                + ". Browser log " + sanitizedPageText(operator.browser().manage().logs()
+                                        .get("browser").getAll().stream().map(Object::toString).toList()))
+                .until(browser -> shouldShow == Boolean.TRUE.equals(((JavascriptExecutor) browser).executeScript("""
                         return [...(window.shownText || new Map()).keys()].some(text => text.includes(arguments[0]));
                         """, text)));
     }
