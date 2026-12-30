@@ -69,6 +69,11 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
         HttpServer listening = HttpServer.create(new InetSocketAddress(findLoopbackAddress(), port), 0);
         WebScreenServer serving = new WebScreenServer(listening, DefaultFont.readFrom(files));
         listening.setExecutor(Executors.newCachedThreadPool(WebScreenServer::startDaemonConnection));
+        listening.createContext("/", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(404, -1);
+            }
+        });
         String root = serving.root;
         listening.createContext(root, serving::servePage);
         listening.createContext(root + "paint", serving::openPaintStreamThatBrowserCloses);

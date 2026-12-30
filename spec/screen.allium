@@ -1612,6 +1612,16 @@ rule ABrowserWithNobodyAttachedIsAScreenThatIsNotThere {
         run.refused_service = windows
 }
 
+rule AServedScreenRefusesRequestsWithoutItsKey {
+    when: PageRequestReceived(port, request)
+    requires: the_request_is_valid_http(request)
+    requires: the_address_does_not_have_the_screens_key(port, request)
+
+    ensures: the_request_receives_an_empty_404_response(request)
+    ensures: no_page_content_is_sent_and_no_screen_event_is_processed(port)
+    ensures: a_connection_can_be_reused_when_the_http_transport_finishes_consuming_the_request(request)
+}
+
 -- An event from a browser names a gob and joins the same queue every other
 -- event joins.
 --

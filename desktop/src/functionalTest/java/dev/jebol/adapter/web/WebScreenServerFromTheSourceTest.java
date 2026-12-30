@@ -23,10 +23,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -168,6 +170,33 @@ class WebScreenServerFromTheSourceTest {
             assertThat(client.send(HttpRequest.newBuilder(withoutKey)
                             .POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(404);
+            assertThat(serving.isConnected()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a POST without the key receives an empty 404 and the connection can carry the next request")
+        @Timeout(20)
+        void refusesAPostAndReadsTheNextRequest() throws IOException {
+            URI page = URI.create(serving.address());
+            String body = "[\"" + "a".repeat(32 * 1024) + "\"]";
+            String requests = String.format(Locale.ROOT, """
+                    POST /jebol-screen.js HTTP/1.1\r
+                    Host: %1$s\r
+                    Content-Length: %2$d\r
+                    \r
+                    %3$sGET /paint HTTP/1.1\r
+                    Host: %1$s\r
+                    Connection: close\r
+                    \r
+                    """, page.getRawAuthority(), body.length(), body);
+
+            try (Socket browser = new Socket(page.getHost(), page.getPort())) {
+                browser.setSoTimeout(5_000);
+                browser.getOutputStream().write(requests.getBytes(StandardCharsets.US_ASCII));
+                String replies = new String(browser.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
+                assertThat(replies.split("\r\n\r\n")).hasSize(2)
+                        .allSatisfy(reply -> assertThat(reply).startsWith("HTTP/1.1 404 "));
+            }
             assertThat(serving.isConnected()).isFalse();
         }
 
