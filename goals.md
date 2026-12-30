@@ -27,17 +27,22 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Finish Code & debug and Package.** Complete the layouts below and use the
+1. **Connect the browser to the serving host by default.** Open the workbench
+   at its web address and connect to the service endpoint on that host. Keep
+   **Service URL** available for choosing another machine.
+2. **Finish Code & debug and Package.** Complete the layouts below and use the
    service-backed workbench in the installed app. Keep app operations in the
    REBOL service.
-2. **Finish sharing the app between clients.** Remove the remaining discovery
+3. **Finish sharing the app between clients.** Remove the remaining discovery
    through `open.json` and `look-for-open-app` once the window, terminal and MCP
    use the same service for open apps. Connect editors to the app the service has
    open through the Debug Adapter Protocol. Keep the existing MCP tests passing.
-3. **Use it by hand.** Try Linux, Windows, an ARM Mac, the owner's Intel Mac and
-   a browser over SSH. Cancel folder selection, press twice, choose the wrong folder
-   and close partway through. Add a test that repeats each fault and fix it. The
-   goal is done after a full pass finds no faults and the owner agrees.
+4. **Use it by hand.** Try Linux, Windows, an ARM Mac and the owner's Intel Mac.
+   From the laptop's browser, open the served workbench directly. Check that it
+   connects to that host's service and can switch to another machine. Cancel
+   folder selection, press twice, choose the wrong folder and close partway
+   through. Add a test that repeats each fault and fix it. The goal is done
+   after a full pass finds no faults and the owner agrees.
 
 #### Workbench layout
 
