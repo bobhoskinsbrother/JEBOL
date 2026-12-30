@@ -1258,6 +1258,14 @@ rule AnAppRunFromSshCanBeSeenInABrowser {
     ensures: the_page_port_is_separate_from_the_reload_server_port()
 }
 
+rule TheInstalledWorkbenchUsesTheSharedService {
+    when: InstalledWorkbenchOpened(workbench)
+
+    ensures: the_workbench_starts_or_joins_the_local_service_used_by_the_terminal(workbench)
+    ensures: the_installed_workbench_is_an_owner_client_of_that_service(workbench)
+    ensures: closing_the_workbench_leaves_the_service_and_its_apps_running(workbench)
+}
+
 rule AHostedBrowserWorkbenchTriesItsOwnService {
     when: BrowserWorkbenchOpened(workbench, page_origin)
 
@@ -1432,6 +1440,7 @@ surface TheWindow {
         WindowToolCalledThroughMcp(client, folder, tool)
         AppToolCalledThroughMcp(client, folder, tool)
         OpenCalledFromTerminal(folder, place, page_port)
+        InstalledWorkbenchOpened(workbench)
         ServiceRequestCalledFromTerminal(folder, name, arguments, format)
         RunCalledFromTerminal(folder, place, page_port)
         BrowserWorkbenchOpened(workbench, page_origin)

@@ -90,6 +90,17 @@ public final class Workbench {
         }
     }
 
+    static void startService(String java, Path tools) {
+        try {
+            prepare(java, tools);
+        } catch (IOException problem) {
+            throw new PackagingRefused("cannot start the dev tools' service: " + problem.getMessage());
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new PackagingRefused("starting the dev tools' service was interrupted");
+        }
+    }
+
     static int pagePort(Optional<String> port, String screen, String option) {
         if (port.isEmpty()) {
             return 0;

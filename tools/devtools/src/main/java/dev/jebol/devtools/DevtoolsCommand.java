@@ -32,6 +32,7 @@ public final class DevtoolsCommand {
     static final String USAGE = """
             usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
                    java -jar jebol-devtools.jar open [--screen=window | --screen=web] [--port number] [folder]
+                   java -jar jebol-devtools.jar start-service
                    java -jar jebol-devtools.jar service-request [arguments] [--rebol]
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
                                                     [--port number] [--page-port number]
@@ -146,6 +147,7 @@ public final class DevtoolsCommand {
             switch (command) {
                 case "new" -> writeNewApp(words);
                 case "open" -> openWorkbench(words);
+                case "start-service" -> Workbench.startService(findJava(), findThisJar());
                 case "request" -> {
                     if (words.isEmpty()) {
                         throw new PackagingRefused("give the service request after request");

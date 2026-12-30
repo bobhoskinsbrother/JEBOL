@@ -1086,27 +1086,40 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     @Test
-    @DisplayName("with jebol-devtools.jar beside it, it starts the window's app, and ends with it, leaving no file behind")
+    @DisplayName("the installed app entry serves the workbench on the shared service and leaves it running on close")
     void startsTheWindowAndEndsWithIt() throws Exception {
         copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
         Process companion = startCompanion("--screen=web").start();
-        try (BufferedReader said = companion.inputReader(StandardCharsets.UTF_8)) {
+        try (BufferedReader said = companion.inputReader(StandardCharsets.UTF_8);
+             HttpClient http = HttpClient.newHttpClient()) {
             String address = readAddress(said);
 
-            HttpResponse<String> page = HttpClient.newHttpClient().send(
+            HttpResponse<String> page = http.send(
                     HttpRequest.newBuilder(URI.create(address)).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(page.statusCode()).isEqualTo(200);
 
-            windowOf(companion).destroy();
-            companion.waitFor();
+            try (InputStream paint = watchPage(http, URI.create(address))) {
+                assertThat(paint.read()).isEqualTo(':');
+                Path connection = connectionFile(companion);
+                List<String> startup = new ArrayList<>();
+                while (said.ready()) {
+                    startup.add(said.readLine());
+                }
+                assertThat(connection).as("the workbench printed %s. Service log %s",
+                        startup, readLog(serviceData().resolve("service.log"))).isRegularFile();
+                try (Client owner = new Client(http, Files.readString(connection), "owner")) {
+                    assertThat(owner.receive("[permissions ")).isEqualTo("[permissions all]");
+                    windowOf(companion).destroy();
+                    assertThat(companion.waitFor(10, TimeUnit.SECONDS)).isTrue();
+                    assertThat(owner.ask(1, "list-dir %/")).startsWith("[1 succeeded");
+                }
+            }
             try (Stream<Path> left = Files.list(scratch.resolve("temporary"))) {
                 assertThat(left.map(Path::getFileName).map(Path::toString))
                         .noneMatch(name -> name.startsWith("jebol-devtools-app"));
             }
         } finally {
-            companion.descendants().forEach(ProcessHandle::destroy);
-            companion.destroy();
-            companion.waitFor();
+            stopCompanionAndItsService(companion);
         }
     }
 
@@ -1125,9 +1138,26 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
 
             assertThat(window.isAlive()).isFalse();
         } finally {
-            companion.descendants().forEach(ProcessHandle::destroy);
-            companion.destroy();
-            companion.waitFor();
+            stopCompanionAndItsService(companion);
+        }
+    }
+
+    private void stopCompanionAndItsService(Process companion) throws Exception {
+        try {
+            Path connection = serviceData().resolve("service/connection.reb");
+            if (Files.isRegularFile(connection)) {
+                try (HttpClient http = HttpClient.newHttpClient();
+                     Client owner = new Client(http, Files.readString(connection), "owner")) {
+                    assertThat(owner.ask(1, "stop-service")).isEqualTo("[1 succeeded]");
+                }
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (Files.exists(connection) && System.nanoTime() < deadline) {
+                    Thread.sleep(50);
+                }
+                assertThat(connection).doesNotExist();
+            }
+        } finally {
+            stopWorkbench(companion);
         }
     }
 
