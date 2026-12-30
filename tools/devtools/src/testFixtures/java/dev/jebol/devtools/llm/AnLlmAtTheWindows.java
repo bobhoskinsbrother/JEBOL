@@ -6,6 +6,9 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -193,6 +196,9 @@ public record AnLlmAtTheWindows(AnAppAnLlmWorksOn app) {
                     click "Save note"
                 ]
                 """);
+        Path tests = app.folder().resolve("tests");
+        FileTime secondSaved = Files.getLastModifiedTime(tests.resolve("second.reb"));
+        Files.setLastModifiedTime(tests.resolve("first.reb"), FileTime.from(secondSaved.toInstant().minusSeconds(1)));
 
         assertTells(llm().use("test_app", AT_LENGTH), """
                 3 passed, 1 failed
