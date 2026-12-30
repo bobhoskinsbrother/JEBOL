@@ -43,6 +43,8 @@
       asks.holdTyping(said.held, said.heading);
     } else if (said.type === 'cursor') {
       screen.useCursor(said);
+    } else if (said.type === 'function-keys') {
+      input.captureFunctionKeys(said.keys);
     } else if (said.type === 'navigate' || said.type === 'guard' || said.type === 'title') {
       navigation.take(said);
     } else if (said.type === 'printed') {
@@ -60,11 +62,13 @@
       print('worker loaded in ' + said.loadMs + ' ms and started the interpreter in '
           + said.mainMs + ' ms\n');
     } else if (said.type === 'finished') {
+      input.captureFunctionKeys([]);
       asks.endApp();
       loading.finish();
       print(said.text);
       finishTheLine();
     } else if (said.type === 'failed') {
+      input.captureFunctionKeys([]);
       asks.endApp();
       loading.fail('JEBOL could not start: ' + said.text);
       finishTheLine();
@@ -87,6 +91,7 @@
   }
   window.addEventListener('pagehide', () => asks.handJobsBack());
   worker.onerror = problem => {
+    input.captureFunctionKeys([]);
     asks.endApp();
     loading.fail('JEBOL could not start: ' + problem.message);
     finishTheLine();

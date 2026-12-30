@@ -178,6 +178,7 @@ show-workbench-page: func [page [word!] /local tab] [
             set-face face-of to word! join tab "-tab" tab = page
         ]
     ] [set-face face-of 'start-only-tab true]
+    keep-debugger-shortcuts
 ]
 
 show-workbench-tabs: does [

@@ -1612,6 +1612,15 @@ rule ABrowserWithNobodyAttachedIsAScreenThatIsNotThere {
         run.refused_service = windows
 }
 
+rule AHostedScreenCanClaimFunctionKeys {
+    when: FunctionKeysCaptured(port, keys)
+    requires: the_keys_are_function_keys(keys)
+
+    ensures: the_browser_forwards_unmodified_claimed_keys_to_the_app_without_taking_its_own_action(port, keys)
+    ensures: an_empty_list_restores_the_browsers_own_handling(port)
+    ensures: a_browser_joining_the_screen_receives_the_current_list(port, keys)
+}
+
 rule AServedScreenRefusesRequestsWithoutItsKey {
     when: PageRequestReceived(port, request)
     requires: the_request_is_valid_http(request)

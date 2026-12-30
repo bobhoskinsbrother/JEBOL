@@ -18,7 +18,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -131,6 +133,30 @@ class WebScreenServerFromTheSourceTest {
     @Nested
     @DisplayName("the page it serves")
     class ThePage {
+
+        @Test
+        @DisplayName("a browser receives the current function keys on connection and can release them later")
+        @Timeout(20)
+        void receivesTheCapturedFunctionKeys() throws Exception {
+            serving.captureFunctionKeys(List.of("f5", "f8"));
+
+            try (var browser = new BufferedReader(
+                    new InputStreamReader(openThePictureStream(), StandardCharsets.UTF_8))) {
+                assertThat(browser.readLine()).isEqualTo(" listening");
+                assertThat(browser.readLine()).isEmpty();
+                assertThat(browser.readLine()).isEqualTo("event: function-keys");
+                assertThat(browser.readLine()).isEqualTo("""
+                        data: {"type":"function-keys","keys":["f5","f8"]}""");
+                assertThat(browser.readLine()).isEmpty();
+
+                serving.captureFunctionKeys(List.of());
+
+                assertThat(browser.readLine()).isEqualTo("event: function-keys");
+                assertThat(browser.readLine()).isEqualTo("""
+                        data: {"type":"function-keys","keys":[]}""");
+                assertThat(browser.readLine()).isEmpty();
+            }
+        }
 
         @Test
         @DisplayName("is HTML, and says so")

@@ -30,7 +30,7 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 1. **Connect the browser to the serving host by default.** Open the workbench
    at its web address and connect to the service endpoint on that host. Keep
    **Service URL** available for choosing another machine.
-2. **Finish Code & debug and Package.** Complete the layouts below and use the
+2. **Finish Package.** Complete the Package layout below and use the
    service-backed workbench in the installed app. Keep app operations in the
    REBOL service.
 3. **Finish sharing the app between clients.** Remove the remaining discovery
@@ -48,7 +48,6 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 | Tab | What is there |
 | --- | --- |
-| Code & debug | F-key shortcuts for resume, stepping and run to this line |
 | Package | the systems, what is still missing from `app.reb`, then the files made |
 
 - **Few buttons.** Where to run is a drop-down.

@@ -5,6 +5,7 @@ import dev.jebol.domain.value.GobValue;
 import dev.jebol.domain.value.PairValue;
 import dev.jebol.domain.value.Value;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -194,6 +195,10 @@ public interface ScreenPort {
 
     /** Changes what the pointer looks like, and with no display does nothing. */
     default void useCursor(ScreenCursor cursor) {
+    }
+
+    /** Gives the app these function keys on a hosted page until it replaces or clears the list. */
+    default void captureFunctionKeys(List<String> keys) {
     }
 
     /** Why the screen refused. Carries an error id the boundary reports. */

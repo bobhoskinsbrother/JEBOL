@@ -568,6 +568,11 @@ public final class OneSurfaceScreen extends GobScreen {
     }
 
     @Override
+    public void captureFunctionKeys(List<String> keys) {
+        viewer.captureFunctionKeys(keys);
+    }
+
+    @Override
     public TouchTarget touchTarget() {
         return viewer.touchTarget();
     }
@@ -583,6 +588,8 @@ public final class OneSurfaceScreen extends GobScreen {
         default void releaseTyping() {
         }
         default void useCursor(ScreenCursor cursor) {
+        }
+        default void captureFunctionKeys(List<String> keys) {
         }
         default TouchTarget touchTarget() {
             return TouchTarget.REACH;

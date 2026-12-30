@@ -221,6 +221,32 @@ class TheServiceWorkbenchFollowsTheAppTest {
     }
 
     @Test
+    @DisplayName("debugger function keys send the same requests as their buttons only while the app is paused")
+    void functionKeysDriveThePausedApp() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [script-files [%main.reb]]
+                receive-message [app-state paused %main.reb 2 reason breakpoint]
+                receive-message [1 succeeded text "Rebol []^/print 1"]
+                press-debug-key: func [key] [
+                    workbench/window/data/handler/do-event make event! compose [
+                        type: 'control code: (index? find system/catalog/event-keys key) window: (workbench/window)
+                    ]
+                ]
+                clear requests
+                foreach key [f5 f10 f11 f9 f8] [press-debug-key key]
+                requests
+                """)).isEqualTo("""
+                [[3 resume] [4 step-over] [5 step-into] [6 step-out] [7 run-to-line %main.reb 2]]""");
+        assertThat(app.answerTo("""
+                receive-message [app-state running place window]
+                clear requests
+                foreach key [f5 f10 f11 f9 f8] [press-debug-key key]
+                requests
+                """)).isEqualTo("[]");
+    }
+
+    @Test
     @DisplayName("the workbench shows the reported error when it pauses on an exception")
     void showsTheReasonForAnErrorPause() {
         assertThat(app.answerTo("""

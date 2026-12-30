@@ -188,6 +188,11 @@ final class WorkerSession implements PageViewer {
     }
 
     @Override
+    public void captureFunctionKeys(List<String> keys) {
+        postToPage(new FunctionKeysMessage(keys).write());
+    }
+
+    @Override
     public void takePostedLines() {
         for (String posted = takeInbox(); posted != null; posted = takeInbox()) {
             pageHasSpoken = true;

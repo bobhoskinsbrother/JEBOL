@@ -435,6 +435,22 @@ rule TheWorkbenchFoldsThePausedControlsWhenARunGoesOnOrEnds {
     ensures: the_files_and_output_remain_available(workbench)
 }
 
+rule FunctionKeysDriveThePausedApp {
+    when: WorkbenchFunctionKeyPressed(workbench, key)
+    requires: the_open_app_is_paused(workbench)
+    requires: the_key_has_a_debugger_action(key)
+
+    ensures: the_workbench_sends_the_same_service_request_as_the_matching_debugger_button(workbench, key)
+    ensures: run_to_line_uses_the_selected_file_and_line(workbench, key)
+}
+
+rule TheWorkbenchClaimsFunctionKeysOnlyDuringAPause {
+    when: AppLeftItsPause(workbench)
+
+    ensures: the_browser_can_use_its_own_function_keys_again(workbench)
+    ensures: the_workbench_sends_no_stepping_request_until_the_app_pauses_again(workbench)
+}
+
 rule AnEarlierSourceReplyDoesNotReplaceTheSelectedFile {
     when: SourceReplyReceived(workbench, request)
     requires: the_request_precedes_the_current_file_selection(workbench, request)
@@ -1400,6 +1416,7 @@ surface TheWindow {
         ChangesLinkChosen(workbench)
         AppPausedInTheService(workbench)
         AppLeftItsPause(workbench)
+        WorkbenchFunctionKeyPressed(workbench, key)
         SourceReplyReceived(workbench, request)
         SourceHandoffChosen(workbench, path, line)
         BreakpointDetailsOpened(workbench, path, line)

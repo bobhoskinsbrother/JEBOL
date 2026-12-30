@@ -255,6 +255,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         waitForShownText(operator, "Your apps");
                         clickOnShownText(operator, "Notes");
                         waitForShownText(operator, "read from the service machine");
+                        assertThat(pressesF5(operator, false)).isFalse();
                         assertThat(((JavascriptExecutor) operator.browser()).executeScript("""
                                 const keyword = window.shownText.get('Rebol');
                                 const literal = [...window.shownText.entries()]
@@ -285,8 +286,11 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                         clickOnShownText(operator, "Breakpoint...");
                         waitForShownText(operator, "Breakpoint at main.reb:2");
                         clickOnShownText(operator, "Cancel");
-                        clickOnShownText(operator, "▶");
-                        assertThat(owner.receive("[app-state ended")).startsWith("[app-state ended");
+                        assertThat(pressesF5(operator, true)).isFalse();
+                        assertThat(pressesF5(operator, false)).isTrue();
+                        String ended = owner.receive("[app-state ended");
+                        waitForShownText(operator, Client.field(ended, "reason", "[^\"}\\r\\n]+"));
+                        assertThat(pressesF5(operator, false)).isFalse();
 
                         operator.browser().navigate().refresh();
                         waitForShownText(operator, address);
@@ -325,6 +329,16 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 .until(browser -> Boolean.TRUE.equals(((JavascriptExecutor) browser).executeScript("""
                         return [...(window.shownText || new Map()).keys()].some(text => text.includes(arguments[0]));
                         """, text)));
+    }
+
+    private static boolean pressesF5(AnOperatorAtThePage operator, boolean withControl) {
+        return Boolean.TRUE.equals(((JavascriptExecutor) operator.browser()).executeScript("""
+                const pressed = new KeyboardEvent('keydown', {
+                    key: 'F5', code: 'F5', ctrlKey: arguments[0], bubbles: true, cancelable: true
+                });
+                window.dispatchEvent(pressed);
+                return pressed.defaultPrevented;
+                """, withControl));
     }
 
     private static String sanitizedPageText(List<String> lines) {

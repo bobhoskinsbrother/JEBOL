@@ -1,5 +1,7 @@
 Rebol [title: "Code and debugging in the service-backed workbench"]
 
+debugger-shortcuts: [f5 resume f10 step-over f11 step-into f9 step-out f8 run-to-line]
+
 lay-out-workbench-code: does [
     [
         group 1 [
@@ -61,6 +63,34 @@ lay-out-paused-tools: func [/local step-size] [
 
 show-pause-tools: func [paused?] [
     mount-workbench-panel 'pause-tools either paused? [workbench/parts/paused-tools] [workbench/parts/no-pause-tools]
+    keep-debugger-shortcuts
+]
+
+keep-debugger-shortcuts: func [/local capture?] [
+    capture?: true? all [workbench/is-open workbench/page = 'code workbench/paused debugger/is-stopped]
+    if capture? <> workbench/debugger-shortcuts? [
+        capture-function-keys either capture? [extract debugger-shortcuts 2] [[]]
+        workbench/debugger-shortcuts?: capture?
+    ]
+]
+
+listen-for-debugger-shortcuts: closure [/local handler normal] [
+    handler: workbench/window/data/handler
+    normal: :handler/do-event
+    handler/do-event: func [event] [
+        unless use-debugger-shortcut event [normal event]
+    ]
+]
+
+use-debugger-shortcut: func [event [event!] /local action] [
+    unless all [
+        event/type = 'control
+        workbench/debugger-shortcuts?
+        not workbench/dialog
+        action: select debugger-shortcuts event/key
+    ] [return false]
+    either action = 'run-to-line [run-to-chosen-line] [go-on action]
+    true
 ]
 
 show-workbench-pause: closure [message [block!] /local file line reason] [

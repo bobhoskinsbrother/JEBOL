@@ -55,6 +55,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     private final Map<Integer, CompletableFuture<PageAnswer>> waitingForAnswers = new ConcurrentHashMap<>();
     private final CarriedFaces faces;
     private volatile OneSurfaceScreen screen;
+    private volatile String capturedFunctionKeys;
     private volatile int width;
     private volatile int height;
 
@@ -179,6 +180,13 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     }
 
     @Override
+    public void captureFunctionKeys(List<String> keys) {
+        String message = new FunctionKeysMessage(keys).write();
+        capturedFunctionKeys = keys.isEmpty() ? null : message;
+        dispatchToRegisteredBrowsers("function-keys", message);
+    }
+
+    @Override
     public void close() {
         server.stop(0);
         browserConnections.clear();
@@ -236,10 +244,14 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
         exchange.getResponseHeaders().add("Cache-Control", "no-cache");
         exchange.sendResponseHeaders(200, 0);
         OutputStream stream = exchange.getResponseBody();
-        browserConnections.add(stream);
         try {
             synchronized (stream) {
+                browserConnections.add(stream);
                 stream.write(": listening\n\n".getBytes(StandardCharsets.UTF_8));
+                String keys = capturedFunctionKeys;
+                if (keys != null) {
+                    stream.write(eventBytes("function-keys", keys));
+                }
                 stream.flush();
             }
         } catch (IOException wentAway) {
@@ -249,8 +261,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     }
 
     private void dispatchToRegisteredBrowsers(String event, String payload) {
-        byte[] message = ("event: " + event + "\ndata: " + payload + "\n\n")
-                .getBytes(StandardCharsets.UTF_8);
+        byte[] message = eventBytes(event, payload);
         for (OutputStream stream : browserConnections) {
             try {
                 synchronized (stream) {
@@ -261,6 +272,10 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
                 browserConnections.remove(stream);
             }
         }
+    }
+
+    private static byte[] eventBytes(String event, String payload) {
+        return ("event: " + event + "\ndata: " + payload + "\n\n").getBytes(StandardCharsets.UTF_8);
     }
 
     private void receiveEvent(HttpExchange exchange) throws IOException {

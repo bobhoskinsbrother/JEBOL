@@ -91,3 +91,8 @@ show-soft-keyboard: command [
 		gob [gob!] "GOB which should be visible during the input operation"
 ]
 
+capture-function-keys: command [
+	"Give the app the named function keys on a browser page."
+	keys [block!] "F1 through F12, or an empty block to restore the browser's keys"
+]
+

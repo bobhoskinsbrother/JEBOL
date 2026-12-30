@@ -1,6 +1,7 @@
 class JebolInput {
   constructor(canvas, report) {
     this.report = report;
+    this.functionKeys = new Set();
     this.turned = 0;
     this.keyboardHigh = 0;
     window.addEventListener('resize', () => this.reportViewportSize());
@@ -109,13 +110,27 @@ class JebolInput {
 
   reportKey(pressed, typing, naming) {
     if (pressed.key in JebolInput.namedKeys) {
-      this.report({ type: naming, named: JebolInput.namedKeys[pressed.key] });
+      const named = JebolInput.namedKeys[pressed.key];
+      if (this.functionKeys.has(named)) {
+        if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || pressed.shiftKey) {
+          return;
+        }
+        pressed.preventDefault();
+        if (pressed.repeat) {
+          return;
+        }
+      }
+      this.report({ type: naming, named: named });
       return;
     }
     const typed = JebolInput.typedCodePoint(pressed);
     if (typed !== null) {
       this.report({ type: typing, code: typed });
     }
+  }
+
+  captureFunctionKeys(keys) {
+    this.functionKeys = new Set(keys);
   }
 }
 

@@ -23,6 +23,7 @@ workbench: make object! [
     file: none
     source-request: none
     breakpoint-editor: none
+    debugger-shortcuts?: false
     pending: make map! []
     running?: false
     packaging?: false
@@ -181,10 +182,10 @@ receive-message: func [message /local rows] [
             workbench/entry: message/6
             if workbench/remote? [set-face face-of 'folder message/4]
             if strict-equal? workbench/folder message/2 [show-ai-settings exit]
+            workbench/paused: none
             forget-stop
             sharing/is-stop-shown: sharing/is-pause-wanted: false
             sharing/held-since: none
-            workbench/paused: none
             either workbench/remote? [
                 debugger/connection: none
                 debugger/is-stopped: false
@@ -1142,7 +1143,10 @@ open-window: func [given-tools [file! none!] /through folder [file! none!] /brow
         lay-out-workbench either browser [browser-connection-controls] [[]]
     ] [lay-out-window] [title: "JEBOL Devtools"]
     workbench/is-open: true
-    either workbench/remote? [make-workbench-pages] [make-parts]
+    either workbench/remote? [
+        make-workbench-pages
+        listen-for-debugger-shortcuts
+    ] [make-parts]
     if browser [
         browser-connections/load-history
         clear-browser-app
@@ -1167,14 +1171,24 @@ take-turn: func ["Handles what has happened in the window, the command and the d
                 owner-link/disconnect
                 clear-browser-app
                 set-face face-of 'browser-service "Disconnected. Connect again to continue."
-            ] [tell-status "The dev tools' service is disconnected."]
+            ] [
+                if workbench/paused [
+                    workbench/paused: none
+                    debugger/is-stopped: false
+                    forget-stop
+                ]
+                tell-status "The dev tools' service is disconnected."
+            ]
         ]
     ] [wait [gui-event-port 0.1]]
     unless is-shown workbench/window [
         workbench/is-open: false
         debugger/in-view?: false
         if workbench/browser? [close-browser-connection]
-        either workbench/remote? [owner-link/disconnect] [service/disconnect workbench/client]
+        either workbench/remote? [
+            keep-debugger-shortcuts
+            owner-link/disconnect
+        ] [service/disconnect workbench/client]
     ]
     unless is-shown workbench/dialog [workbench/dialog: none]
     if workbench/is-open [
