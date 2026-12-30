@@ -7,6 +7,7 @@ import dev.jebol.application.Extension;
 import dev.jebol.application.ExtensionCommand;
 import dev.jebol.application.FilesBesideUrlScript;
 import dev.jebol.domain.value.IntegerValue;
+import dev.jebol.domain.value.NoneValue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,7 +23,6 @@ import java.io.PipedOutputStream;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -133,22 +133,36 @@ class AnAppIsRunAgainInOneProcessTest {
     @Test
     @DisplayName("a run asked to end stops where it is and gives up its port, so that the next can listen on it")
     void stopsARunThatWaits() throws Exception {
-        int port;
-        try (ServerSocket free = new ServerSocket(0)) {
-            port = free.getLocalPort();
-        }
-        String serving = "Rebol [] server: open tcp://:" + port + " attempt [read %listening] forever [wait 10]";
-        atUrl.put("main.reb", serving);
-        AppRun first = prepare();
+        CompletableFuture<Integer> listening = new CompletableFuture<>();
+        runner.watchRuns(new Extension("notifying", "1.0.0", List.of(
+                new ExtensionCommand("tell-port", "number [integer!]", call -> {
+                    listening.complete((int) ((IntegerValue) call.arguments().getFirst()).magnitude());
+                    return NoneValue.none();
+                }))), interpreter -> {});
+        Files.writeString(directory.resolve("listen.reb"), """
+                Rebol []
+                server: open tcp://:0
+                tell-port query server 'local-port
+                forever [wait 10]
+                """);
+        AppRun first = runner.prepare("listen.reb", Optional.empty());
         CompletableFuture<Ended> running = runInBackground(first);
-        waitUntilAsked("listening");
-
-        first.end();
+        int port;
+        try {
+            port = listening.get();
+            Files.writeString(directory.resolve("restart.reb"),
+                    "Rebol []\nclose open tcp://:" + port + " print {listened}");
+        } finally {
+            first.end();
+        }
 
         assertThat(running.get().ending()).isEqualTo(Ending.STOPPED);
         assertThat(printedSoFar()).isEmpty();
-        assertThat(run("close open tcp://:" + port + " print {listened}").ending()).isEqualTo(Ending.FINISHED);
-        assertThat(printedSoFar()).isEqualTo("listened\n");
+        Ended next = runner.prepare("restart.reb", Optional.empty()).run();
+        String output = printedSoFar();
+        assertThat(next.ending()).as("the second run's output on port %d: %s", port, output)
+                .isEqualTo(Ending.FINISHED);
+        assertThat(output).isEqualTo("listened\n");
     }
 
     @Test
