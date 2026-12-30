@@ -77,7 +77,7 @@ statuses: make object! [
             remove/key waiter/app/debug/outstanding waiter/checking
             unless find/same pending waiter [exit]
             waiter/checking: none
-            waiter/wanted: any [body/run 0]
+            waiter/wanted: max waiter/wanted any [body/run 0]
             checked waiter/app body
         ]
     ]

@@ -53,7 +53,13 @@
 
 <h2 id="attach">Connecting to a running app</h2>
 
-<p>Start the app <a href="index.html#ways">with a port</a>. In the run configuration choose <strong>Attach</strong>, and give the address <code>127.0.0.1</code> and that port.</p>
+<p>For an app running in the dev tools' workbench, ask the shared service for its debug port
+from the app's folder:</p>
+
+<pre class="language-dos">java -jar /path/to/jebol-devtools.jar get-debug-port .</pre>
+
+<p>In the run configuration choose <strong>Attach</strong>, and give the address <code>127.0.0.1</code>
+and the returned port. You can also use a port you <a href="index.html#ways">chose when starting the app</a>.</p>
 
 <h2 id="llm">With an LLM</h2>
 

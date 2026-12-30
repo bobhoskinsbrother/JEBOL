@@ -1949,6 +1949,23 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("only an owner can request the live debugger for an app the service has opened")
+    void refusesDebugDiscoveryWithoutOwnershipOrARun() {
+        assertTrue("""
+                open-notes owner-client
+                submit owner-client reduce [10 'get-debug-port notes]
+                submit owner-client reduce [11 'get-debug-port other]
+                submit llm-client reduce [12 'get-debug-port notes]
+                all [
+                    find/only owner-inbox [10 failed reason "Run this app before attaching a debugger."]
+                    equal? last owner-inbox [11 failed reason "Open this app in the dev tools' service first."]
+                    equal? last llm-inbox [12 failed reason "get-debug-port requires owner permission"]
+                    strict-equal? owner-client/current-app/folder notes
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a run, packaging and tests have independent processes, and another client can stop only the run")
     void runsBesideTestsAndPackaging() {
         recordCommands();

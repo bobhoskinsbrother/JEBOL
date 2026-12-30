@@ -219,9 +219,8 @@ rule TheCommandCanRunTheAppOnItsOwnPage {
     ensures: DevSession.created(server: the_server_created(), screen: none)
 }
 
--- `--note file` is for the other tools here: they find an app that is open by it, and
--- join it. The note has the debug port, the process and where the app runs. An app that
--- waits for its editor is noted once that one is ready, so nobody else begins it.
+-- An explicit `--note file` records the debug port, the process and where the app
+-- runs. An app that waits for its editor is noted once that editor is ready.
 -- What the app prints on its terminal is told to those who have joined it as well.
 rule AnAppThatIsOpenIsNoted {
     when: the_app_can_be_joined(options, port)

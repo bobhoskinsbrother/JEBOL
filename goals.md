@@ -27,11 +27,7 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Finish sharing the app between clients.** Remove the remaining discovery
-   through `open.json` and `look-for-open-app` once the window, terminal and MCP
-   use the same service for open apps. Connect editors to the app the service has
-   open through the Debug Adapter Protocol. Keep the existing MCP tests passing.
-2. **Use it by hand.** Try Linux, Windows, an ARM Mac and the owner's Intel Mac.
+1. **Use it by hand.** Try Linux, Windows, an ARM Mac and the owner's Intel Mac.
    From the laptop's browser, open the served workbench directly. Check that it
    connects to that host's service and can switch to another machine. Cancel
    folder selection, press twice, choose the wrong folder and close partway

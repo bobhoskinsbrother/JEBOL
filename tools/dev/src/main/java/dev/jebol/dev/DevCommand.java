@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, Optional<Path> androidPackage,
@@ -30,6 +31,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     static final String IOS_SWITCH = "--ios";
     static final String DEVICE_SWITCH = "--device";
     static final String NOTE_SWITCH = "--note";
+    private static final String WORKBENCH = "jebol.devtools.announce";
     static final String USAGE = """
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar --debug-port number [--with-editor] [jebol's switches] script-or-folder [arguments]
@@ -106,8 +108,31 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
         return !servesAlone && site.isEmpty() && androidPackage.isEmpty() && simulatorApp.isEmpty();
     }
 
-    void leaveNote(int openPort, String address) {
+    void announceDebugger(int openPort, String address) throws IOException {
         note.ifPresent(file -> NoteOfOpenApp.about(file, openPort, namePlace(), address).leave());
+        String tools = System.getProperty(WORKBENCH);
+        if (tools == null) {
+            return;
+        }
+        String executable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String place = runsHere() ? "window" : namePlace();
+        Process announced = new ProcessBuilder(executable, "-jar", tools, "register-run", folder().toString(),
+                Integer.toString(openPort), Long.toString(ProcessHandle.current().pid()),
+                place, address).redirectErrorStream(true).start();
+        try {
+            if (!announced.waitFor(45, TimeUnit.SECONDS)) {
+                throw new IOException("the dev tools' service did not register the app");
+            }
+            if (announced.exitValue() != 0) {
+                throw new IOException(new String(announced.getInputStream().readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8).strip());
+            }
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted while registering the app", stopped);
+        } finally {
+            announced.destroy();
+        }
     }
 
     private String namePlace() {

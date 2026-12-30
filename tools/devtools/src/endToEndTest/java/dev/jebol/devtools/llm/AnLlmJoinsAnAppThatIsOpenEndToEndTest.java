@@ -2,7 +2,6 @@ package dev.jebol.devtools.llm;
 
 import dev.jebol.debug.dap.AnEditor;
 import dev.jebol.debug.dap.Message;
-import dev.jebol.devtools.OpenApp;
 import dev.jebol.devtools.TheDevtoolsJar;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,16 +55,19 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
 
     @AfterEach
     void disconnect() throws IOException {
-        app.close();
-        if (opened != null) {
-            new StartedProcess(opened).close();
+        try {
+            if (opened != null) {
+                new StartedProcess(opened).close();
+            }
+        } finally {
+            app.close();
         }
     }
 
     private void open(String... more) throws IOException {
-        String[] words = Stream.concat(Stream.of("run", "--debug-port", "0"), Stream.of(more)).toArray(String[]::new);
-        opened = new ProcessBuilder(new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar")).commandFor(words))
-                .directory(app.folder().toFile()).redirectErrorStream(true).start();
+        String[] words = Stream.concat(Stream.of("run", "--screen=window", "--debug-port", "0"),
+                Stream.of(more)).toArray(String[]::new);
+        opened = app.start(words);
         said = opened.inputReader(StandardCharsets.UTF_8);
         awaitSaid("ready");
     }
@@ -90,6 +92,7 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
     @DisplayName("run_app takes the app a person has open, which goes on when the LLM is done with it")
     void joinsTheOpenApp() throws Exception {
         open();
+        int port = debugPort();
 
         assertThat(llm.use("run_app", Message.empty()))
                 .contains("The app was open already, on this computer", "Run 1 is going on");
@@ -111,6 +114,7 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
         type("three");
         awaitSaid("three 11");
 
+        assertThat(debugPort()).isEqualTo(port);
         assertThat(llm.use("run_app", Message.empty())).contains("The app was open already", "Run 2 is going on");
     }
 
@@ -124,14 +128,13 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
     }
 
     @Test
-    @DisplayName("an app the LLM started can be joined, and its note is gone once it is stopped")
+    @DisplayName("an app the LLM started can be joined, and its port is forgotten once it is stopped")
     void canBeJoined() throws Exception {
         app.save("main.reb", COUNTING.replace("while [line: input]", "forever [wait 1]  while [line: input]"));
         assertThat(llm.use("run_app", UNTIL_READY)).contains("Run 1 is going on").doesNotContain("open already");
 
-        OpenApp open = OpenApp.findIn(app.folder()).orElseThrow();
-        assertThat(open.place()).isEqualTo("here");
-        try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), open.port())) {
+        int port = debugPort();
+        try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), port)) {
             AnEditor window = new AnEditor(connection.getInputStream(), connection.getOutputStream());
             window.initialize();
             window.attach();
@@ -141,13 +144,13 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
         }
 
         assertThat(llm.use("stop_app")).contains("The app is stopped.");
-        assertThat(OpenApp.findIn(app.folder())).isEmpty();
+        assertThat(app.ask("get-debug-port", ".")).contains("Run this app before attaching a debugger");
     }
 
     @Test
     @DisplayName("a note left behind by an app that is no longer there is not believed")
     void passesOverAnOldNote() throws Exception {
-        Path note = OpenApp.noteIn(app.folder());
+        Path note = app.folder().resolve("build/jebol/run/open.json");
         Files.createDirectories(note.getParent());
         long ended = new ProcessBuilder(new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar"))
                 .commandFor("--help")).redirectErrorStream(true).start().onExit().join().pid();
@@ -172,7 +175,7 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
                 """);
         open();
         try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}),
-                OpenApp.findIn(app.folder()).orElseThrow().port())) {
+                 debugPort())) {
             AnEditor window = new AnEditor(connection.getInputStream(), connection.getOutputStream());
             window.initialize();
             window.attach();
@@ -201,7 +204,7 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
     void doesOnlyWhatIsAllowed() throws Exception {
         TheDevtoolsJar devtools = new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar"));
         open();
-        llm.use("run_app", UNTIL_READY);
+        assertThat(llm.use("run_app", Message.empty().with("wait", 0))).contains("Run 1 is going on");
         assertThat(llm.use("evaluate", Message.empty().with("code", "1 + 1"))).contains("2");
 
         assertThat(devtools.run(app.folder(), "ai", "--on", "--only", "run,debug")).contains("on for: run, debug");
@@ -232,13 +235,18 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
         open();
 
         Path results = scratch.resolve("results.json");
-        assertThat(new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar")).run(app.folder(), "test",
-                "--results", results.toString())).contains("1 passed, 0 failed");
+        assertThat(app.ask("test", "--results", results.toString())).contains("1 passed, 0 failed");
 
         assertThat(Message.read(Files.readString(results)).parts("tests")).singleElement()
                 .satisfies(each -> assertThat(each.text("name")).contains("it counts from none"));
         awaitSaid("ready");
-        assertThat(OpenApp.findIn(app.folder())).isPresent();
+        assertThat(debugPort()).isPositive();
         assertThat(opened.isAlive()).isTrue();
+    }
+
+    private int debugPort() throws IOException, InterruptedException {
+        String port = app.ask("get-debug-port", ".");
+        assertThat(port).matches("[0-9]+");
+        return Integer.parseInt(port);
     }
 }

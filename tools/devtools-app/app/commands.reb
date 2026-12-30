@@ -86,10 +86,61 @@ commands: make object! [
     run-state: func [options state /local result] [
         result: reduce [state 'place any [options/place 'window]]
         if options/device [append result reduce ['device options/device]]
+        if options/address [append result reduce ['address options/address]]
         result
     ]
 
-    submit: func [client request /local app target kind options previous job words problem] [
+    register-run: func [request /local app port pid job problem kept] [
+        port: request/4
+        pid: request/5
+        unless all [port > 0 port <= 65535 pid > 0] [return "Choose a live process and debugger port."]
+        app: app-files/open-folder request/3
+        if string? app [return app]
+        if find-job app/folder 'run [return "The app is already running."]
+        kept: app-files/update-history app/folder true
+        if string? kept [return kept]
+        job: make object! [
+            kind: 'run target: none app: none client: none ended: none
+            number: none external?: true process: none address: none
+        ]
+        job/target: app/folder
+        job/app: app
+        job/process: pid
+        job/address: request/7
+        if error? problem: try [app/debug/connect port] [return form problem]
+        append/only active job
+        app/run-options: make map! reduce ['place request/6]
+        if all [request/6 = 'page not empty? job/address] [app/run-options/address: to url! job/address]
+        app/debug/run-number: 0
+        statuses/start-run app
+        set-state app run-state app/run-options 'starting
+        service/notify-clients none app-files/recent-apps
+        true
+    ]
+
+    registered-run: func [folder /local job] [
+        folder: attempt [dirize to-real-file folder]
+        job: all [folder find-job folder 'run]
+        either all [job job/app/debug/listen-port] [
+            reduce [job/app/debug/listen-port any [job/app/run-options/place 'window]
+                form any [either job/external? [job/address] [select job/app/state 'address] ""] job/external?]
+        ] [[]]
+    ]
+
+    lost-run: func [app /local job] [
+        job: find-job app/folder 'run
+        if all [job job/external?] [finish job "Debugger disconnected."]
+    ]
+
+    debug-output: func [app text /local job] [
+        job: find-job app/folder 'run
+        if all [job job/external?] [
+            append app/output text
+            service/notify-clients app reduce ['app-output-printed text]
+        ]
+    ]
+
+    submit: func [client request /local app target kind options previous job words problem waiter] [
         app: client/current-app
         either request/2 = 'create-app [
             target: dirize clean-path request/3
@@ -125,6 +176,9 @@ commands: make object! [
         if all [options/timeout options/timeout < 0] [return "A timeout cannot be negative."]
         previous: all [kind <> 'description find-job target kind]
         if all [previous request/2 = 'run-app options/or-join] [
+            if all [options/place options/place <> any [app/run-options/place 'window]] [
+                return "The app is already running in a different place."
+            ]
             return statuses/request client request
         ]
         if all [previous request/2 = 'stop-app options/if-started not same? previous/client client] [
@@ -136,6 +190,14 @@ commands: make object! [
         ]
         either request/2 = 'restart-app [
             unless app/run-options [return "Run the app first."]
+            if all [previous previous/external?] [
+                statuses/await client request/1 app options
+                waiter: last statuses/pending
+                waiter/wanted: app/debug/run-number + 1
+                app/debug/send "restart" make map! []
+                statuses/check-files waiter
+                return 'pending
+            ]
             options: make map! append to block! app/run-options to block! options
             if previous [cancel previous "Restarted"]
         ] [
@@ -156,7 +218,7 @@ commands: make object! [
         job: make jar-command [
             target: none kind: none app: none client: none number: none
             options: none deadline: none results: none
-            printed: copy "" packages: copy [] attached?: false
+            printed: copy "" packages: copy [] attached?: false external?: false
         ]
         job/name: to file! ajoin ["devtools-" kind "-" sequence]
         job/target: target
@@ -295,11 +357,15 @@ commands: make object! [
     ]
 
     cancel: func [job reason] [
-        job/stop
+        either job/external? [end-process job/process] [job/stop]
         finish job reason
     ]
 
-    stop-all: does [foreach job copy active [cancel job "Stopped"]]
+    stop-all: does [
+        foreach job copy active [
+            either job/external? [finish job "Service stopped"] [cancel job "Stopped"]
+        ]
+    ]
 
     poll: func [/local text expired] [
         llm-access/poll
@@ -308,6 +374,7 @@ commands: make object! [
         questions/poll now/precise
         confined/poll now/precise
         foreach job copy active [
+            if job/external? [statuses/poll job/app continue]
             text: job/look
             unless empty? text [output job text]
             expired: all [job/deadline now/precise >= job/deadline]

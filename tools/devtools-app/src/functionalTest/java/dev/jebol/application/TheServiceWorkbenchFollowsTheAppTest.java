@@ -78,6 +78,22 @@ class TheServiceWorkbenchFollowsTheAppTest {
     }
 
     @Test
+    @DisplayName("the workbench shows a shared run's output and asks the service to stop it")
+    void showsTheRunOwnedByTheService() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux]]
+                receive-message [app-state running place window]
+                receive-message [app-output-printed "Ready for notes^/"]
+                press 'stop
+                reduce [workbench/running? workbench/printed requests]
+                """)).contains("#(true)", "Ready for notes", "[1 stop-app]").containsOnlyOnce("Ready for notes");
+        assertThat(app.answerTo("""
+                receive-message [app-state ended reason "Stopped"]
+                reduce [workbench/running? get-face face-of 'status]
+                """)).isEqualTo("[#(false) \"Stopped\"]");
+    }
+
+    @Test
     @DisplayName("the New folder picker reads the service's folders and fills the form without opening an app")
     void choosesAFolderOnTheServiceMachine() {
         assertThat(app.answerTo("""

@@ -1,6 +1,5 @@
-Rebol [title: "The app that is open somewhere else, and the LLM that works on it"]
+Rebol [title: "The LLM that works on the app"]
 
-open-note: %build/jebol/run/open.json
 longest-moment: 0:00:00.3
 most-work: 500
 
@@ -8,50 +7,12 @@ ability-boxes: [let-run let-debug let-code let-use let-test let-package]
 ability-words: ["run" "debug" "code" "use" "test" "package"]
 
 sharing: make object! [
-    joined: none
-    given-up: none
     held-since: none
     is-pause-wanted: false
     is-stop-shown: false
     work: copy []
     is-work-seen: false
     settings-seen: none
-]
-
-read-note: does [
-    attempt [decode 'json read/string workbench/folder/:open-note]
-]
-
-name-note: func [note [map!]] [reduce [note/port note/process]]
-
-look-for-open-app: func ["Connects to the app if something else has it open." /local note] [
-    if any [
-        not workbench/folder
-        workbench/running?
-        testing/running?
-        debugger/connection
-    ] [exit]
-    unless note: read-note [exit]
-    if sharing/given-up = name-note note [exit]
-    sharing/joined: note
-    debugger/connect note/port
-]
-
-let-go-of-open-app: does [
-    if sharing/joined [
-        sharing/given-up: name-note sharing/joined
-        sharing/joined: none
-        debugger/lose
-        forget-stop
-    ]
-]
-
-stop-open-app: func [/local process] [
-    unless sharing/joined [exit]
-    process: sharing/joined/process
-    let-go-of-open-app
-    end-process process
-    tell-status "Stopped"
 ]
 
 show-lasting-pause: does [
@@ -127,14 +88,10 @@ watch-ai-settings: func ["Shows the switches as they are in the app's folder, wh
     show-ai-settings
 ]
 
-debugger/when-worked: func [by text] [
+show-llm-work: func [by text] [
     add-work ajoin [by ": " text]
-    unless sharing/is-work-seen [
+    unless any [workbench/remote? sharing/is-work-seen] [
         sharing/is-work-seen: true
         choose-part 'llm-part
     ]
-]
-
-debugger/when-printed: func [text] [
-    if sharing/joined [say text]
 ]

@@ -91,6 +91,7 @@ public final class DevtoolsCommand {
     private static final String WRAPPER = "runtime/gradle";
     private static final int REFUSED = 1;
     private static final String STATUS_FILE = "jebol.status";
+    private static final String SERVICE_MANAGED = "jebol.devtools.managed";
 
     private final Path here;
     private final PrintStream out;
@@ -224,7 +225,8 @@ public final class DevtoolsCommand {
         if (place == Platform.ANDROID || place == Platform.IOS) {
             Packaging.forPlatform(place).in(workshop).make();
         }
-        new AppRun(workshop, where).runUntilStopped(pagePort);
+        new AppRun(workshop, where).runUntilStopped(pagePort,
+                Boolean.getBoolean(SERVICE_MANAGED) || where.debugPort().isEmpty() ? null : findThisJar());
     }
 
     private boolean testApp(List<String> words) {
@@ -237,7 +239,8 @@ public final class DevtoolsCommand {
         }
         Path app = findAppNamed(given);
         try {
-            return new TestedApp(app, places.stream().findFirst(), given.valueOf(DEVICE), startThisJar(), out::println)
+            List<String> testRunner = List.of(findJava(), "-D" + SERVICE_MANAGED + "=true", "-jar", findThisJar().toString());
+            return new TestedApp(app, places.stream().findFirst(), given.valueOf(DEVICE), testRunner, out::println)
                     .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME), given.valueOf(RESULTS).map(here::resolve));
         } catch (TestedApp.Refused refused) {
             throw new PackagingRefused(refused.getMessage());

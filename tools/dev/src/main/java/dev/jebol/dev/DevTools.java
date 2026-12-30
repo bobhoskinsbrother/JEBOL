@@ -117,7 +117,7 @@ public final class DevTools {
         private DebugPort openPort(DevCommand command, AppElsewhere app, Consumer<String> say) throws IOException {
             ConnectedEditors editors = new ConnectedEditors(breakpoints, files, run, app, say);
             DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say);
-            command.leaveNote(open.number(), app.server().address());
+            command.announceDebugger(open.number(), app.server().address());
             say.accept("Debugging at " + open.address() + ".");
             return open;
         }
@@ -319,12 +319,12 @@ public final class DevTools {
                 new AppRunHere(session, server, output, mayBegin, command.runsWithEditor()), say);
         try (DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say)) {
             if (!command.runsWithEditor()) {
-                command.leaveNote(open.number(), server.address());
+                command.announceDebugger(open.number(), server.address());
             }
             say.accept("Debugging at " + open.address() + ".");
             mayBegin.await();
             if (command.runsWithEditor()) {
-                command.leaveNote(open.number(), server.address());
+                command.announceDebugger(open.number(), server.address());
             }
             return session.run();
         } catch (InterruptedException stopped) {

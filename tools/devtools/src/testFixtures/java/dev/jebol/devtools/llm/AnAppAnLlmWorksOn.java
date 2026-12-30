@@ -3,10 +3,12 @@ package dev.jebol.devtools.llm;
 import dev.jebol.devtools.TheDevtoolsJar;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,12 +19,14 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
     private final Path scratch;
     private final Path folder;
     private final Process server;
+    private final TheDevtoolsJar devtools;
     private final AnLlmsProgram llm;
 
-    private AnAppAnLlmWorksOn(Path scratch, Path folder, Process server) {
+    private AnAppAnLlmWorksOn(Path scratch, Path folder, Process server, TheDevtoolsJar devtools) {
         this.scratch = scratch;
         this.folder = folder;
         this.server = server;
+        this.devtools = devtools;
         this.llm = new AnLlmsProgram(server.getOutputStream(), server.getInputStream());
     }
 
@@ -31,9 +35,36 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
         devtools.run(scratch, "new", "counting", platform, "--id", IDENTITY);
         Path folder = scratch.resolve("counting");
         save(scratch, folder.resolve("main.reb"), script);
-        return new AnAppAnLlmWorksOn(scratch, folder,
-                new ProcessBuilder(devtools.commandFor("mcp")).directory(folder.toFile())
-                        .redirectError(scratch.resolve("server.log").toFile()).start());
+        ProcessBuilder starting = new ProcessBuilder(devtools.commandFor("mcp")).directory(folder.toFile())
+                .redirectError(scratch.resolve("server.log").toFile());
+        return new AnAppAnLlmWorksOn(scratch, folder, withTestHome(starting, scratch).start(), devtools);
+    }
+
+    private static Path testHome(Path scratch) {
+        return scratch.resolve("home").resolve("Library/Application Support");
+    }
+
+    private static ProcessBuilder withTestHome(ProcessBuilder starting, Path scratch) throws IOException {
+        String data = Files.createDirectories(testHome(scratch)).toString();
+        starting.environment().put("HOME", scratch.resolve("home").toString());
+        starting.environment().put("APPDATA", data);
+        starting.environment().put("XDG_DATA_HOME", data);
+        return starting;
+    }
+
+    public Process start(String... words) throws IOException {
+        return withTestHome(new ProcessBuilder(devtools.commandFor(words)).directory(folder.toFile())
+                .redirectErrorStream(true), scratch).start();
+    }
+
+    public String ask(String... words) throws IOException, InterruptedException {
+        Process command = start(words);
+        try {
+            assertThat(command.waitFor(40, TimeUnit.SECONDS)).isTrue();
+            return new String(command.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        } finally {
+            command.destroyForcibly();
+        }
     }
 
     public AnLlmsProgram llm() {
@@ -58,6 +89,15 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
         List<ProcessHandle> started = server.descendants().toList();
         llm.close();
         server.onExit().join();
+        Path connection = testHome(scratch).resolve("dev.jebol.devtools/service/connection.reb");
+        if (Files.isRegularFile(connection)) {
+            try {
+                assertThat(ask("stop-service", "--rebol")).contains("succeeded");
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted while stopping the test service", stopped);
+            }
+        }
         llm.assertOnlyMessagesWereWritten();
         assertThat(started).noneMatch(ProcessHandle::isAlive);
         assertThat(server.exitValue()).isZero();

@@ -82,6 +82,12 @@ messages: make object! [
                                    status-answer
         get-app-status    run     [any wait-options]
                                    status-answer
+        get-debug-port    owner   [file!]
+                                   [integer!]
+        register-run      owner   [file! integer! integer! place string!]
+                                   empty-answer
+        get-registered-run owner  [file!]
+                                   [opt [integer! place string! logic!]]
         restart-app       run      [any wait-options]
                                    status-answer
         stop-app          run      [opt 'if-started]

@@ -7,6 +7,7 @@ debugger: make object! [
     in-view?: false
     error-filter: 'uncaught
     connection: none
+    listen-port: none
     is-stopped: false
     run-number: 0
     stop-number: 0
@@ -137,6 +138,7 @@ debugger: make object! [
     connect: func [port-number [integer!]] [
         lose
         connection: open to url! join "tcp://127.0.0.1:" port-number
+        listen-port: port-number
         connection/awake: func [event] [hear event false]
     ]
 
@@ -155,6 +157,7 @@ debugger: make object! [
     ]
 
     lose: func [/local port at] [
+        listen-port: none
         if port: connection [
             connection: none
             clear references
@@ -189,6 +192,7 @@ debugger: make object! [
             close error [
                 if connection [
                     lose
+                    if app [commands/lost-run app]
                     if in-view? [when-lost]
                 ]
             ]
@@ -287,9 +291,12 @@ debugger: make object! [
             "continued" [go-past-stop]
             "output" [
                 if evaluation [append evaluation/output body/output]
+                if all [app not evaluation] [commands/debug-output app body/output]
                 if in-view? [when-printed body/output]
             ]
-            "workNoted" [if in-view? [when-worked body/by body/text]]
+            "workNoted" [
+                if app [service/notify-clients app reduce ['action-performed 'by body/by 'description body/text]]
+            ]
             "breakpoint" [
                 when-breakpoint-moved body/breakpoint/id body/breakpoint/verified select body/breakpoint 'line
             ]

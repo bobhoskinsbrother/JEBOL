@@ -197,7 +197,6 @@ receive-message: func [message /local rows] [
                 debugger/connection: none
                 debugger/is-stopped: false
             ] [
-                let-go-of-open-app
                 debugger/in-view?: false
                 debugger: workbench/client/current-app/debug
                 debugger/in-view?: true
@@ -213,7 +212,6 @@ receive-message: func [message /local rows] [
                 workbench/printed: copy/deep [""]
                 show-output
             ]
-            sharing/given-up: none
             sharing/settings-seen: none
             clear sharing/work
             sharing/is-work-seen: false
@@ -256,7 +254,7 @@ receive-message: func [message /local rows] [
         ]
         llm-connected [add-work join message/3 " connected"]
         llm-disconnected [add-work join message/3 " disconnected"]
-        action-performed [add-work message/5]
+        action-performed [show-llm-work message/3 message/5]
         app-output-printed [say message/2]
         app-state [show-app-state message]
         packaging-started [
@@ -570,10 +568,6 @@ chosen-place: func [/local at] [
 
 start-run: func [/local request device port place] [
     unless has-app [exit]
-    if sharing/joined [
-        tell-user "The app is open already. Stop it first to run it another way."
-        exit
-    ]
     place: chosen-place
     request: reduce ['run-app 'place place]
     device: either workbench/remote? [either find [android ios] place [workbench/run-device] [""]]
@@ -605,7 +599,6 @@ has-app: does [
 
 stop-command: does [
     case [
-        sharing/joined [stop-open-app]
         workbench/running? [send-command [stop-app]]
         workbench/packaging? [send-command [stop-packaging]]
     ]
@@ -818,7 +811,7 @@ choose-errors: does [
 ]
 
 tell-debugging: does [
-    tell-status either sharing/joined ["Debugging the app that was open"] ["Debugging: a save starts it again"]
+    tell-status "Debugging: a save starts it again"
 ]
 
 show-stop: func [reason [string!] text [string! none!]] [
@@ -858,10 +851,6 @@ debugger/when-lost: does [
     sharing/is-pause-wanted: false
     sharing/is-stop-shown: false
     sharing/held-since: none
-    if sharing/joined [
-        let-go-of-open-app
-        tell-status "The app is no longer open"
-    ]
     forget-stop
 ]
 
@@ -1239,7 +1228,6 @@ take-turn: func ["Handles what has happened in the window, the command and the d
         if 0:00:00.5 < difference now/precise workbench/looked-at [
             watch-files
             unless workbench/remote? [watch-ai-settings]
-            unless workbench/remote? [look-for-open-app]
             workbench/looked-at: now/precise
         ]
         show-now

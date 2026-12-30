@@ -120,7 +120,7 @@ sessions: make object! [
     ]
 
     report: func [app /local session problem] [
-        session: app/session
+        unless session: app/session [exit]
         if session/reason [exit]
         if error? problem: try [refresh session] [session/reason: form problem]
         service/notify-clients app event session

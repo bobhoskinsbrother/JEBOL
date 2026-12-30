@@ -4,6 +4,7 @@ import dev.jebol.adapter.web.AnOperatorAtThePage;
 import dev.jebol.adapter.web.PageBrowsers;
 import dev.jebol.adapter.web.TheSuitesPageBrowsers;
 import dev.jebol.debug.dap.Message;
+import dev.jebol.debug.dap.MessageStream;
 import dev.jebol.devtools.AnAppBeingWritten;
 import dev.jebol.devtools.TheDevtoolsJar;
 import dev.jebol.devtools.llm.AnLlmsProgram;
@@ -572,6 +573,10 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
             assertThat(inTerminal(tools, app, "step-over", "timeout", "10", "--rebol").text())
                     .contains("succeeded app-state [paused %main.reb 4");
             assertThat(inTerminal(tools, app, "resume", "until-output", "total 42").text()).contains("total 42");
+            TerminalAnswer debugger = inTerminal(tools, scratch, "get-debug-port", app.toString());
+            assertThat(debugger.status()).as(debugger.text()).isZero();
+            assertThat(debugger.text().strip()).matches("[0-9]+");
+            attachEditorTo(Integer.parseInt(debugger.text().strip()));
             assertThat(inTerminal(tools, app, "get-changes", "--rebol").text()).contains("succeeded");
             TerminalAnswer refused = inTerminal(tools, app, "set-breakpoint", "../outside.reb", "3", "--rebol");
             assertThat(refused.status()).isNotZero();
@@ -595,7 +600,89 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         }
     }
 
+    @Test
+    @DisplayName("a foreground terminal app keeps its input and shares its running debugger with the service")
+    void sharesAForegroundRun() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+        Files.writeString(app.resolve("main.reb"), """
+                Rebol []
+                print "ready for terminal input"
+                while [line: input] [print ["received" line]]
+                """);
+        Path log = scratch.resolve("foreground.log");
+        Process service = startCompanion("--service").redirectOutput(log.toFile()).start();
+        Process foreground = null;
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            try (Client owner = new Client(http, Files.readString(connectionFile(service)), "owner")) {
+                assertThat(owner.receive("[recent-apps ")).isEqualTo("[recent-apps []]");
+                foreground = startTerminal(tools, app, "run", "--screen=window", "--debug-port", "0");
+                try (BufferedReader said = foreground.inputReader(StandardCharsets.UTF_8)) {
+                    awaitLine(said, "ready for terminal input");
+                    assertThat(owner.receive("[recent-apps ")).contains("Notes");
+                    assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                    TerminalAnswer debugger = inTerminal(tools, scratch, "get-debug-port", app.toString());
+                    assertThat(debugger.status()).as(debugger.text()).isZero();
+                    assertThat(debugger.text().strip()).matches("[0-9]+");
+                    assertThat(owner.ask(2, "run-app timeout 0")).contains("failed", "already running");
+                    foreground.getOutputStream().write("from the terminal\n".getBytes(StandardCharsets.UTF_8));
+                    foreground.getOutputStream().flush();
+                    awaitLine(said, "received from the terminal");
+                    assertThat(owner.ask(3, """
+                            get-app-status until-output "received from the terminal" timeout 10"""))
+                            .contains("succeeded", "received from the terminal");
+                    assertThat(owner.ask(4, """
+                            restart-app with-run until-output "ready for terminal input" timeout 15"""))
+                            .contains("succeeded", "run 2", "ready for terminal input");
+                    awaitLine(said, "ready for terminal input");
+                    assertThat(inTerminal(tools, scratch, "get-debug-port", app.toString()).text())
+                            .isEqualTo(debugger.text());
+                    assertThat(app.resolve("build/jebol/run/open.json")).doesNotExist();
+                    assertThat(owner.ask(5, "stop-app")).isEqualTo("[5 succeeded]");
+                    assertThat(foreground.waitFor(10, TimeUnit.SECONDS)).isTrue();
+                    assertThat(inTerminal(tools, scratch, "get-debug-port", app.toString()).status()).isNotZero();
+                }
+                assertThat(owner.ask(6, "stop-service")).isEqualTo("[6 succeeded]");
+            }
+        } finally {
+            if (foreground != null) {
+                foreground.descendants().forEach(ProcessHandle::destroyForcibly);
+                foreground.destroyForcibly();
+            }
+            service.descendants().forEach(ProcessHandle::destroyForcibly);
+            service.destroyForcibly();
+        }
+    }
+
+    private static void awaitLine(BufferedReader said, String wanted) throws IOException {
+        List<String> heard = new ArrayList<>();
+        for (String line = said.readLine(); line != null; line = said.readLine()) {
+            if (line.equals(wanted)) {
+                return;
+            }
+            heard.add(line);
+        }
+        throw new AssertionError("Expected " + wanted + " but heard " + heard);
+    }
+
     private record TerminalAnswer(int status, String text) {
+    }
+
+    private static void attachEditorTo(int port) throws IOException {
+        try (Socket socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(5_000);
+            MessageStream stream = new MessageStream(socket.getInputStream(), socket.getOutputStream());
+            int sequence = 0;
+            for (String command : List.of("initialize", "attach", "configurationDone")) {
+                stream.send(Message.empty().with("seq", ++sequence).with("type", "request")
+                        .with("command", command).with("arguments", Message.empty()).write());
+                Message reply;
+                do {
+                    reply = stream.read().orElseThrow();
+                } while (reply.number("request_seq").orElse(-1) != sequence);
+                assertThat(reply.isSet("success")).as("%s: %s", command, reply.write()).isTrue();
+            }
+        }
     }
 
     private TerminalAnswer inTerminal(Path tools, Path folder, String... request)

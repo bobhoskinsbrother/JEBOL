@@ -183,6 +183,14 @@ service: make object! [
         ]
     ]
 
+    find-debug-port: func [path [file!] /local app] [
+        unless app: app-files/opened-at attempt [dirize to-real-file path] [
+            return "Open this app in the dev tools' service first."
+        ]
+        unless app/debug/listen-port [return "Run this app before attaching a debugger."]
+        reduce [app/debug/listen-port]
+    ]
+
     perform-request: func [client request /local result] [
         switch/default request/2 [
             list-dir [
@@ -206,6 +214,9 @@ service: make object! [
             set-editor [app-files/set-editor request/3]
             open-in-editor [app-files/open-in-editor client/current-app request/3 request/4]
             get-app-status [statuses/request client request]
+            get-debug-port [find-debug-port request/3]
+            register-run [commands/register-run request]
+            get-registered-run [commands/registered-run request/3]
             allow-llm block-llm [llm-access/choose client request]
             get-changes start-session [sessions/request client/current-app request]
             list-windows [app-windows/request client request]

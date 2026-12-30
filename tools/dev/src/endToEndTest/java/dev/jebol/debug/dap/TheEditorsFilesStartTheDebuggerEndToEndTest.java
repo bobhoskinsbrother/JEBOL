@@ -36,7 +36,8 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
 
     private static final String RUN_THE_EXTENSION_IN_VS_CODE = """
             const [source, settings, configuration] = [arguments[0], JSON.parse(arguments[1]), JSON.parse(arguments[2])];
-            const registered = {};
+            const finish = arguments[3];
+            const registered = {}, commands = [];
             class DebugAdapterExecutable { constructor(command, args) { Object.assign(this, { command, args }); } }
             class DebugAdapterServer { constructor(port, host) { Object.assign(this, { port, host }); } }
             class EvaluatableExpression { constructor(range) { this.range = range; } }
@@ -52,7 +53,13 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
               }
             };
             const extension = {};
-            new Function('require', 'exports', source)(() => vscode, extension);
+            const processes = {
+              execFile: (command, args, options, done) => {
+                commands.push({command, args});
+                done(null, '4732\\n');
+              }
+            };
+            new Function('require', 'exports', source)(name => name === 'vscode' ? vscode : processes, extension);
             extension.activate({ subscriptions: [] });
             const resolved = registered['jebol configurations'].resolveDebugConfiguration(undefined, configuration);
             const line = 'print user/line-count';
@@ -60,13 +67,15 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
               [...line.matchAll(new RegExp(pattern, 'g'))]
                 .find(found => found.index <= at && at <= found.index + found[0].length)?.[0] };
             try {
-              return JSON.stringify({
-                configuration: resolved,
-                adapter: registered['jebol adapters'].createDebugAdapterDescriptor({ configuration: resolved }),
-                pointedAt: registered['rebol'].provideEvaluatableExpression(asVsCodeFindsWords, 14).range
-              });
+              Promise.resolve(registered['jebol adapters'].createDebugAdapterDescriptor({ configuration: resolved }))
+                .then(adapter => finish(JSON.stringify({
+                  configuration: resolved,
+                  adapter,
+                  commands,
+                  pointedAt: registered['rebol'].provideEvaluatableExpression(asVsCodeFindsWords, 14).range
+              })), refused => finish(JSON.stringify({ refused: refused.message })));
             } catch (refused) {
-              return JSON.stringify({ refused: refused.message });
+              finish(JSON.stringify({ refused: refused.message }));
             }
             """;
 
@@ -162,6 +171,16 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
         assertThat(attached.text("host")).contains("127.0.0.1");
         assertThat(attached.number("port")).hasValue(4711);
 
+        String appFolder = directory.resolve("my app").toString();
+        Message fromService = runExtension(settings.with("jebol.workbenchTools", "jebol-devtools.jar"),
+                Message.empty().with("type", "jebol").with("request", "attach").with("cwd", appFolder));
+        assertThat(fromService.part("adapter").number("port")).hasValue(4732);
+        assertThat(fromService.part("adapter").text("host")).contains("127.0.0.1");
+        assertThat(fromService.parts("commands")).singleElement().satisfies(command -> {
+            assertThat(command.text("command")).contains(JAVA);
+            assertThat(command.texts("args")).containsExactly("-jar", "jebol-devtools.jar", "get-debug-port", appFolder);
+        });
+
         assertThat(runExtension(Message.empty(), Message.empty()).text("refused").orElseThrow())
                 .contains("jebol.devTools");
         assertThat(manifest.parts("languages").getFirst().texts("extensions"))
@@ -179,7 +198,7 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
         blank.start();
         try (AnOperatorAtThePage operator = new AnOperatorAtThePage(
                 browsers, "chrome", "http://127.0.0.1:" + blank.getAddress().getPort()).opensThePage()) {
-            return Message.read((String) ((JavascriptExecutor) operator.browser()).executeScript(
+            return Message.read((String) ((JavascriptExecutor) operator.browser()).executeAsyncScript(
                     RUN_THE_EXTENSION_IN_VS_CODE,
                     Files.readString(EDITORS.resolve("vscode-jebol").resolve("extension.js")),
                     settings.write(), configuration.write()));

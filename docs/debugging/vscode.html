@@ -57,7 +57,18 @@
 
 <h2 id="attach">Connecting to a running app</h2>
 
-<p>Start the app <a href="index.html#ways">with a port</a>, and give the same port here:</p>
+<p>Start the app in the dev tools' workbench. Open the app's folder in VS Code and set
+<code>jebol.workbenchTools</code> to the path to <code>jebol-devtools.jar</code> on this machine.
+Choose an attach configuration for the folder:</p>
+
+<pre class="language-json">{
+  "name": "Attach to the running JEBOL app",
+  "type": "jebol",
+  "request": "attach",
+  "cwd": "${workspaceFolder}"
+}</pre>
+
+<p>If you started the app <a href="index.html#ways">with a specific port</a>, you can supply it directly:</p>
 
 <pre class="language-json">{
   "name": "Debug an app that is running",

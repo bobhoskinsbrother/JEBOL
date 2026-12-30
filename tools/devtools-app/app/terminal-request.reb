@@ -7,9 +7,10 @@ do %tools.reb
 do %owner-link.reb
 
 terminal: make object! [
-    machine-folders: [list-dir create-app open-app forget-app set-java]
+    machine-folders: [list-dir create-app open-app forget-app set-java get-debug-port register-run get-registered-run]
     script-files: [read-file get-changes open-in-editor set-breakpoint clear-breakpoints run-to-line]
-    global-requests: [list-dir create-app open-app leave-app forget-app set-java set-editor stop-service]
+    global-requests: [list-dir create-app open-app leave-app forget-app set-java set-editor stop-service
+        get-debug-port register-run get-registered-run]
     text-arguments: [title id device until-output condition message name]
 
     read-value: func [text /local values] [
@@ -39,6 +40,7 @@ terminal: make object! [
                 either integer? :value [value] [text]
             ]
             all [index = 2 find [describe-dialect check-dialect] name] [text]
+            all [index = 5 name = 'register-run] [text]
             all [index > 1 name = 'set-variable] [text]
             find [file folder] previous [as-file text]
             find text-arguments previous [text]

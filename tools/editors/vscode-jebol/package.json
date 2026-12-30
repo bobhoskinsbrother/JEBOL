@@ -57,6 +57,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "The path of `jebol-dev.jar`, which is in the `lib` folder of JEBOL."
         },
+        "jebol.workbenchTools": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "The path of `jebol-devtools.jar` for attaching to an app in the workbench service."
+        },
         "jebol.java": {
           "type": "string",
           "default": "java",
@@ -112,14 +118,14 @@
             }
           },
           "attach": {
-            "required": [
-              "port"
-            ],
             "properties": {
               "port": {
                 "type": "number",
-                "description": "The port given to --debug-port.",
-                "default": 4711
+                "description": "An explicit DAP port. Leave it out to ask the workbench service for the running app."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The app folder to find in the workbench service."
               }
             }
           }
@@ -133,10 +139,10 @@
             "cwd": "${fileDirname}"
           },
           {
-            "name": "Debug an app that is running",
+            "name": "Debug the app in the workbench",
             "type": "jebol",
             "request": "attach",
-            "port": 4711
+            "cwd": "${workspaceFolder}"
           }
         ],
         "configurationSnippets": [
@@ -166,13 +172,13 @@
             }
           },
           {
-            "label": "JEBOL: debug an app that is running",
-            "description": "Connects to an app started with --debug-port",
+            "label": "JEBOL: debug the app in the workbench",
+            "description": "Connects to the running app through the workbench service",
             "body": {
-              "name": "Debug an app that is running",
+              "name": "Debug the app in the workbench",
               "type": "jebol",
               "request": "attach",
-              "port": 4711
+              "cwd": "^\"\\${workspaceFolder}\""
             }
           }
         ]

@@ -22,8 +22,6 @@ class TheWindowSharesTheAppTest {
             workbench/tools: %jebol-devtools.jar
             tests-started: copy []
             ai-started: copy []
-            ended-processes: copy []
-            connected-to: copy []
             calls-asked: 0
             commands/launch: func [job words] [
                 if same? job ai-command [
@@ -53,14 +51,9 @@ class TheWindowSharesTheAppTest {
                 ]
                 commands/poll
             ]
-            debugger/connect: func [port] [
-                append connected-to port
-                debugger/connection: 'connected
-            ]
             debugger/lose: does [debugger/connection: none]
             debugger/ask-calls: func [action] [calls-asked: calls-asked + 1]
             debugger/pause: does []
-            end-process: func [process] [append ended-processes process]
             rows-of: func [name] [get-facet first select face-of name 'faces 'contents]
             """;
 
@@ -92,12 +85,6 @@ class TheWindowSharesTheAppTest {
         app.answerTo("open-app %mine/");
     }
 
-    private void noteAnOpenApp(int port, int process) throws IOException {
-        Files.createDirectories(mine.resolve("build/jebol/run"));
-        Files.writeString(mine.resolve("build/jebol/run/open.json"), """
-                {"port":%d,"process":%d,"place":"here","address":""}""".formatted(port, process));
-    }
-
     private void writeResults(String json) {
         app.answerTo("""
                 make-dir/deep first split-path results-file
@@ -126,69 +113,6 @@ class TheWindowSharesTheAppTest {
     }
 
     @Test
-    @DisplayName("an app that something else has open is connected to, and Run says it is open")
-    void joinsTheOpenApp() throws IOException {
-        app.answerTo("look-for-open-app");
-        assertThat(app.answerTo("connected-to")).isEqualTo("[]");
-
-        noteAnOpenApp(4321, 77);
-        app.answerTo("look-for-open-app  look-for-open-app  tell-debugging");
-
-        assertThat(app.answerTo("connected-to")).isEqualTo("[4321]");
-        assertThat(app.answerTo("get-face face-of 'status")).contains("the app that was open");
-        app.answerTo("press 'run");
-        assertThat(app.answerTo("asked-of-user")).contains("The app is open already");
-    }
-
-    @Test
-    @DisplayName("Stop ends the app that was joined, and it is not joined again")
-    void stopsTheOpenApp() throws IOException {
-        noteAnOpenApp(4321, 77);
-        app.answerTo("look-for-open-app  press 'stop  look-for-open-app");
-
-        assertThat(app.answerTo("ended-processes")).isEqualTo("[77]");
-        assertThat(app.answerTo("connected-to")).isEqualTo("[4321]");
-        assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped");
-    }
-
-    @Test
-    @DisplayName("an app that has gone is not tried again, and the next one that is opened is joined")
-    void joinsTheNextOne() throws IOException {
-        noteAnOpenApp(4321, 77);
-        app.answerTo("look-for-open-app  debugger/connection: none  debugger/when-lost  look-for-open-app");
-        assertThat(app.answerTo("connected-to")).isEqualTo("[4321]");
-        assertThat(app.answerTo("get-face face-of 'status")).contains("no longer open");
-
-        noteAnOpenApp(5432, 78);
-        app.answerTo("look-for-open-app");
-
-        assertThat(app.answerTo("connected-to")).isEqualTo("[4321 5432]");
-    }
-
-    @Test
-    @DisplayName("while the window runs an app of its own, or its tests, no other is looked for")
-    void doesNotJoinItsOwn() throws IOException {
-        noteAnOpenApp(4321, 77);
-
-        app.answerTo("workbench/running?: true  look-for-open-app  workbench/running?: false");
-        app.answerTo("testing/running?: true  look-for-open-app  testing/running?: false");
-
-        assertThat(app.answerTo("connected-to")).isEqualTo("[]");
-    }
-
-    @Test
-    @DisplayName("what a joined app prints is shown, and that of the window's own run is not shown twice")
-    void showsWhatAJoinedAppPrints() throws IOException {
-        app.answerTo("debugger/when-printed {once^/}");
-        assertThat(app.answerTo("mold workbench/printed")).doesNotContain("once");
-
-        noteAnOpenApp(4321, 77);
-        app.answerTo("look-for-open-app  debugger/when-printed {twice^/}");
-
-        assertThat(app.answerTo("mold workbench/printed")).contains("twice");
-    }
-
-    @Test
     @DisplayName("the window lists an LLM joining and leaving and clears the list when another app is opened")
     void showsWhoWorksOnThisApp() {
         app.answerTo("""
@@ -210,12 +134,12 @@ class TheWindowSharesTheAppTest {
     @Test
     @DisplayName("what the LLM does is listed, and the list is shown the first time it does something")
     void listsWhatTheLlmDoes() {
-        app.answerTo("debugger/when-worked {LLM} {runs code: 1 + 1}");
+        app.answerTo("receive-message [action-performed by {LLM} description {runs code: 1 + 1}]");
 
         assertThat(app.answerTo("mold rows-of 'llm-work")).contains("LLM: runs code: 1 + 1");
         assertThat(app.answerTo("is-chosen 'on-llm")).isEqualTo("#(true)");
 
-        app.answerTo("do-face face-of 'on-output  debugger/when-worked {LLM} {runs the tests}");
+        app.answerTo("do-face face-of 'on-output  receive-message [action-performed by {LLM} description {runs the tests}]");
         assertThat(app.answerTo("is-chosen 'on-output")).isEqualTo("#(true)");
         assertThat(app.answerTo("length? rows-of 'llm-work")).isEqualTo("2");
     }

@@ -6,6 +6,7 @@ import dev.jebol.domain.read.Transcoder;
 import dev.jebol.domain.value.AnyBlockValue;
 import dev.jebol.domain.value.BinaryValue;
 import dev.jebol.domain.value.IntegerValue;
+import dev.jebol.domain.value.LogicValue;
 import dev.jebol.domain.value.Molder;
 import dev.jebol.domain.value.StringValue;
 import dev.jebol.domain.value.Value;
@@ -32,6 +33,9 @@ import java.util.regex.Pattern;
 
 final class LocalService implements WebSocket.Listener, AutoCloseable {
 
+    record RunningApp(int port, String place, String address, boolean external) {
+    }
+
     private static final Pattern FAILED_STEP = Pattern.compile("^The steps failed at position (\\d+): ");
 
     private final StringBuilder partial = new StringBuilder();
@@ -54,12 +58,12 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         }
     }
 
-    private static URI readAddress(Path file) {
+    private static URI readAddress(Path file, String role, int keyAt) {
         try {
             List<Value> fields = read(Files.readString(file));
             if (fields.size() == 6 && is(fields.getFirst(), "port") && fields.get(1) instanceof IntegerValue port
                     && port.magnitude() > 0 && port.magnitude() <= 65535
-                    && is(fields.get(4), "llm") && fields.getLast() instanceof StringValue key
+                    && is(fields.get(keyAt - 1), role) && fields.get(keyAt) instanceof StringValue key
                     && key.text().matches("[0-9a-fA-F]{64}")) {
                 return URI.create("ws://127.0.0.1:" + port.magnitude() + "/" + key.text());
             }
@@ -74,7 +78,10 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         if (!Files.isRegularFile(app.resolve("app.reb")) || Files.notExists(file)) {
             return Optional.empty();
         }
-        LocalService service = new LocalService(readAddress(file), app);
+        if (findRun(app).filter(RunningApp::external).isPresent()) {
+            return Optional.empty();
+        }
+        LocalService service = new LocalService(readAddress(file, "llm", 5), app);
         try {
             service.checkVersion();
             service.ask("open-app " + absoluteFile(app));
@@ -83,6 +90,28 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
         } catch (RuntimeException failed) {
             service.close();
             throw failed;
+        }
+    }
+
+    static Optional<RunningApp> findRun(Path app) {
+        Path file = Workbench.connectionFile();
+        if (Files.notExists(file)) {
+            return Optional.empty();
+        }
+        try (LocalService service = new LocalService(readAddress(file, "owner", 3), app)) {
+            service.checkVersion();
+            List<Value> answer = service.ask("get-registered-run " + absoluteFile(service.app), Duration.ZERO);
+            if (answer.size() == 2) {
+                return Optional.empty();
+            }
+            if (answer.size() == 6 && answer.get(2) instanceof IntegerValue port
+                    && port.magnitude() > 0 && port.magnitude() <= 65535
+                    && answer.get(3) instanceof WordValue place && answer.get(4) instanceof StringValue address
+                    && answer.get(5) instanceof LogicValue external) {
+                String where = place.canonical().equals("window") ? "here" : place.canonical();
+                return Optional.of(new RunningApp((int) port.magnitude(), where, address.text(), external.truth()));
+            }
+            throw new ToolFailed("expected information about the running app");
         }
     }
 

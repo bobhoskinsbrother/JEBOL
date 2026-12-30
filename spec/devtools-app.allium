@@ -204,6 +204,23 @@ rule TheServiceOpensAFileInTheEditor {
     ensures: failure_to_launch_is_reported_to_the_requester(workbench)
 }
 
+rule TheServiceFindsTheRunningAppsDebugPortForAnEditor {
+    when: DebugPortRequested(workbench, folder)
+    requires: is_owner(workbench)
+    requires: the_service_has_a_live_debugger_for(folder)
+
+    ensures: the_request_returns_the_live_loopback_dap_port_for_that_app(folder)
+    ensures: the_request_leaves_the_running_apps_and_open_app_selection_as_they_are(workbench)
+}
+
+rule TheServiceRefusesAnUnavailableDebugPort {
+    when: DebugPortRequested(workbench, folder)
+    requires: not is_owner(workbench) or not the_service_has_a_live_debugger_for(folder)
+
+    ensures: no_debug_port_is_returned(workbench)
+    ensures: the_request_reports_the_reason(workbench)
+}
+
 rule InvalidEditorCommandsPreserveThePreviousChoice {
     when: EditorChosen(workbench, command)
     requires: not is_owner(workbench) or not valid_program_and_arguments(command)
@@ -1119,37 +1136,31 @@ rule LosingThePortLetsGoOfTheScript {
 -- An app that was opened somewhere else
 ------------------------------------------------------------
 
--- An LLM, or a terminal, may have the app open already. The window shows that one,
--- as if it had started it.
-rule AnAppThatIsOpenIsShown {
-    when: NoteFound(workbench, port)
-    requires: not is_running_one(workbench)
-    requires: not was_lost_before(workbench, port)
+rule AnIndependentRunnerIsRegisteredWithTheService {
+    when: RunnerAnnouncesItsDebugger(workbench, folder, port)
+    requires: the_request_is_from_the_owner(workbench)
+    requires: not the_service_knows_a_live_runner_for(folder)
 
-    ensures: every_breakpoint_is_given(workbench)
-    ensures: what_it_prints_is_shown(workbench)
+    ensures: the_service_keeps_the_endpoint_for_the_app(folder, port)
+    ensures: clients_opening_the_app_see_its_run_state_and_output(folder)
+    ensures: the_terminal_still_reads_input_and_prints_output(folder)
 }
 
-rule AnAppThatIsOpenIsNotOpenedAgain {
+rule ASharedRunRetainsItsOwner {
     when: CommandAsked(workbench, kind, words)
     requires: kind = running
-    requires: shows_one_opened_elsewhere(workbench)
+    requires: the_service_knows_a_live_runner_for_the_current_app(workbench)
 
-    ensures: the_window_says_the_app_is_open(workbench)
+    ensures: the_request_joins_that_run_or_is_refused(workbench)
+    ensures: the_runner_continues_when_a_client_which_joined_it_leaves(workbench)
 }
 
-rule StoppingAnAppOpenedElsewhereEndsIt {
-    when: OpenAppStopped(workbench)
-    requires: shows_one_opened_elsewhere(workbench)
+rule WhenAnIndependentRunnerEndsItsPortIsForgotten {
+    when: RunnerDisconnected(workbench, folder)
 
-    ensures: the_process_in_the_note_is_ended(workbench)
-}
-
-rule ClosingTheWindowLeavesAnAppOpenedElsewhere {
-    when: WindowClosed(workbench)
-    requires: shows_one_opened_elsewhere(workbench)
-
-    ensures: goes_on(workbench)
+    ensures: requests_for_its_debug_port_fail(folder)
+    ensures: clients_looking_at_the_app_see_that_it_ended(folder)
+    ensures: a_subsequent_runner_can_register_for_the_same_folder(folder)
 }
 
 ------------------------------------------------------------
@@ -1482,6 +1493,7 @@ surface TheWindow {
         FolderChosen(workbench, folder)
         EditorChosen(workbench, command)
         EditorRequested(workbench, path, line)
+        DebugPortRequested(workbench, folder)
         SessionRequested(workbench)
         ChangesRequested(workbench, path, context)
         CommandAsked(workbench, kind, words)
@@ -1494,8 +1506,8 @@ surface TheWindow {
         ErrorFilterChosen(workbench, filter)
         FileSaved(workbench, path)
         ScriptsChanged(workbench)
-        NoteFound(workbench, port)
-        OpenAppStopped(workbench)
+        RunnerAnnouncesItsDebugger(workbench, folder, port)
+        RunnerDisconnected(workbench, folder)
         SwitchPressed(workbench)
         AccessRequested(workbench, choice)
         AppAbilityRequested(workbench, folder, ability)

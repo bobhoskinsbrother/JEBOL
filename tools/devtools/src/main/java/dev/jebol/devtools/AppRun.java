@@ -22,24 +22,26 @@ public final class AppRun {
     }
 
     public void runUntilStopped() {
-        runUntilStopped(0);
+        runUntilStopped(0, null);
     }
 
-    void runUntilStopped(int pagePort) {
+    void runUntilStopped(int pagePort, Path announceTo) {
         Platform place = where.choose(workshop.release());
         Path run = workshop.work().resolve("run");
         AppDeclaration declaration = workshop.readDeclarationFor(place);
         Path jars = run.resolve("jars");
         gatherJars(declaration, jars);
         List<String> command = new ArrayList<>(List.of(workshop.findJavaTool("java"), "-Djebol.icon=" + declaration.icon()));
+        if (announceTo != null && where.debugPort().isPresent()) {
+            command.add("-Djebol.devtools.announce=" + announceTo);
+        }
         String screen = where.screen().orElse(WINDOW);
         if (PAGE.equals(screen)) {
             command.addAll(List.of("-Djebol.screen.port=" + pagePort, "-Djebol.screen.ssh=true"));
         }
         command.addAll(List.of("-jar", jars.resolve(DEV_JAR).toString()));
         where.port().ifPresent(port -> command.addAll(List.of("--port", port)));
-        where.debugPort().ifPresent(port -> command.addAll(List.of("--debug-port", port,
-                "--note", OpenApp.noteIn(workshop.app()).toString())));
+        where.debugPort().ifPresent(port -> command.addAll(List.of("--debug-port", port)));
         where.device().ifPresent(device -> command.addAll(List.of("--device", device)));
         switch (place) {
             case WEB -> {

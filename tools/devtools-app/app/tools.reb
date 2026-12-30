@@ -182,6 +182,7 @@ jar-command: make object! [
         program: reduce [
             to-local-file java/bin/(name-program "java")
             join "-Djebol.status=" to-local-file file-named %status.txt
+            "-Djebol.devtools.managed=true"
             "-jar" to-local-file tools
         ]
         process: call/output/error append program words file-named %output.txt file-named %errors.txt

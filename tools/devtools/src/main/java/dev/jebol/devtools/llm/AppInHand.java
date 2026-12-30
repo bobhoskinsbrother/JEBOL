@@ -1,7 +1,6 @@
 package dev.jebol.devtools.llm;
 
 import dev.jebol.debug.dap.Message;
-import dev.jebol.devtools.OpenApp;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -73,7 +72,7 @@ final class AppInHand implements AutoCloseable {
     }
 
     static AppInHand open(Path folder, Optional<String> place, Optional<String> device, List<String> devtools) {
-        Optional<OpenApp> open = OpenApp.findIn(folder);
+        Optional<LocalService.RunningApp> open = LocalService.findRun(folder);
         if (open.isEmpty()) {
             PlaceOfApp where = PlaceOfApp.named(place);
             return new AppInHand(StartedApp.from(where.commandToRun(devtools, folder, device), folder), folder, where);

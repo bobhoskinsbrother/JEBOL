@@ -195,18 +195,18 @@ rule AnAppIsStartedWithItsDebugger {
     when: AppAsked(server, folder, place)
     requires: has_a_declaration(folder)
     requires: not has_an_app_in_hand(server)
+    requires: not the_service_knows_a_live_runner_for(folder)
 
     ensures: AppInHand.created(server: server, folder: folder, status: starting,
         unread: "", files_running: files_as_they_are(folder))
     ensures: every_breakpoint_is_given(server)
 }
 
--- A person who has the app open sees what the LLM does, because it is their app that
--- it works on. The run command leaves a note of its debug port in the app's build
--- folder. A note whose process is gone is not believed.
+-- The LLM finds the app through the local dev tools service. The service forgets
+-- the runner when its debugger disconnects.
 rule AnAppThatIsOpenIsJoined {
     when: AppAsked(server, folder, place)
-    requires: is_noted_as_open(folder)
+    requires: the_service_knows_a_live_runner_for(folder)
     requires: not exists place or place = the_place_it_is_open_in(folder)
 
     ensures: AppInHand.created(server: server, folder: folder, status: going_on,
@@ -219,7 +219,7 @@ rule AnAppThatIsOpenIsJoined {
 -- one that the LLM does not work on.
 rule AnAppIsOpenInOnePlace {
     when: AppAsked(server, folder, place)
-    requires: is_noted_as_open(folder)
+    requires: the_service_knows_a_live_runner_for(folder)
     requires: exists place and place != the_place_it_is_open_in(folder)
 
     ensures: is_told_where_it_is_open(server, folder)

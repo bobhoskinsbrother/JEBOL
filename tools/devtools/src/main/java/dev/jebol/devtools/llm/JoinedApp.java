@@ -1,8 +1,6 @@
 package dev.jebol.devtools.llm;
 
-import dev.jebol.devtools.OpenApp;
-
-record JoinedApp(OpenApp open) implements AppsProcess {
+record JoinedApp(LocalService.RunningApp open) implements AppsProcess {
 
     @Override
     public int awaitPort() {

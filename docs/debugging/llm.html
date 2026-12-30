@@ -114,7 +114,7 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 <li>The LLM is told what the app prints from when it joins. It also goes to your terminal, as before.</li>
 <li>When the LLM is done, the app goes on, without the LLM's breakpoints.</li>
 <li>An app that is open in one place, such as on a page, is not opened in another. Close it first.</li>
-<li>To find the app, the LLM reads <code>build/jebol/run/open.json</code> in the app's folder. It is there while the app is open.</li>
+<li>The LLM finds the app through the local dev tools service, which tracks the running debugger for each app folder.</li>
 </ul>
 
 <h2 id="places">Where the app runs</h2>

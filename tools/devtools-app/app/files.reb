@@ -5,6 +5,11 @@ app-files: make object! [
     most-remembered: 8
     opened: copy []
 
+    opened-at: func [folder [file! none!] /local app] [
+        foreach app opened [if strict-equal? folder app/folder [return app]]
+        none
+    ]
+
     resolve-file: func [folder path /local real] [
         all [
             not empty? path
