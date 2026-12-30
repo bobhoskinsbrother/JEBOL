@@ -4,6 +4,7 @@ import dev.jebol.devtools.TheDevtoolsJar;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -93,6 +94,7 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
         if (Files.isRegularFile(connection)) {
             try {
                 assertThat(ask("stop-service", "--rebol")).contains("succeeded");
+                awaitServiceExit(connection.getParent().getParent().resolve("service.log"));
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
                 throw new IOException("interrupted while stopping the test service", stopped);
@@ -102,5 +104,21 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
         assertThat(started).noneMatch(ProcessHandle::isAlive);
         assertThat(server.exitValue()).isZero();
         assertThat(scratch.resolve("server.log")).isEmptyFile();
+    }
+
+    private static void awaitServiceExit(Path log) throws IOException, InterruptedException {
+        // The shutdown reply arrives before Windows releases the service's log file.
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (true) {
+            try {
+                Files.move(log, log.resolveSibling("stopped-service.log"));
+                return;
+            } catch (FileSystemException stillOpen) {
+                if (!Files.isRegularFile(log) || System.nanoTime() >= deadline) {
+                    throw stillOpen;
+                }
+                Thread.sleep(50);
+            }
+        }
     }
 }

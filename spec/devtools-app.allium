@@ -183,6 +183,22 @@ rule AnAppIsOpenedByItsFolder {
     ensures: other_clients_keep_their_selection(workbench)
 }
 
+rule TheFolderPickerCanBeDismissed {
+    when: FolderPickerDismissed(workbench)
+
+    ensures: the_picker_closes_without_changing_the_open_app(workbench)
+    ensures: late_directory_replies_cannot_reopen_the_picker(workbench)
+}
+
+rule TheFolderPickerKeepsARefusedChoice {
+    when: FolderChosen(workbench, folder)
+    requires: not has_a_declaration(folder)
+
+    ensures: the_workbench_shows_why_the_folder_cannot_be_opened(workbench)
+    ensures: the_folder_picker_stays_open_with_the_attempted_path(workbench, folder)
+    ensures: the_previously_open_app_stays_selected(workbench)
+}
+
 rule TheOwnerChoosesAnEditor {
     when: EditorChosen(workbench, command)
     requires: is_owner(workbench)
@@ -1295,6 +1311,13 @@ rule ARefusedDefaultConnectionLeavesTheServiceChooserOpen {
     ensures: the_attempted_address_is_not_added_to_history()
 }
 
+rule TheServiceChooserIsReadyForANewAddress {
+    when: BrowserServiceChooserOpened(workbench)
+
+    ensures: the_service_url_field_starts_empty(workbench)
+    ensures: successful_addresses_can_still_be_chosen_from_history(workbench)
+}
+
 rule ABrowserWorkbenchCanConnectToAnotherMachine {
     when: BrowserServiceChosen(workbench, address)
 
@@ -1457,6 +1480,7 @@ surface TheWindow {
         RunCalledFromTerminal(folder, place, page_port)
         BrowserWorkbenchOpened(workbench, page_origin)
         DefaultBrowserServiceConnectionFailed(workbench, reason)
+        BrowserServiceChooserOpened(workbench)
         BrowserServiceChosen(workbench, address)
         BrowserServiceConnectionFailed(workbench, reason)
         BrowserServiceConnected(workbench, address)
@@ -1491,6 +1515,7 @@ surface TheWindow {
         BreakpointDetailsOpened(workbench, path, line)
         BreakpointDetailsSubmitted(workbench)
         FolderChosen(workbench, folder)
+        FolderPickerDismissed(workbench)
         EditorChosen(workbench, command)
         EditorRequested(workbench, path, line)
         DebugPortRequested(workbench, folder)

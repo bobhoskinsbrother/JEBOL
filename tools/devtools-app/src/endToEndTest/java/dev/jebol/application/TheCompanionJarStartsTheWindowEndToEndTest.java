@@ -95,8 +95,12 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private ProcessBuilder withTestHome(ProcessBuilder starting) throws IOException {
-        starting.environment().put("HOME", Files.createDirectories(scratch.resolve("home")).toString());
-        String data = Files.createDirectories(testDataHome()).toString();
+        return withTestHome(starting, scratch.resolve("home"));
+    }
+
+    private static ProcessBuilder withTestHome(ProcessBuilder starting, Path home) throws IOException {
+        starting.environment().put("HOME", Files.createDirectories(home).toString());
+        String data = Files.createDirectories(home.resolve("Library/Application Support")).toString();
         for (String name : List.of("XDG_DATA_HOME", "APPDATA")) {
             starting.environment().put(name, data);
         }
@@ -316,10 +320,14 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
 
     @Test
     @ExtendWith(TheSuitesPageBrowsers.class)
-    @DisplayName("a browser workbench connects to its serving host on arrival")
+    @DisplayName("the browser opens on its serving host, recovers from interrupted folder choices and switches services")
     void connectsToTheServingHost(PageBrowsers browsers) throws Exception {
         Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
         Path app = createNotes(tools, scratch.resolve("create.log"));
+        Files.writeString(app.resolve("main.reb"), "Rebol [] print \"From the serving host\"");
+        Path other = scratch.resolve("other notes");
+        new TheDevtoolsJar(tools).run(scratch, "new", other.toString(), "--desktop", "--title", "Other service notes");
+        Files.writeString(other.resolve("main.reb"), "Rebol [] print \"From the other service\"");
 
         Path workbench = copyBrowserWorkbench();
         new TheDevtoolsJar(tools).run(workbench, "package", "--web");
@@ -339,22 +347,7 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 site.forwardServiceTo(connection);
                 try (Client owner = new Client(http, connection, "owner")) {
                     assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
-                    try (AnOperatorAtThePage operator =
-                                 new AnOperatorAtThePage(browsers, "chrome", site.origin()).opensThePage()) {
-                        Script scripts = new Script(operator.browser());
-                        String recording = scripts.addPreloadScript(RECORD_SHOWN_TEXT);
-                        try {
-                            operator.browser().navigate().to(page.toString());
-                            waitForShownText(operator, "Service URL");
-                            waitForShownText(operator, "Choose an app.");
-                            waitForShownText(operator, "Notes");
-                            clickOnShownText(operator, "Service URL");
-                            waitForShownText(operator, "Connection history");
-                            waitForShownText(operator, "ws://" + site.address() + "/jebol-service/");
-                        } finally {
-                            scripts.removePreloadScript(recording);
-                        }
-                    }
+                    exerciseFolderChoicesAndSwitchService(browsers, site, page, starting, other, http);
                     assertThat(owner.ask(2, "stop-service")).isEqualTo("[2 succeeded]");
                     assertThat(service.waitFor(10, TimeUnit.SECONDS)).isTrue();
                 }
@@ -362,6 +355,81 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 stopWorkbench(service);
             }
         }
+    }
+
+    private void exerciseFolderChoicesAndSwitchService(PageBrowsers browsers, WorkbenchSite site, URI page,
+                                                       ProcessBuilder serving, Path app, HttpClient http) throws Exception {
+        Path home = scratch.resolve("other-service");
+        ProcessBuilder starting = withTestHome(new ProcessBuilder(serving.command())
+                .directory(scratch.toFile()).redirectErrorStream(true)
+                .redirectOutput(scratch.resolve("other-service.log").toFile()), home);
+        starting.environment().put("JEBOL_WORKBENCH_ORIGINS", site.origin());
+        Process service = starting.start();
+        try {
+            Path file = home.resolve("Library/Application Support/dev.jebol.devtools/service/connection.reb");
+            String connection = Files.readString(awaitConnectionFile(service, file));
+            try (Client owner = new Client(http, connection, "owner")) {
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                try (AnOperatorAtThePage operator =
+                             new AnOperatorAtThePage(browsers, "chrome", site.origin()).opensThePage()) {
+                    Script scripts = new Script(operator.browser());
+                    String recording = scripts.addPreloadScript(RECORD_SHOWN_TEXT);
+                    try {
+                        operator.browser().navigate().to(page.toString());
+                        waitForShownText(operator, "Choose an app.");
+                        clickOnShownText(operator, "Notes");
+                        waitForShownText(operator, "From the serving host");
+                        checkOpeningFolders(operator);
+
+                        clickOnShownText(operator, "Service URL");
+                        waitForShownText(operator, "Connection history");
+                        waitForShownText(operator, "ws://" + site.address() + "/jebol-service/");
+                        String address = "ws://127.0.0.1:" + Client.field(connection, "port", "\\d+") + "/"
+                                + Client.field(connection, "owner", "[0-9A-Fa-f]{64}");
+                        operator.types(address);
+                        operator.pressesEnter();
+                        clickOnShownText(operator, "Other service notes");
+                        waitForShownText(operator, "From the other service");
+                        waitForHiddenText(operator, "From the serving host");
+                    } finally {
+                        scripts.removePreloadScript(recording);
+                    }
+                }
+                assertThat(owner.ask(2, "stop-service")).isEqualTo("[2 succeeded]");
+                assertThat(service.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            }
+        } finally {
+            stopWorkbench(service);
+        }
+    }
+
+    private static void checkOpeningFolders(AnOperatorAtThePage operator) {
+        clickOnShownText(operator, "Start");
+        clickOnShownText(operator, "Open another folder");
+        clickOnShownText(operator, "Cancel");
+        waitForHiddenText(operator, "Folder on the service machine");
+        clickOnShownText(operator, "Open another folder");
+        clickOnShownText(operator, "tests/");
+        clickOnShownText(operator, "Open");
+        waitForShownText(operator, "There is no app.reb");
+        waitForShownText(operator, "/tests/");
+        waitForShownText(operator, "Folder on the service machine");
+        clickOnShownText(operator, "Cancel");
+
+        clickOnShownText(operator, "Open another folder");
+        waitForShownText(operator, "Folder on the service machine");
+        doubleClickOnShownText(operator, "Open");
+        waitForHiddenText(operator, "Folder on the service machine");
+        waitForShownText(operator, "From the serving host");
+
+        clickOnShownText(operator, "Start");
+        clickOnShownText(operator, "Open another folder");
+        waitForShownText(operator, "Folder on the service machine");
+        operator.browser().navigate().refresh();
+        waitForShownText(operator, "Choose an app.");
+        waitForHiddenText(operator, "Folder on the service machine");
+        clickOnShownText(operator, "Notes");
+        waitForShownText(operator, "From the serving host");
     }
 
     private static final class WorkbenchSite implements AutoCloseable {
@@ -527,6 +595,14 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private static void clickOnShownText(AnOperatorAtThePage operator, String text) {
+        atShownText(operator, text).click().perform();
+    }
+
+    private static void doubleClickOnShownText(AnOperatorAtThePage operator, String text) {
+        atShownText(operator, text).doubleClick().perform();
+    }
+
+    private static Actions atShownText(AnOperatorAtThePage operator, String text) {
         waitForShownText(operator, text);
         List<?> offset = (List<?>) ((JavascriptExecutor) operator.browser()).executeScript("""
                 const screen = document.getElementById('screen');
@@ -539,8 +615,8 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
                 return [left, top, document.elementFromPoint(left, top)?.id, innerWidth, innerHeight, box.width, box.height];
                 """, text);
         assertThat(offset.get(2)).as("what is above the text %s at %s", text, offset).isEqualTo("screen");
-        new Actions(operator.browser()).moveToLocation(
-                ((Number) offset.getFirst()).intValue(), ((Number) offset.get(1)).intValue()).click().perform();
+        return new Actions(operator.browser()).moveToLocation(
+                ((Number) offset.getFirst()).intValue(), ((Number) offset.get(1)).intValue());
     }
 
     @Test
@@ -1100,7 +1176,10 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     private Path connectionFile(Process service) throws InterruptedException {
-        Path file = serviceData().resolve("service/connection.reb");
+        return awaitConnectionFile(service, serviceData().resolve("service/connection.reb"));
+    }
+
+    private static Path awaitConnectionFile(Process service, Path file) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (!Files.exists(file) && System.nanoTime() < deadline) {
             if (service.waitFor(50, TimeUnit.MILLISECONDS)) {

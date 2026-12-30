@@ -25,7 +25,6 @@ open-browser-connection: does [
             service-history: recent-list do [choose-service value]
         ]
     ] [title: "Connect to a service"]
-    set-face face-of 'service-url browser-connections/active-address
     show-service-history
     focus face-of 'service-url
 ]
@@ -107,7 +106,6 @@ connect-to-service: func [/at address [string!] /local chosen opened] [
         focus face-of 'service-url
         exit
     ]
-    browser-connections/active-address: chosen/1
     set-face face-of 'browser-service either browser-connections/remember chosen/1 chosen/2 [
         "Connected"
     ] ["Connected. The browser could not save this address."]
