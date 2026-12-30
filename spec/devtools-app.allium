@@ -593,6 +593,33 @@ rule APackageIsReportedWhenItIsMade {
 
     ensures: viewers_receive_the_platform_and_path(command.folder, platform, path)
     ensures: the_answer_includes_the_package(command, platform, path)
+    ensures: the_package_tab_lists_the_distinct_files_made_for_the_viewed_app(command.folder, platform, path)
+}
+
+rule ThePackageTabUsesTheOpenApp {
+    when: WorkbenchTabChosen(workbench, tab)
+    requires: tab = package
+    requires: has_open_app(workbench)
+
+    ensures: the_platform_choices_start_with_the_platforms_declared_by_the_app(workbench)
+    ensures: the_workbench_requests_a_package_metadata_check(workbench)
+    ensures: files_from_a_previous_app_are_not_shown(workbench)
+}
+
+rule TheServiceChecksPackagingMetadataWithoutBuilding {
+    when: PackageCheckRequested(workbench)
+    requires: has_open_app(workbench)
+
+    ensures: the_services_packager_checks_the_open_apps_app_reb(workbench)
+    ensures: every_problem_with_the_metadata_or_a_ready_message_is_returned(workbench)
+    ensures: checking_metadata_starts_no_build_and_makes_no_files(workbench)
+}
+
+rule OnlyTheCurrentPackageCheckIsShown {
+    when: PackageCheckAnswered(workbench, request)
+    requires: the_answer_is_for_the_latest_check_of_the_selected_app(workbench, request)
+
+    ensures: the_package_tab_shows_the_result_of_the_check(workbench, request)
 }
 
 rule AReleaseNeedsOwnerPermission {
@@ -1431,6 +1458,8 @@ surface TheWindow {
         StartFolderPickerOpened(workbench)
         StartFormSubmitted(workbench)
         WorkbenchTabChosen(workbench, tab)
+        PackageCheckRequested(workbench)
+        PackageCheckAnswered(workbench, request)
         SessionFilesReceived(workbench, files)
         ChangesLinkChosen(workbench)
         AppPausedInTheService(workbench)

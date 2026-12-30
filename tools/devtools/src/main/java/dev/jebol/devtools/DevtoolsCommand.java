@@ -38,7 +38,7 @@ public final class DevtoolsCommand {
                                                     [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
                                                      [--file name] [--name "one test"] [--results file] [folder]
-                   java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
+                   java -jar jebol-devtools.jar package [platforms] [--service] [--release] [--check] [folder]
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
                    java -jar jebol-devtools.jar manual [page]
@@ -66,6 +66,7 @@ public final class DevtoolsCommand {
     private static final String ALL_DESKTOPS = "--desktop";
     private static final String SERVICE = "--service";
     private static final String RELEASE = "--release";
+    private static final String CHECK = "--check";
     private static final String TITLE = "--title";
     private static final String IDENTITY = "--id";
     private static final String WEB = "--web";
@@ -270,10 +271,14 @@ public final class DevtoolsCommand {
 
     private void makePackages(List<String> words) {
         Set<String> switches = new LinkedHashSet<>(platformSwitches());
-        switches.addAll(List.of(SERVICE, RELEASE));
+        switches.addAll(List.of(SERVICE, RELEASE, CHECK));
         CommandWords given = CommandWords.read(words, switches, Set.of());
         Workshop workshop = openWorkshop(given, given.has(RELEASE));
         workshop.readDeclaration();
+        if (given.has(CHECK)) {
+            out.println("app.reb is ready to package.");
+            return;
+        }
         Set<Packaging> named = EnumSet.noneOf(Packaging.class);
         PLATFORMS.forEach((name, platform) -> {
             if (given.has(name)) {

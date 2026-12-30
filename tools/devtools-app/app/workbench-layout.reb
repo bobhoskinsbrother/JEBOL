@@ -126,7 +126,7 @@ make-workbench-pages: does [
         'start first select face-of 'tab-body 'faces
         'ai make-panel 'group lay-out-build-with-ai none
         'code make-panel 'group lay-out-workbench-code none
-        'package make-panel 'panel lay-out-package none
+        'package make-panel 'panel lay-out-package/with-details none
     ]
     workbench/parts: make map! reduce [
         'start-tabs first select face-of 'tab-strip 'faces
@@ -178,6 +178,7 @@ show-workbench-page: func [page [word!] /local tab] [
             set-face face-of to word! join tab "-tab" tab = page
         ]
     ] [set-face face-of 'start-only-tab true]
+    if page = 'package [check-package-page]
     keep-debugger-shortcuts
 ]
 

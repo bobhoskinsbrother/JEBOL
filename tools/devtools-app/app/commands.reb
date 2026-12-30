@@ -111,9 +111,12 @@ commands: make object! [
                         'source request/4 'reading request/5
                     ]
                 ]
+                check-package [
+                    make map! reduce ['timeout 10 'words reduce ["package" "--check" to-local-file target]]
+                ]
             ] [options-for skip request 2]
             kind: switch request/2 [
-                describe-dialect compare-word describe-match ['description]
+                describe-dialect compare-word describe-match check-package ['description]
                 run-app restart-app stop-app ['run]
                 run-tests stop-tests ['test]
                 package-app package-release stop-packaging ['package]

@@ -1927,6 +1927,28 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("a package check checks the selected app and answers only the requester")
+    void checksTheSelectedAppsPackagingWithoutStartingAPackage() {
+        recordCommands();
+        assertTrue("""
+                clear owner-inbox
+                clear llm-inbox
+                submit owner-client [10 check-package]
+                equal? started reduce [reduce ["package" "--check" to-local-file notes]]
+                """);
+        assertTrue("""
+                job: first commands/active
+                commands/output job "app.reb is ready to package."
+                commands/finish job none
+                all [
+                    equal? owner-inbox [[10 succeeded text "app.reb is ready to package."]]
+                    empty? llm-inbox
+                    empty? commands/active
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("a run, packaging and tests have independent processes, and another client can stop only the run")
     void runsBesideTestsAndPackaging() {
         recordCommands();

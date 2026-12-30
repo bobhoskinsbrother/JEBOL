@@ -137,6 +137,8 @@ messages: make object! [
         stop-tests        test     empty-answer
                                    empty-answer
 
+        check-package     package  empty-answer
+                                   text-answer
         package-app       package  packaging-options
                                    packages-answer
         package-release   owner    packaging-options

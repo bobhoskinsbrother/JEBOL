@@ -67,6 +67,23 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
     }
 
     @Test
+    @DisplayName("a package check reads the same metadata as packaging without making files")
+    void checksPackageMetadataWithoutMakingFiles() throws IOException {
+        assertThat(run("new", "notes", "--web")).isZero();
+        said.reset();
+
+        assertThat(run("package", "--check", "notes")).isZero();
+        assertThat(said.toString(StandardCharsets.UTF_8)).contains("app.reb is ready to package.");
+        assertThat(here.resolve("notes/build")).doesNotExist();
+
+        Files.writeString(here.resolve("notes/app.reb"), "[]");
+
+        assertThat(run("package", "--check", "notes")).isEqualTo(1);
+        assertThat(readRefusal()).contains("app.reb is not right", "title", "version");
+        assertThat(here.resolve("notes/build")).doesNotExist();
+    }
+
+    @Test
     @DisplayName("manual prints every page of the guide, or the one that is named")
     void printsTheManual() {
         assertThat(run("manual", "language/dialects")).isZero();

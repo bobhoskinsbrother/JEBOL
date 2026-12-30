@@ -227,7 +227,7 @@ service: make object! [
                 unless client/current-app [return "Open an app first."]
                 client/current-app/debug/configure client request
             ]
-            describe-dialect create-app run-app restart-app stop-app package-app package-release stop-packaging run-tests stop-tests [
+            describe-dialect create-app run-app restart-app stop-app check-package package-app package-release stop-packaging run-tests stop-tests [
                 commands/submit client request
             ]
         ] [ajoin [request/2 " is not available yet"]]

@@ -124,6 +124,38 @@ class TheServiceWorkbenchFollowsTheAppTest {
     }
 
     @Test
+    @DisplayName("Package shows the app's platforms, current metadata checks and files made by the service")
+    void showsThePackageCheckAndFilesForThisApp() {
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/notes/ title "My notes" entry %main.reb platforms [linux web]]
+                press 'package-tab
+                reduce [workbench/page is-chosen 'for-linux is-chosen 'for-web is-chosen 'for-mac requests]
+                """)).isEqualTo("[package #(true) #(true) #(false) [[1 check-package]]]");
+        assertThat(app.answerTo("""
+                receive-message [1 failed reason "title is missing^/version is missing"]
+                rows: func [name] [get-facet first select face-of name 'faces 'contents]
+                rows 'package-checks
+                """)).contains("title is missing", "version is missing");
+        assertThat(app.answerTo("""
+                receive-message [file-saved %app.reb]
+                receive-message [file-saved %app.reb]
+                receive-message [3 succeeded text "app.reb is ready to package."]
+                receive-message [2 failed reason "Previous metadata problem"]
+                receive-message [packaging-started]
+                receive-message [package-created linux %build/jebol/linux/notes.deb]
+                receive-message [package-created linux %build/jebol/linux/notes.deb]
+                receive-message [package-created web %build/jebol/web/site/]
+                receive-message [packaging-finished]
+                reduce [rows 'package-checks rows 'package-files length? rows 'package-files]
+                """)).contains("app.reb is ready to package.", "notes.deb", "web/site/", " 2]")
+                .doesNotContain("Previous metadata problem");
+        assertThat(app.answerTo("""
+                receive-message [current-app %/apps/other/ title "Another app" entry %main.reb platforms [mac]]
+                reduce [is-chosen 'for-linux is-chosen 'for-mac rows 'package-files]
+                """)).startsWith("[#(false) #(true)").doesNotContain("notes.deb", "web/site/");
+    }
+
+    @Test
     @DisplayName("the source view colours REBOL syntax and keeps incomplete source as text without evaluating it")
     void showsColouredSourceWithoutEvaluatingIt() {
         assertThat(app.answerTo("""

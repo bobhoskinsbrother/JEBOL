@@ -73,6 +73,7 @@ clear-browser-app: does [
     service-folders/path: %/
     sharing/is-work-seen: false
     workbench/printed: copy/deep [""]
+    reset-package-page []
     foreach name [files source calls values] [show-list name []]
     update-start-apps
     show-list 'llm-work ["AI activity will appear here."]

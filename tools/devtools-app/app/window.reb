@@ -24,6 +24,8 @@ workbench: make object! [
     source-request: none
     breakpoint-editor: none
     debugger-shortcuts?: false
+    package-check-request: none
+    package-files: copy []
     pending: make map! []
     running?: false
     packaging?: false
@@ -214,6 +216,7 @@ receive-message: func [message /local rows] [
             workbench/folder: message/2
             workbench/line: none
             either workbench/remote? [
+                reset-package-page message/8
                 show-file none
                 show-changed-files copy []
                 show-ai-permissions false copy ability-words
@@ -234,7 +237,10 @@ receive-message: func [message /local rows] [
                 ] [show-changed-files copy []]
             ]
         ]
-        file-saved [workbench/files-changed?: true]
+        file-saved [
+            workbench/files-changed?: true
+            if all [workbench/remote? workbench/page = 'package message/2 = %app.reb] [check-package-page]
+        ]
         breakpoints [workbench/breakpoints: message/2 show-source]
         llm-permissions [
             either workbench/remote? [
@@ -248,8 +254,13 @@ receive-message: func [message /local rows] [
         action-performed [add-work message/5]
         app-output-printed [say message/2]
         app-state [show-app-state message]
-        packaging-started [workbench/packaging?: true tell-status "Packaging"]
+        packaging-started [
+            workbench/packaging?: true
+            if workbench/remote? [clear-package-files]
+            tell-status "Packaging"
+        ]
         packaging-output-printed [say message/2]
+        package-created [if workbench/remote? [record-package-file message/2 message/3]]
         packaging-finished [workbench/packaging?: false]
         tests-started test-passed test-failed tests-finished [unless workbench/remote? [show-test-event message]]
         service-stopped [
@@ -491,6 +502,10 @@ show-command-answer: func [answer /local pending name action] [
     if name = 'create-app [workbench/creating?: false]
     if all [not find [open-app create-app] name not strict-equal? pending/2 workbench/folder] [exit]
     workbench/answer: answer
+    if all [name = 'check-package workbench/remote?] [
+        if answer/1 = workbench/package-check-request [show-package-check answer/4]
+        exit
+    ]
     if answer/2 = 'failed [
         if all [workbench/remote? name = 'set-breakpoint show-breakpoint-refusal answer/1 answer/4] [exit]
         if all [workbench/remote? name = 'get-changes] [
@@ -931,9 +946,9 @@ lay-out-window: does [
     ]
 ]
 
-lay-out-package: does [
-    [
-        title "Package"
+lay-out-package: func [/with-details] [
+    compose [
+        (either with-details [[]] [[title "Package"]])
         group 3 [
             for-linux: check "Linux"
             for-mac: check "Mac"
@@ -944,7 +959,15 @@ lay-out-package: does [
             as-service: check "Service"
             as-release: check "Release"
         ]
+        (either with-details [[
+            label "App requirements"
+            package-checks: output-list options [size: 520x96]
+        ]] [[]])
         package: button "Package" do [start-package]
+        (either with-details [[
+            label "Files made"
+            package-files: output-list options [size: 520x105]
+        ]] [[]])
     ]
 ]
 
@@ -1138,6 +1161,7 @@ open-window: func [given-tools [file! none!] /through folder [file! none!] /brow
         do %workbench-changes.reb
         do %workbench-debug.reb
         do %workbench-source.reb
+        do %workbench-package.reb
     ]
     workbench/window: view/no-wait/options either workbench/remote? [
         lay-out-workbench either browser [browser-connection-controls] [[]]

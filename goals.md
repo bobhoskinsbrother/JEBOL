@@ -27,9 +27,8 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Finish Package.** Complete the Package layout below and use the
-   service-backed workbench in the installed app. Keep app operations in the
-   REBOL service.
+1. **Use the service-backed workbench in the installed app.** Keep app
+   operations in the REBOL service.
 2. **Finish sharing the app between clients.** Remove the remaining discovery
    through `open.json` and `look-for-open-app` once the window, terminal and MCP
    use the same service for open apps. Connect editors to the app the service has
@@ -42,10 +41,6 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    after a full pass finds no faults and the owner agrees.
 
 #### Workbench layout
-
-| Tab | What is there |
-| --- | --- |
-| Package | the systems, what is still missing from `app.reb`, then the files made |
 
 - **Few buttons.** Where to run is a drop-down.
 - **Tabs are a style of JEBOL's own GUI,** so that every app has them. So are the
