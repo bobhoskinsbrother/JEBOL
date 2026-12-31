@@ -27,13 +27,19 @@ public final class JavaProcess implements ProcessPort {
     private final MachinePort machine = new JavaMachine();
 
     private final TerminalLending lending;
+    private final StartedPrograms programs;
 
     public JavaProcess() {
         this(TerminalLending.none());
     }
 
     public JavaProcess(TerminalLending lending) {
+        this(lending, new StartedPrograms());
+    }
+
+    public JavaProcess(TerminalLending lending, StartedPrograms programs) {
         this.lending = lending;
+        this.programs = programs;
     }
 
     @Override
@@ -91,6 +97,7 @@ public final class JavaProcess implements ProcessPort {
             return new ProgramResult(0, Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.of(parseException(refused)));
         }
+        programs.add(child.toHandle());
         Thread feeding = DaemonThreads.start("jebol-feeding-a-program",
                 () -> writeBytesAndCloseStdin(program, child));
         if (!program.isWaitedFor()) {

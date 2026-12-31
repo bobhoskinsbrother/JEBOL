@@ -6,6 +6,7 @@ import dev.jebol.adapter.host.JavaClipboard;
 import dev.jebol.adapter.host.WindowsServiceHost;
 import dev.jebol.adapter.host.JavaImage;
 import dev.jebol.adapter.host.JavaProcess;
+import dev.jebol.adapter.host.StartedPrograms;
 import dev.jebol.adapter.host.TerminalLending;
 import dev.jebol.adapter.host.JavaCertificateAuthority;
 import dev.jebol.adapter.host.JavaHost;
@@ -206,7 +207,8 @@ public final class Repl {
         CommandLine commandLine = new CommandLine(asked, startingFolder, root);
         Interpreter interpreter = buildInterpreter(arguments, output, console, root,
                 commandLine.findUrlScript().map(place -> new UrlScript(place, FilesBesideUrlScript.LocalUse.UNWATCHED)),
-                services, ports -> attachChosenScreen(screen, ports, out, anythingWasAsked), List.of());
+                services, ports -> attachChosenScreen(screen, ports, out, anythingWasAsked), List.of(),
+                new StartedPrograms());
         interpreter.declareApp(declared);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
@@ -282,7 +284,8 @@ public final class Repl {
 
     static Interpreter buildInterpreter(String[] arguments, StreamOutput output, ConsolePort console, Path root,
                                         Optional<UrlScript> urlScript, LaunchedServices services,
-                                        UnaryOperator<HostPorts> attachScreen, List<Extension> added) {
+                                        UnaryOperator<HostPorts> attachScreen, List<Extension> added,
+                                        StartedPrograms programs) {
         Bounds granted = grantEveryHostService().withoutTimeLimit();
         for (Extension extension : added) {
             granted = granted.add(extension);
@@ -291,7 +294,7 @@ public final class Repl {
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
                 services.attachTo(attachScreen.apply(
-                        portsWithoutScreen(bounds, arguments, root, urlScript, environment, console))),
+                        portsWithoutScreen(bounds, arguments, root, urlScript, environment, console, programs))),
                 output, bounds);
         applyDataSwitch(interpreter, environment, arguments);
         return interpreter;
@@ -302,7 +305,8 @@ public final class Repl {
             boolean anythingWasAsked, Path root, ProcessEnvironment environment, ConsolePort console) {
 
         return attachChosenScreen(new ChosenScreen(arguments),
-                portsWithoutScreen(bounds, arguments, root, Optional.empty(), environment, console),
+                portsWithoutScreen(bounds, arguments, root, Optional.empty(), environment, console,
+                        new StartedPrograms()),
                 out, anythingWasAsked);
     }
 
@@ -313,7 +317,7 @@ public final class Repl {
 
     private static HostPorts portsWithoutScreen(
             Bounds bounds, String[] arguments, Path root, Optional<UrlScript> urlScript,
-            ProcessEnvironment environment, ConsolePort console) {
+            ProcessEnvironment environment, ConsolePort console, StartedPrograms programs) {
 
         String cafile = readTrailingArgument(CAFILE_SWITCH, arguments);
         TerminalLending lending = console instanceof TerminalLending lends ? lends : TerminalLending.none();
@@ -328,7 +332,7 @@ public final class Repl {
                 .<AppFiles>map(script -> new UrlScriptFiles(onThisMachine, script.filesOver(onThisMachine.files())))
                 .orElse(onThisMachine);
         return hostServicesFor(bounds, files, environment,
-                isWholeMachine(root), new WakeablePause(), cafile, lending)
+                isWholeMachine(root), new WakeablePause(), cafile, new JavaProcess(lending, programs))
                 .withConsole(console);
     }
 
@@ -378,14 +382,14 @@ public final class Repl {
 
     private static HostPorts hostServicesFor(Bounds bounds, AppFiles appFiles, ProcessEnvironment environment,
                                              boolean wholeMachine, PausePort pause, String cafile,
-                                             TerminalLending lending) {
+                                             JavaProcess processes) {
         FilePort files = appFiles.files();
         return attachJavaImagesCodec(new JavaHost().ports()
                 .withTasks(new ThreadTasks(bounds, () -> hostServicesFor(bounds, appFiles.copyInWorkingDirectory(),
-                        environment.copy(), wholeMachine, pause, cafile, lending)))
+                        environment.copy(), wholeMachine, pause, cafile, processes)))
                 .withFiles(files)
                 .withEnvironment(wholeMachine ? environment : ConfinedEnvironment.confine(environment, files))
-                .withProcesses(new JavaProcess(lending))
+                .withProcesses(processes)
                 .withClipboard(new JavaClipboard())
                 .withNetwork(new JavaSocket(Uts46::toAsciiHostName).withAddressNames(ResolverAddressNames.builtIn()))
                 .withSecureTransport(new JavaSecureTransport())

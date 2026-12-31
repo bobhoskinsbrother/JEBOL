@@ -1,5 +1,6 @@
 package dev.jebol.dev;
 
+import dev.jebol.testing.RunsOn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,9 +15,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
+import static dev.jebol.testing.TestTarget.DESKTOP_LINUX;
+import static dev.jebol.testing.TestTarget.DESKTOP_MAC;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Timeout(120)
@@ -41,6 +46,7 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
     @TempDir
     Path directory;
 
+    private final List<ProcessHandle> programs = new ArrayList<>();
     private Path app;
     private Path elsewhere;
     private Process session;
@@ -60,6 +66,7 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
         if (session != null) {
             session.destroyForcibly().waitFor();
         }
+        programs.forEach(ProcessHandle::destroyForcibly);
     }
 
     private void save(String name, String contents) throws IOException {
@@ -154,6 +161,65 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
 
         greetWith("once more");
         assertSaid("changed: part.reb", "once more 0");
+    }
+
+    private void saveAppThatStartsProgram() throws IOException {
+        Files.writeString(elsewhere.resolve("Waits.java"), """
+                void main() throws InterruptedException {
+                    new java.util.concurrent.CountDownLatch(1).await();
+                }
+                """);
+        save("main.reb", """
+                Rebol []
+                do %part.reb
+                print ["started" call [{JAVA} {Waits.java}]]
+                print greeting
+                while [line: input] [1 / 0]
+                """.replace("JAVA", JAVA));
+    }
+
+    private ProcessHandle readStartedProgram() throws IOException {
+        String[] lines = readUntil("started ").split("\n");
+        long number = Long.parseLong(lines[lines.length - 1].substring("started ".length()));
+        ProcessHandle program = ProcessHandle.of(number).orElseThrow();
+        programs.add(program);
+        return program;
+    }
+
+    @Test
+    @DisplayName("a program the app started is ended before the app is started again, also when the app stopped at an error")
+    void endsProgramsBeforeStartingAgain() throws Exception {
+        saveAppThatStartsProgram();
+        start(elsewhere, "-q", app.toString());
+        ProcessHandle first = readStartedProgram();
+        assertSaid("hello");
+
+        greetWith("again");
+        ProcessHandle second = readStartedProgram();
+        assertThat(first.isAlive()).isFalse();
+        assertSaid("again");
+
+        type("fail");
+        readUntil("The app stopped at an error.");
+        greetWith("once more");
+        ProcessHandle third = readStartedProgram();
+        assertThat(second.isAlive()).isFalse();
+        assertThat(third.isAlive()).isTrue();
+    }
+
+    @Test
+    @RunsOn(value = {DESKTOP_LINUX, DESKTOP_MAC}, because = "Windows ends a process without telling it, so the dev tools end its programs with it")
+    @DisplayName("a program the app started is ended when the session is told to stop")
+    void endsProgramsWithTheSession() throws Exception {
+        saveAppThatStartsProgram();
+        start(elsewhere, "-q", app.toString());
+        ProcessHandle program = readStartedProgram();
+        assertSaid("hello");
+
+        session.destroy();
+
+        program.onExit().get(20, TimeUnit.SECONDS);
+        assertThat(session.waitFor(20, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test

@@ -34,6 +34,7 @@ java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac
 
 <ul>
 <li>The app starts from the beginning. Nothing it held in memory is kept. Its files, sockets, tasks and database connections are closed first.</li>
+<li>A program the app started with <code>call</code> that is still running is ended, before the app starts again and when the session ends. Run with <code>jebol</code>, or packaged, the app leaves such a program running.</li>
 <li>Its windows stay where they are, and the new run shows in them. With <code>--screen=web</code> the page stays open.</li>
 <li>A script that does not load changes nothing. Its error is printed, and the app you were running carries on until you save a version that loads.</li>
 <li>Every file the app has used is watched: its scripts, and the images, data and other files it read. A file it has not used is not, and neither is one it wrote.</li>

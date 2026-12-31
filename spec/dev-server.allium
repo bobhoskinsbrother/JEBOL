@@ -272,6 +272,17 @@ rule AReloadStartsTheAppAfresh {
     ensures: prints_what_changed(path)
 }
 
+-- A program the app started with CALL outlives an app started by hand, as it
+-- does in Rebol. In a session it would outlive every reload as well, one more
+-- each time a file is saved, and a server among them would keep the port the
+-- new run asks for. So the session ends them: asked to end first, made to
+-- after three seconds, and those they started with them.
+rule ProgramsTheAppStartedAreEnded {
+    when: a_run_starts(session) or the_session_ends(session)
+
+    ensures: the_programs_of_the_runs_before_have_ended(session)
+}
+
 -- Several files saved together, by an editor's Save All or a checkout of
 -- another branch, are one change and one reload.
 rule FilesSavedTogetherAreOneReload {

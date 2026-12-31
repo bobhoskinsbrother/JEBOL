@@ -1,5 +1,6 @@
 package dev.jebol.adapter.cli;
 
+import dev.jebol.adapter.host.StartedPrograms;
 import dev.jebol.application.Extension;
 import dev.jebol.application.FilesBesideUrlScript;
 import dev.jebol.application.Interpreter;
@@ -26,6 +27,7 @@ public final class AppRunner implements AutoCloseable {
     private final RecallableInput typed;
     private final CommandLineConsole console;
     private final KeptScreen screen;
+    private final StartedPrograms programs = new StartedPrograms();
     private List<Extension> added = List.of();
     private Consumer<Interpreter> watching = interpreter -> {
     };
@@ -66,6 +68,7 @@ public final class AppRunner implements AutoCloseable {
         chosen.chooseHeadlessMode();
         this.screen = chosen.keepBetweenRuns(out);
         console.askWhetherEscaped(typed::isRecalled);
+        Runtime.getRuntime().addShutdownHook(new Thread(programs::endAll));
     }
 
     public static AppRunner onThisTerminal(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse,
@@ -98,6 +101,7 @@ public final class AppRunner implements AutoCloseable {
 
     @Override
     public void close() {
+        programs.endAll();
         screen.close();
         console.close();
     }
@@ -116,6 +120,7 @@ public final class AppRunner implements AutoCloseable {
 
         @Override
         public Ended run() {
+            programs.endAll();
             typed.resume();
             console.forgetModes();
             RebolArguments asked = given.read();
@@ -142,7 +147,7 @@ public final class AppRunner implements AutoCloseable {
             Interpreter interpreter = Repl.buildInterpreter(given.arguments(), output, console, root,
                     commandLine.findUrlScript().map(place -> new Repl.UrlScript(place, localUse)),
                     LaunchedServices.forLaunch(Optional.empty(), new BareScriptBackground()),
-                    ports -> screen.attachTo(ports, this::isAskedToEnd), added);
+                    ports -> screen.attachTo(ports, this::isAskedToEnd), added, programs);
             interpreter.declareApp(declared);
             return interpreter;
         }
