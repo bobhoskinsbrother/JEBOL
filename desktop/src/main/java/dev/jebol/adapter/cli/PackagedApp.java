@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 
 record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean isUninstalling,
-                   boolean hasMachineFiles) {
+                   boolean hasMachineFiles, boolean isTyped) {
 
     static final String PACKAGED_SWITCH = "--packaged";
     static final String CARRIED_SWITCH = "--carried";
@@ -38,7 +38,10 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String LOOK_SWITCH = "--app-look";
     static final String FILES_PROPERTY = "jebol.files";
     static final String FILES_SWITCH = "--app-files";
+    static final String STARTED_PROPERTY = "jebol.started";
+    static final String STARTED_SWITCH = "--app-started";
     private static final String MACHINE_FILES = "machine";
+    private static final String TYPED = "typed";
     private static final String WINDOW_SWITCH = "--screen=window";
     private static final String WINDOWS_LAUNCHER_SUFFIX = ".exe";
     private static final String STARTED_BY_COM = "-Embedding";
@@ -58,6 +61,9 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
                 .ifPresent(look -> started.addAll(List.of(LOOK_SWITCH, look.toString())));
         if (MACHINE_FILES.equals(launcherProperties.get(FILES_PROPERTY))) {
             started.addAll(List.of(FILES_SWITCH, MACHINE_FILES));
+        }
+        if (TYPED.equals(launcherProperties.get(STARTED_PROPERTY))) {
+            started.addAll(List.of(STARTED_SWITCH, TYPED));
         }
         if (!isService(launcherProperties)) {
             started.add(WINDOW_SWITCH);
@@ -104,7 +110,12 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
         }
         return Optional.of(new PackagedApp(identity.get(), Path.of(carried.get()).toAbsolutePath().normalize(),
                 trailingArgument(ICON_SWITCH, arguments).map(Path::of), List.of(arguments).contains(UNINSTALL_SWITCH),
-                trailingArgument(FILES_SWITCH, arguments).filter(MACHINE_FILES::equals).isPresent()));
+                trailingArgument(FILES_SWITCH, arguments).filter(MACHINE_FILES::equals).isPresent(),
+                trailingArgument(STARTED_SWITCH, arguments).filter(TYPED::equals).isPresent()));
+    }
+
+    String chooseStartingFolder(String startedIn) {
+        return hasMachineFiles && !isTyped ? carried.toString() : startedIn;
     }
 
     Optional<WindowsAppRegistration> windowsRegistration() {
@@ -131,7 +142,8 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
 
     static boolean isOwnSwitch(String argument) {
         return argument.equals(PACKAGED_SWITCH) || argument.equals(CARRIED_SWITCH) || argument.equals(ICON_SWITCH)
-                || argument.equals(COLOUR_SWITCH) || argument.equals(LOOK_SWITCH) || argument.equals(FILES_SWITCH);
+                || argument.equals(COLOUR_SWITCH) || argument.equals(LOOK_SWITCH) || argument.equals(FILES_SWITCH)
+                || argument.equals(STARTED_SWITCH);
     }
 
     static DeclaredApp declaredAppFrom(String[] arguments) {

@@ -124,6 +124,23 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
     }
 
     @Test
+    @DisplayName("a command that is typed says so with --app-started typed, and the app has the folder it is typed in; any other has its own")
+    void aTypedCommandHasTheFolderItIsTypedIn() {
+        Map<String, String> declared = new HashMap<>(LAUNCHED);
+        declared.put("jebol.files", "machine");
+        PackagedApp launched = PackagedApp.readFrom(PackagedApp.argumentsFrom(declared, new String[0])).orElseThrow();
+        declared.put("jebol.started", "typed");
+        String[] started = PackagedApp.argumentsFrom(declared, new String[0]);
+        PackagedApp typed = PackagedApp.readFrom(started).orElseThrow();
+
+        assertThat(started).containsSubsequence("--app-started", "typed", "main.reb");
+        assertThat(typed.chooseStartingFolder("here")).isEqualTo("here");
+        assertThat(launched.chooseStartingFolder("here")).isEqualTo(launched.carried().toString());
+        assertThat(Repl.argumentsWithoutJebolOnlySwitches(new String[]{"--app-started", "typed", "main.reb"}))
+                .containsExactly("main.reb");
+    }
+
+    @Test
     @DisplayName("with no colour or look given, the app has none and the material look")
     void withNeitherTheAppHasNoneAndMaterial() {
         String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[0]);

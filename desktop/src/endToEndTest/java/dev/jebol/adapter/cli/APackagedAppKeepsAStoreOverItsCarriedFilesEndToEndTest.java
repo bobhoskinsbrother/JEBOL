@@ -118,6 +118,40 @@ class APackagedAppKeepsAStoreOverItsCarriedFilesEndToEndTest {
     }
 
     @Test
+    @DisplayName("an app of the machine's files typed as a command has the folder it is typed in, as a script run by jebol has")
+    void aTypedCommandHasTheFolderItIsTypedIn() throws Exception {
+        Path carried = carried();
+        Files.writeString(scratch.resolve("todo.txt"), "to do");
+        Files.writeString(carried.resolve("start/tool.reb"), """
+                REBOL [title: "Tool"]
+                print ["typed:" read/string join system/options/path to-rebol-file system/options/args/1]
+                write join system/options/path %done.txt "done"
+                print ["beside:" read/string %../data.txt]
+                """);
+
+        Finished finished = launch(carried, scratch.resolve("data"), "--app-files", "machine", "--app-started", "typed",
+                "start/tool.reb", "todo.txt");
+
+        assertThat(finished.standardError()).isEmpty();
+        assertThat(finished.standardOutput()).contains("typed: to do").contains("beside: carried");
+        assertThat(scratch.resolve("done.txt")).hasContent("done");
+    }
+
+    @Test
+    @DisplayName("an app of the machine's files that a launcher starts is told its own folder, not the launcher's")
+    void aLaunchedAppHasItsOwnFolder() throws Exception {
+        Path carried = carried();
+        Files.writeString(carried.resolve("start/tool.reb"), """
+                REBOL [title: "Tool"]
+                print ["path:" system/options/path]
+                """);
+
+        Finished finished = launch(carried, scratch.resolve("data"), "--app-files", "machine", "start/tool.reb");
+
+        assertThat(finished.standardOutput()).contains("installed/jebol-app/");
+    }
+
+    @Test
     @DisplayName("the carried files are never changed, and the next launch finds what the last one wrote")
     void theCarriedFilesAreNeverChanged() throws Exception {
         Path carried = carried();

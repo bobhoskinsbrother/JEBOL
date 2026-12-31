@@ -202,8 +202,7 @@ public final class Repl {
                 : packaged.map(app -> app.findCarriedScript(firingsScript.orElse(script)))
                         .orElseGet(() -> findAppsEntry(script))));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
-        String startingFolder = packaged.filter(PackagedApp::hasMachineFiles)
-                .map(app -> app.carried().toString()).orElse(startedIn);
+        String startingFolder = packaged.map(app -> app.chooseStartingFolder(startedIn)).orElse(startedIn);
         CommandLine commandLine = new CommandLine(asked, startingFolder, root);
         Interpreter interpreter = buildInterpreter(arguments, output, console, root,
                 commandLine.findUrlScript().map(place -> new UrlScript(place, FilesBesideUrlScript.LocalUse.UNWATCHED)),

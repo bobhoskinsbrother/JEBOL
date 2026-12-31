@@ -89,6 +89,39 @@ class AWindowAskedForWithNoDisplayEndToEndTest {
         assertThat(ran.exitStatus()).isEqualTo(2);
     }
 
+    private static String[] startAsPackaged(Path directory) {
+        return new String[]{"--packaged", "com.example.notes", "--carried", directory.toString(), "--app-files", "machine",
+                "--screen=window"};
+    }
+
+    @Test
+    @RunsOn(value = TestTarget.DESKTOP_LINUX, because = "only X11 can have no display; macOS and Windows always have one")
+    @DisplayName("a packaged app that opens no window prints only its own words, where X11 names no display")
+    void aPackagedAppSaysNothingOfTheScreen(@TempDir Path directory) throws Exception {
+        Ran ran = runWithNoDisplay(directory, """
+                Rebol []
+                print "ran"
+                """, startAsPackaged(directory));
+
+        assertThat(ran.lines()).containsExactly("ran");
+        assertThat(ran.exitStatus()).isZero();
+    }
+
+    @Test
+    @RunsOn(value = TestTarget.DESKTOP_LINUX, because = "only X11 names a display by an address that nothing may answer at")
+    @DisplayName("a packaged app runs where nothing answers at the display, and is refused only when it opens a window")
+    void aPackagedAppRunsWithAnUnreachableDisplay(@TempDir Path directory) throws Exception {
+        Ran ran = runWithDisplay(Map.of("DISPLAY", ":7777"), directory, """
+                Rebol []
+                print "ran"
+                refused: try [view make gob! [size: 100x100]]
+                print error? refused
+                """, startAsPackaged(directory));
+
+        assertThat(ran.lines()).containsExactly("ran", "true");
+        assertThat(ran.exitStatus()).isZero();
+    }
+
     @Test
     @RunsOn(value = TestTarget.DESKTOP_LINUX, because = "only X11 can have no display; macOS and Windows always have one")
     @DisplayName("and with no display it still makes a gob into an image, its colour, its draw block and its pane")

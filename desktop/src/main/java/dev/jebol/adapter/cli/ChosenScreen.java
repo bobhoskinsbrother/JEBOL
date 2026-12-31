@@ -74,9 +74,9 @@ final class ChosenScreen {
     HostPorts attachTo(HostPorts ports, PrintStream out, boolean forScript) {
         String asked = switchValue().orElseThrow();
         return switch (asked.toLowerCase(Locale.ROOT)) {
-            case WINDOW -> ports
-                    .withScreen(windowScreen(out, ports))
-                    .withWindows(DesktopWindows.onThisMachine());
+            case WINDOW -> PackagedApp.readFrom(arguments)
+                    .map(app -> attachWindowsOfApp(app, ports))
+                    .orElseGet(() -> attachWindows(windowScreen(out, ports), ports));
             case PAGE -> attachPage(ports, out, forScript);
             default -> throw refuseUnknownScreen();
         };
@@ -100,18 +100,33 @@ final class ChosenScreen {
         return switchValue().filter(WINDOW::equalsIgnoreCase).isPresent();
     }
 
-    private static void refuseUnreachableDisplay() {
+    private static Optional<AWTError> findWhyDisplayIsUnreachable() {
         try {
             GraphicsEnvironment.getLocalGraphicsEnvironment();
+            return Optional.empty();
         } catch (AWTError unreachable) {
-            throw new IllegalArgumentException("no window can be shown: " + unreachable.getMessage(), unreachable);
+            return Optional.of(unreachable);
         }
     }
 
-    private DesktopScreen windowScreen(PrintStream out, HostPorts ports) {
-        refuseUnreachableDisplay();
+    private static HostPorts attachWindows(DesktopScreen screen, HostPorts ports) {
+        return ports.withScreen(screen).withWindows(DesktopWindows.onThisMachine());
+    }
+
+    private static HostPorts attachWindowsOfApp(PackagedApp app, HostPorts ports) {
+        if (findWhyDisplayIsUnreachable().isPresent()) {
+            return ports;
+        }
         DesktopScreen screen = DesktopScreen.onThisMachine(ports.carriedFiles());
-        PackagedApp.readFrom(arguments).ifPresent(app -> dressAsTheApp(screen, app));
+        dressAsTheApp(screen, app);
+        return attachWindows(screen, ports);
+    }
+
+    private static DesktopScreen windowScreen(PrintStream out, HostPorts ports) {
+        findWhyDisplayIsUnreachable().ifPresent(unreachable -> {
+            throw new IllegalArgumentException("no window can be shown: " + unreachable.getMessage(), unreachable);
+        });
+        DesktopScreen screen = DesktopScreen.onThisMachine(ports.carriedFiles());
         out.println(screen.hasDisplay()
                 ? "Screen: a native window."
                 : "Screen: asked for a window and this machine has no display.");
