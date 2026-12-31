@@ -478,7 +478,8 @@ downloaded from GitHub before it goes to any system's store.
     `import` finds them.
 - **The dev tools package for APT, Homebrew and WinGet,** as they do for Android and iOS:
   the owner, 2026-12-31. Anyone's REBOL can then be installed by a package manager, and
-  JEBOL's own command is made with the same three. The names below are recommended:
+  JEBOL's own command is made with the same three. The owner agreed to the options the
+  same day:
 
   | Asked for | What is written |
   | --- | --- |
@@ -503,15 +504,11 @@ downloaded from GitHub before it goes to any system's store.
   may not be signed. Agreed, 2026-12-31.
 - **The app says when there is a newer one.** A package manager upgrades the command, and
   nothing upgrades an app that was downloaded. Agreed, 2026-12-31.
-- **The Intel Mac's app is built by CI and tried by hand.** `jpackage` builds for the
-  system and processor of the Java it runs on, and CI's Mac is ARM. So CI builds it with an
-  x64 JDK under Rosetta and starts it there, which is to be tried first. The owner has
-  an Intel Mac to try a build on, which is not part of CI, 2026-12-31. Recommended:
-  - **`ci release` does not wait for it.** The owner tries the first release's build before it is
-    given out, and again when the carried Java or the packaging changes.
-  - **One script does the try,** and says what passed, so that it is the same each time. The
-    download page says which version was last tried on an Intel Mac.
-  - **If Rosetta will not do,** the same script builds the app on the Intel Mac.
+- **The Intel Mac's app is built by CI.** `jpackage` builds for the system and processor of
+  the Java it runs on, and CI's Mac is ARM. So CI builds it with an x64 JDK under Rosetta
+  and starts it there, which is to be tried first. The download page says that it was
+  tried only so. The owner put off trying it on an Intel Mac, 2026-12-31: goal 39, in
+  `nice-to-have.md`.
 - **Tried where nothing is installed.** On each system, with no Java on it: download
   and open it, make an app, run it, change it while it is open, debug it, and package it.
 - **What packaging asks of the system.** On Windows the dev tools make the app's folder

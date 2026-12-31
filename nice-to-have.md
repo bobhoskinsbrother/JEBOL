@@ -480,3 +480,15 @@ and `identify`, and the word in `boot-symbols.txt`.
 
 **Done when** `import 'swf` says there is no such module, as for any other name,
 and nothing else names it but those files, the suite's list and the docs.
+
+### 39. Try the dev tools' app on an Intel Mac
+
+The owner, 2026-12-31: not important now. CI builds the Intel app under Rosetta, which
+is not an Intel Mac. The owner has one to try a build on, and no good way to make it
+part of CI.
+
+One script is run on it by hand. It opens the app, makes an app, runs it, changes it while
+it is open, debugs it and packages it, and says what passed. If CI cannot build the Intel
+app under Rosetta, the script builds it there too.
+
+**Done when** the download page says which version was tried on an Intel Mac.
