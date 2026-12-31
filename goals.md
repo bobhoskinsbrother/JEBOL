@@ -415,7 +415,7 @@ Each way of giving it out is for somebody else. The owner, 2026-12-31:
 | Somebody who wants the window | the dev tools' app: a `.deb`, a `.app` and an `.exe`, signed or not | a download page on `jebol.dev`; GitHub Releases holds the files |
 | Somebody with a Java project | `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
 | Somebody who wants the one jar | `jebol-devtools.jar`, which is too large for Central | GitHub Releases |
-| Somebody with a Gradle build | the plugin | the Gradle Plugin Portal: recommended |
+| Somebody with a Gradle build | the plugin | the Gradle Plugin Portal |
 
 - **Few artifacts.** Central limits files, megabytes and releases a month for each
   publisher. Its page gives no exact limit, only that it starts at about the
@@ -462,14 +462,14 @@ downloaded from GitHub before it goes to any system's store.
   | the app's folder, zipped | Windows, x64 | CI's Windows |
   | the setup program | Windows, x64 | CI's Windows |
   | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
-  | the `.app`, Intel, zipped | a Mac with an Intel processor | not settled |
+  | the `.app`, Intel, zipped | a Mac with an Intel processor | CI's Mac, with an Intel Java under Rosetta |
 
 - **`jebol` is the command there is now, and the dev tools' commands too,** the owner,
   2026-12-31. A script, an app's folder, a web address, the switches and the console
   with no argument all work as they do today. `jebol <command>` also does what
   `java -jar jebol-devtools.jar <command>` does. So a script or an app's folder that
   has a command's name is still what runs: `jebol test` runs the file `test` if there is
-  one, and otherwise the app's tests. What follows is recommended, and not yet agreed:
+  one, and otherwise the app's tests. The owner agreed to the rest the same day:
   - **`jebol --help` lists the commands** after the switches.
   - **The package manager installs the Java.** The dev tools need a JDK 25 to run, debug
     and package. Naming it as a dependency keeps the package near 40 MB, and nobody
@@ -478,8 +478,7 @@ downloaded from GitHub before it goes to any system's store.
     `import` finds them.
 - **The dev tools package for APT, Homebrew and WinGet,** as they do for Android and iOS:
   the owner, 2026-12-31. Anyone's REBOL can then be installed by a package manager, and
-  JEBOL's own command is made with the same three. The rest is recommended, and not
-  yet agreed:
+  JEBOL's own command is made with the same three. The names below are recommended:
 
   | Asked for | What is written |
   | --- | --- |
@@ -501,14 +500,18 @@ downloaded from GitHub before it goes to any system's store.
     app of another version, as the two share one service. The install command goes in
     Getting started when that channel is live.
 - **The download page gives each file's checksum,** signed with JEBOL's key, as the apps
-  may not be signed. Recommended.
+  may not be signed. Agreed, 2026-12-31.
 - **The app says when there is a newer one.** A package manager upgrades the command, and
-  nothing upgrades an app that was downloaded. Not settled.
-
-- **The Intel Mac's is not settled.** `jpackage` builds for the system and processor
-  of the Java it runs on, and CI's Mac is ARM. To try first: an x64 JDK on that Mac
-  under Rosetta, building and starting the app there. Rosetta is not an Intel Mac, so
-  say on the download page what it was tried on.
+  nothing upgrades an app that was downloaded. Agreed, 2026-12-31.
+- **The Intel Mac's app is built by CI and tried by hand.** `jpackage` builds for the
+  system and processor of the Java it runs on, and CI's Mac is ARM. So CI builds it with an
+  x64 JDK under Rosetta and starts it there, which is to be tried first. The owner has
+  an Intel Mac to try a build on, which is not part of CI, 2026-12-31. Recommended:
+  - **`ci release` does not wait for it.** The owner tries the first release's build before it is
+    given out, and again when the carried Java or the packaging changes.
+  - **One script does the try,** and says what passed, so that it is the same each time. The
+    download page says which version was last tried on an Intel Mac.
+  - **If Rosetta will not do,** the same script builds the app on the Intel Mac.
 - **Tried where nothing is installed.** On each system, with no Java on it: download
   and open it, make an app, run it, change it while it is open, debug it, and package it.
 - **What packaging asks of the system.** On Windows the dev tools make the app's folder
