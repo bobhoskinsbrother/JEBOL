@@ -127,6 +127,13 @@ commands: make object! [
         ] [[]]
     ]
 
+    is-run-of: func [{True for the client that ran it, and for an LLM when the LLM that ran it has gone.} job client] [
+        true? any [
+            same? job/client client
+            all [job/client job/client/llm? client/llm? not find/same service/clients job/client]
+        ]
+    ]
+
     lost-run: func [app /local job] [
         job: find-job app/folder 'run
         if all [job job/external?] [finish job "Debugger disconnected."]
@@ -181,7 +188,7 @@ commands: make object! [
             ]
             return statuses/request client request
         ]
-        if all [previous request/2 = 'stop-app options/if-started not same? previous/client client] [
+        if all [previous request/2 = 'stop-app options/if-started not is-run-of previous client] [
             return [left-running]
         ]
         if find [stop-app stop-tests stop-packaging] request/2 [

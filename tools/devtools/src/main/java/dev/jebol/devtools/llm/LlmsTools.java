@@ -106,7 +106,9 @@ public final class LlmsTools implements AutoCloseable {
                 Tool.named("run_app", "Run the app", """
                         Starts an app with its debugger on, and says what it did. If a person has the app open with \
                         its debugger on, it is that one you work on, and they see what you do. An app starts again by \
-                        itself each time one of its files is saved. You work on one app at a time.""")
+                        itself each time one of its files is saved. You work on one app at a time: a second copy \
+                        started from a terminal is not seen by these tools. A program the app starts with call is \
+                        ended when the app starts again or stops.""")
                         .taking(Argument.text("folder", "The app's folder, with app.reb in it. This one if left out")
                                 .orLeftOut())
                         .taking(Argument.oneOf("place", "where it is open, or here, if left out; here, on this computer; page, in a "
@@ -156,7 +158,8 @@ public final class LlmsTools implements AutoCloseable {
                                 + USUAL_WAIT_FOR_TESTS + " if left out").orLeftOut())
                         .doing(this::test),
                 Tool.named("stop_app", "Stop the app",
-                        "Ends the app if run_app started it, and lets go of one that was open already.").doing(this::stopApp),
+                        "Ends the app if run_app started it, and lets go of one a person has open, which goes on.")
+                        .doing(this::stopApp),
                 Tool.named("set_breakpoint", "Set a breakpoint", """
                         Stops the app at a line, or prints a message there and goes on. It is kept when the app starts \
                         again, and can be set before there is an app.""")
@@ -179,7 +182,8 @@ public final class LlmsTools implements AutoCloseable {
                         .doing(this::resumeApp),
                 Tool.named("look", "Look round a stopped app", """
                         The lines round where the app is stopped, its open calls, and the words of one of them with \
-                        their values; or, with value, what is inside one value.""")
+                        their values; or, with value, what is inside one value. Give an object as value to see every \
+                        word it has: a path to a word it does not have is an error, not none.""")
                         .taking(call)
                         .taking(Argument.text("value", "A word, a path or code whose value to look inside").orLeftOut())
                         .onlyReading()

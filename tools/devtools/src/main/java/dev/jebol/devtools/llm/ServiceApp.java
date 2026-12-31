@@ -42,7 +42,7 @@ record ServiceApp(LocalService connection) {
 
     String stop() {
         List<Value> answer = connection.ask("stop-app if-started");
-        return answer.size() > 2 ? "The app goes on, because another client started it."
+        return answer.size() > 2 ? "The app goes on, because another client started it. Each saved change starts it again."
                 : "The app is stopped.";
     }
 
@@ -140,8 +140,8 @@ record ServiceApp(LocalService connection) {
     }
 
     private static String describeWords(List<Value> words) {
-        return words.stream().map(ServiceApp::block).limit(50)
-                .map(word -> "  " + show(word.getFirst()) + " = " + show(word.get(1))).collect(Collectors.joining("\n"));
+        return ListedWord.describe(words.stream().map(ServiceApp::block)
+                .map(word -> new ListedWord(show(word.getFirst()), show(word.get(1)))).toList());
     }
 
     private static String location(List<Value> call) {

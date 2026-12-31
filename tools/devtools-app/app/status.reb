@@ -30,7 +30,7 @@ statuses: make object! [
         put client/positions app/folder length? app/output
         if with-run [
             job: commands/find-job app/folder 'run
-            append result reduce ['run app/debug/run-number 'owned true? all [job same? job/client client]]
+            append result reduce ['run app/debug/run-number 'owned true? all [job commands/is-run-of job client]]
         ]
         result
     ]

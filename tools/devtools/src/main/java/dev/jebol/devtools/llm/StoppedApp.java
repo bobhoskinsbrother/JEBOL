@@ -17,9 +17,7 @@ import java.util.stream.IntStream;
 final class StoppedApp {
 
     private static final int LINES_ROUND = 3;
-    private static final int MOST_WORDS = 40;
     private static final int MOST_CALLS = 20;
-    private static final int LONGEST_VALUE = 120;
     private static final String SCRIPT = "Script";
     private static final Pattern BETWEEN_WORDS = Pattern.compile("[\\s\\[\\](){}\"/:;'<>,@#$%^]+");
 
@@ -124,14 +122,8 @@ final class StoppedApp {
     }
 
     private static String listParts(List<Message> parts) {
-        String listed = parts.stream().limit(MOST_WORDS)
-                .map(part -> "  " + part.text("name").orElse("") + " = " + cutShort(part.text("value").orElse("")))
-                .collect(Collectors.joining("\n"));
-        return parts.size() > MOST_WORDS ? listed + "\n  and " + (parts.size() - MOST_WORDS) + " more" : listed;
-    }
-
-    private static String cutShort(String value) {
-        return value.length() > LONGEST_VALUE ? value.substring(0, LONGEST_VALUE) + "..." : value;
+        return ListedWord.describe(parts.stream()
+                .map(part -> new ListedWord(part.text("name").orElse(""), part.text("value").orElse(""))).toList());
     }
 
     String describeValue(String source, int call) {

@@ -1080,6 +1080,62 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         }
     }
 
+    private AnLlmsProgram connectLlm(Path tools, Path app) throws IOException {
+        Process mcp = withTestHome(new ProcessBuilder(JAVA, "-jar", tools.toString(), "mcp"))
+                .directory(app.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        AnLlmsProgram llm = new AnLlmsProgram(mcp.getOutputStream(), mcp.getInputStream());
+        llm.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+        return llm;
+    }
+
+    @Test
+    @DisplayName("an LLM that connects again stops the app it ran before, all of its processes end, and a save does not bring it back")
+    void stopsTheRunOfItsEarlierConnection() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path log = scratch.resolve("service.log");
+        Path app = createNotes(tools, log);
+        String script = """
+                Rebol [title: "Notes"]
+                serving: open tcp://:0
+                view/no-wait [label "Ready"]
+                print "ready for notes"
+                forever [wait [serving 0.1]]
+                """;
+        Files.writeString(app.resolve("main.reb"), script);
+        Files.writeString(Files.createDirectories(app.resolve(".jebol")).resolve("ai.json"), """
+                {"on":true,"allowed":["run"]}
+                """);
+        Message ready = Message.empty().with("until", "ready for notes").with("wait", 20);
+        Process service = startCompanion("--service").redirectOutput(log.toFile()).start();
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            Path file = connectionFile(service);
+            assertThat(file).as("%s", Files.readString(log)).isRegularFile();
+            List<ProcessHandle> before = service.descendants().toList();
+            try (AnLlmsProgram first = connectLlm(tools, app)) {
+                assertThat(first.use("run_app", ready)).contains("ready for notes");
+            }
+            List<ProcessHandle> started = service.descendants().filter(each -> !before.contains(each)).toList();
+            assertThat(started).isNotEmpty();
+            try (AnLlmsProgram second = connectLlm(tools, app)) {
+                assertThat(second.use("run_app", ready)).doesNotContain("already running");
+                assertThat(second.use("stop_app")).contains("The app is stopped");
+            }
+            for (ProcessHandle each : started) {
+                each.onExit().get(15, TimeUnit.SECONDS);
+            }
+            Files.writeString(app.resolve("main.reb"), script + "\n");
+            try (Client owner = new Client(http, Files.readString(file), "owner")) {
+                assertThat(owner.ask(1, openRequest(app))).isEqualTo("[1 succeeded]");
+                assertThat(owner.ask(2, "get-app-status timeout 0")).contains("app-state [ended");
+                assertThat(owner.ask(3, "stop-service")).isEqualTo("[3 succeeded]");
+            }
+        } finally {
+            service.descendants().forEach(ProcessHandle::destroy);
+            service.destroy();
+            service.waitFor();
+        }
+    }
+
     @Test
     @DisplayName("MCP joins, debugs and tests the service app and only stops a run it started")
     void managesTheServiceApp() throws Exception {
