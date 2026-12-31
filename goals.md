@@ -464,13 +464,13 @@ downloaded from GitHub before it goes to any system's store.
   | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
   | the `.app`, Intel, zipped | a Mac with an Intel processor | not settled |
 
-- **`jebol` is one command for all of it,** the owner, 2026-12-31: it runs a script, as
-  now, and `jebol <command>` does what `java -jar jebol-devtools.jar <command>` does.
-  What follows is recommended, and not yet agreed:
-  - **A command's name wins over a script's.** `jebol test` runs the file `test` today.
-    It would run the app's tests, and `jebol ./test` or `jebol test.reb` the script. Only
-    the installed command does this: the jars go on as R3 does.
-  - **`jebol` alone is still the console,** and `jebol --help` lists both.
+- **`jebol` is the command there is now, and the dev tools' commands too,** the owner,
+  2026-12-31. A script, an app's folder, a web address, the switches and the console
+  with no argument all work as they do today. `jebol <command>` also does what
+  `java -jar jebol-devtools.jar <command>` does. So a script or an app's folder that
+  has a command's name is still what runs: `jebol test` runs the file `test` if there is
+  one, and otherwise the app's tests. What follows is recommended, and not yet agreed:
+  - **`jebol --help` lists the commands** after the switches.
   - **The package manager installs the Java.** The dev tools need a JDK 25 to run, debug
     and package. Naming it as a dependency keeps the package near 40 MB, and nobody
     has two.
