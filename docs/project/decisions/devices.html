@@ -894,7 +894,9 @@ app the same way.</li>
 </ul>
 <p>A Mac with no window server, over SSH or as a daemon, runs headless: JEBOL
 asks the Security framework's <code>SessionGetInfo</code> for graphic access, as the
-JDK does before AWT starts. iOS's are in decision <a href="devices.html#decision-92">92</a>.</p>
+JDK does before AWT starts. Windows is the same over SSH and in a service, where it
+still counts one monitor and gives it a size: JEBOL asks whether the process's window
+station is visible. iOS's are in decision <a href="devices.html#decision-92">92</a>.</p>
 
 <p><strong>Proved by</strong> a test on each platform: systemd and Task Scheduler alarms
 starting the packaged app, and the Windows service, on CI's machines; the

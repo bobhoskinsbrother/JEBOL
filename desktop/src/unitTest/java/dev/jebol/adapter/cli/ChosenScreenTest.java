@@ -51,6 +51,13 @@ class ChosenScreenTest {
     }
 
     @Test
+    @DisplayName("a window asked for on Windows with no desktop to show it on, as over SSH or in a service, leaves the process headless rather than dying at boot")
+    void aWindowOnWindowsWithNoDesktopStaysHeadless() {
+        assertThat(headlessAfter("Windows 11", Map.of(), () -> false, "--screen=window")).isEqualTo("true");
+        assertThat(headlessAfter("Windows 11", Map.of(), () -> true, "--screen=window")).isEqualTo("false");
+    }
+
+    @Test
     @DisplayName("a window screen is answered with this machine's own dialogs")
     void aWindowScreenBringsTheMachinesDialogs() {
         assertThat(new ChosenScreen(new String[] {"--screen=window"})
@@ -83,10 +90,11 @@ class ChosenScreenTest {
     }
 
     private String headlessAfter(String operatingSystem, Map<String, String> environment,
-                                 BooleanSupplier macWindowServer, String... arguments) {
+                                 BooleanSupplier sessionShowsWindows, String... arguments) {
         String was = System.getProperty("java.awt.headless");
         try {
-            new ChosenScreen(arguments).chooseHeadlessMode(operatingSystem, environment, macWindowServer);
+            new ChosenScreen(arguments).chooseHeadlessMode(operatingSystem, environment, sessionShowsWindows,
+                    sessionShowsWindows);
             return System.getProperty("java.awt.headless");
         } finally {
             if (was == null) {

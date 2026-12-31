@@ -2,9 +2,10 @@ package dev.jebol.adapter.cli;
 
 import dev.jebol.adapter.host.AppIcon;
 import dev.jebol.adapter.host.DesktopScreen;
-import dev.jebol.adapter.host.WindowsAppIdentity;
 import dev.jebol.adapter.host.DesktopWindows;
 import dev.jebol.adapter.host.MacWindowServer;
+import dev.jebol.adapter.host.WindowsAppIdentity;
+import dev.jebol.adapter.host.WindowsDesktop;
 import dev.jebol.adapter.web.ServedPage;
 import dev.jebol.domain.host.HostPorts;
 
@@ -39,20 +40,22 @@ final class ChosenScreen {
     }
 
     void chooseHeadlessMode() {
-        chooseHeadlessMode(System.getProperty("os.name", ""), System.getenv(), MacWindowServer::isReachable);
+        chooseHeadlessMode(System.getProperty("os.name", ""), System.getenv(), MacWindowServer::isReachable,
+                WindowsDesktop::isReachable);
     }
 
     void chooseHeadlessMode(String operatingSystem, Map<String, String> environment,
-                            BooleanSupplier macWindowServer) {
-        boolean canShowWindow = isWindow() && canReachDisplay(operatingSystem, environment, macWindowServer);
+                            BooleanSupplier macWindowServer, BooleanSupplier windowsDesktop) {
+        boolean canShowWindow = isWindow()
+                && canReachDisplay(operatingSystem, environment, macWindowServer, windowsDesktop);
         System.setProperty(HEADLESS_PROPERTY, Boolean.toString(!canShowWindow));
     }
 
     private static boolean canReachDisplay(String operatingSystem, Map<String, String> environment,
-                                           BooleanSupplier macWindowServer) {
+                                           BooleanSupplier macWindowServer, BooleanSupplier windowsDesktop) {
         String named = operatingSystem.toLowerCase(Locale.ROOT);
         if (named.startsWith("windows")) {
-            return true;
+            return windowsDesktop.getAsBoolean();
         }
         if (named.startsWith("mac")) {
             return macWindowServer.getAsBoolean();
