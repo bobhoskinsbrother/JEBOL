@@ -403,8 +403,9 @@ dev tools both as a jar and as an app to download, for a Mac with an Intel proce
 a Mac with an ARM one, Ubuntu and Windows.
 
 The order: goal 37, which the owner put before any release, 2026-12-26; the dev tools'
-jar and apps on GitHub; package-manager installs for the dev tools and the libraries
-on Maven Central; then Getting started.
+jar and apps on GitHub; packaging for APT, Homebrew and WinGet in the dev tools, and
+the dev tools and JEBOL given out that way; the libraries on Maven Central; then
+Getting started.
 
 The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
 clear on the path there. What the table says of where each goes is recommended.
@@ -414,9 +415,9 @@ clear on the path there. What the table says of where each goes is recommended.
 | `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
 | The Gradle plugin | the Gradle Plugin Portal |
 | The distribution, `jebol-devtools.jar` and the dev tools' app for each system | GitHub Releases |
-| The dev tools on Ubuntu | APT, through a signed package repository |
-| The dev tools on macOS | Homebrew, through a cask |
-| The dev tools on Windows | WinGet, through the Windows installer |
+| The dev tools and JEBOL itself, on Ubuntu | APT, through a signed package repository of JEBOL's own |
+| The dev tools and JEBOL itself, on macOS | Homebrew, through a tap of JEBOL's own |
+| The dev tools and JEBOL itself, on Windows | WinGet, through Microsoft's repository |
 
 - **Few artifacts.** Central limits files, megabytes and releases a month for each
   publisher. Its page gives no exact limit, only that it starts at about the
@@ -465,12 +466,35 @@ downloaded from GitHub before it goes to any system's store.
   | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
   | the `.app`, Intel, zipped | a Mac with an Intel processor | not settled |
 
-- **Package-manager installs.** Use the same versioned builds as the GitHub release.
-  Add the Ubuntu `.deb` to the signed APT repository, point the Homebrew cask at the
-  macOS archives, and submit the Windows setup program to WinGet. On each supported
-  system, test a fresh install, launch, upgrade from the previous release, and removal
-  through the package manager. Add the install command to Getting started when that
-  channel is live.
+- **The dev tools package for APT, Homebrew and WinGet,** as they do for each platform:
+  the owner, 2026-12-31. Anyone's app can then be installed by a package manager, and
+  the dev tools and JEBOL are given out with the same commands. What follows is
+  recommended, and not yet agreed.
+
+  | Asked for | Made from | What is written |
+  | --- | --- | --- |
+  | `package --apt` | the `.deb` | a repository's folder, its index signed with the maker's key, for any static host |
+  | `package --homebrew` | the `.app`, zipped | a cask, for a tap of the maker's own |
+  | `package --winget` | the setup program | the manifests that Microsoft's repository takes |
+
+  - **They describe a package that is already made,** by its address, version and
+    checksum. So they are made after the platform's own package, `app.reb` says where
+    its downloads will be, and plain `package` leaves them out.
+  - **The tools write the files and the maker publishes them.** A host, a tap and a
+    request to Microsoft each need the maker's own account. `ci release` does that
+    for JEBOL's own.
+  - **JEBOL itself is a command, and the dev tools package only apps.** It is given out
+    as a zip that needs a Java. So the tools first learn to package a program that is
+    run from the terminal, with its own Java and its name on the path: a `.deb`, a
+    Homebrew formula and a WinGet portable package. That is useful for anyone's
+    script too.
+  - **To find out first:** Homebrew's own repository takes only apps that pass
+    Gatekeeper, so an unsigned one needs a tap, and macOS still stops its first start.
+    Whether WinGet takes an unsigned setup program is not known. It does ask that one
+    installs with no questions.
+  - **Tried on each system:** a fresh install, a start, an upgrade from the release
+    before, and removal, all through the package manager. The install command goes in
+    Getting started when that channel is live.
 
 - **The Intel Mac's is not settled.** `jpackage` builds for the system and processor
   of the Java it runs on, and CI's Mac is ARM. To try first: an x64 JDK on that Mac
