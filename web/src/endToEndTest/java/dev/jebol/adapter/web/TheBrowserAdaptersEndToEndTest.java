@@ -48,6 +48,7 @@ class TheBrowserAdaptersEndToEndTest {
                         sized/text: "MMMM"
                         print size-text sized
                         print ["clock" date? now]
+                        print ["short year" to date! "1/2/05"]
                         print "done"
                         """);
     }
@@ -84,6 +85,9 @@ class TheBrowserAdaptersEndToEndTest {
             assertThat(operator.readOutput())
                     .as("the page grants the clock")
                     .contains("clock true");
+            assertThat(operator.readOutput())
+                    .as("and the reader knows which century a short year is in")
+                    .contains("short year 1-Feb-2005");
 
             operator.reloadsThePage();
             operator.waitUntilOutputContains("again kept");

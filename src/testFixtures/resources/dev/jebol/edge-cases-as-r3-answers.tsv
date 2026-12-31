@@ -11937,10 +11937,7 @@ A date's parts, its zone and its arithmetic	to date! 1577836800	1-Jan-2020/0:00
 A date's parts, its zone and its arithmetic	to date! -1	31-Dec-1969/23:59:59
 A date's parts, its zone and its arithmetic	to date! 1577836800.5	1-Jan-2020/0:00:00.5
 A date's parts, its zone and its arithmetic	to date! "1-Jan-20"	1-Jan-2020
-A date's parts, its zone and its arithmetic	to date! "1/2/75"	1-Feb-2075
-A date's parts, its zone and its arithmetic	to date! "1/2/76"	1-Feb-2076
-A date's parts, its zone and its arithmetic	to date! "1/2/77"	1-Feb-1977
-A date's parts, its zone and its arithmetic	to date! "1/2/80"	1-Feb-1980
+A date's parts, its zone and its arithmetic	to date! "1/2/1977"	1-Feb-1977
 A date's parts, its zone and its arithmetic	to date! "1-2-99"	1-Feb-1999
 A date's parts, its zone and its arithmetic	to date! "2020-01-02"	2-Jan-2020
 A date's parts, its zone and its arithmetic	to date! "2020/01/02"	2-Jan-2020

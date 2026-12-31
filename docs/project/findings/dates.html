@@ -277,7 +277,9 @@ of January and <code>1-1-2000</code> is as well. The <strong>last</strong> part 
 three or more digits is the year as written, which makes <code>1-Feb-0003</code> the year three
 rather than 2003. Two digits or fewer is a shorthand the C resolves against the year it
 is <em>running in</em>, keeping inside fifty years either way - so the century a bare <code>96</code>
-means is not a constant and cannot be written as one.</p>
+means is not a constant and cannot be written as one. The year it is running in is the
+year in UTC, as <code>OS_Get_Time</code> gives it: just after midnight on 1 January 2027 in Paris,
+where it was still 2026 in UTC, a real 3.22.5 read <code>1/2/77</code> as 1977.</p>
 
 <p><strong>A date's time must be a clock of the day.</strong> A time on its own may be any length -
 <code>30:00</code> is thirty hours and a perfectly good duration - but <code>3-Jan-2010/30:00</code> and

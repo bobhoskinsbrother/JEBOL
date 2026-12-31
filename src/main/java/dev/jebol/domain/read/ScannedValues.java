@@ -13,7 +13,7 @@ import dev.jebol.domain.value.TupleValue;
 import dev.jebol.domain.value.Value;
 
 import java.math.BigInteger;
-import java.time.Year;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -499,13 +499,7 @@ final class ScannedValues {
         } else if (size >= 3) {
             year = num;
         } else {
-            int current = Year.now().getValue();
-            year = (current / 100) * 100 + num;
-            if (year - current > 50) {
-                year -= 100;
-            } else if (year - current < -50) {
-                year += 100;
-            }
+            year = ShortYears.readAt(Instant.now()).expand(num);
         }
         if (year > MAX_YEAR || day < 1 || day > MONTH_LENGTHS[month - 1]) {
             return Optional.empty();

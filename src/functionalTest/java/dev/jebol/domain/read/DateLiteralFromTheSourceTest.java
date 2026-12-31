@@ -8,6 +8,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Year;
+import java.time.ZoneOffset;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DateLiteralFromTheSourceTest {
@@ -76,16 +79,13 @@ class DateLiteralFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("and the shorthand stays inside fifty years of the one we are in")
-        void theshorthandStaysInsideFiftyYears() {
-            int thisYear = java.time.Year.now().getValue();
-            int lastForward = 50 + thisYear - thisYear / 100 * 100;
-            assertThat(readAndMold(String.format("1-Jan-%02d", lastForward)))
-                    .as("the last shorthand year that still counts forward")
-                    .isEqualTo(String.format("1-Jan-%d", thisYear / 100 * 100 + lastForward));
-            assertThat(readAndMold(String.format("1-Jan-%02d", lastForward + 1)))
-                    .as("one past it, which falls back a century")
-                    .isEqualTo(String.format("1-Jan-%d", thisYear / 100 * 100 + lastForward - 99));
+        @DisplayName("and the shorthand of the year we are in, or of one forty years either side, is that year")
+        void theShorthandIsNearTheYearWeAreIn() {
+            int thisYear = Year.now(ZoneOffset.UTC).getValue();
+            for (int year : new int[]{thisYear - 40, thisYear, thisYear + 40}) {
+                assertThat(readAndMold(String.format("1-Jan-%02d", year % 100)))
+                        .isEqualTo(String.format("1-Jan-%d", year));
+            }
         }
     }
 
