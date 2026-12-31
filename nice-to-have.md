@@ -10,6 +10,136 @@ git history.
 
 ---
 
+### 38. Money in every currency
+
+The owner, 2026-12-28: money that is only ever American is wrong, and it is put right in
+the core. `£10.50 + $5.85` calculates, with rates from an extension. Planned, not begun.
+
+R3 reads `£10.50` and `CAD100.00` as words, so this differs from R3 on purpose. Rebol's
+suite asserts nothing against it: it refuses a mark after the digit, as in `"1£"`, and that
+stays refused.
+
+**What is written**
+
+| Written | Is |
+| --- | --- |
+| `$10.50`, `£10.50`, `€10.50`, `¥1050` | US dollars, British pounds, euros, Japanese yen |
+| `CAD100.00`, `AUD100`, `KRW1000` | any other currency, by its ISO code in capitals |
+| `GBP10.50`, `JPY1050` | the same values as `£10.50` and `¥1050`, for a keyboard or terminal that cannot type the mark |
+| `TOP10`, `TRY1` | Tongan and Turkish money, which are words in R3 |
+| `£`, `£rate`, `top10`, `POP3`, `SHA256` | words, as now |
+
+- **A code needs no decimal point.** The owner, 2026-12-28: yen has no decimal places, so
+  `JPY1000.0` is wrong. An amount is molded with the places it has, as `$` is.
+- **A quote still makes a word:** `'TOP10` is a word, and so is `'CRC32`. `CRC` is the Costa
+  Rican colón, and R3's zip codec says `checksum data 'CRC32`, which this keeps working. No
+  code is an exception: `CRC32` without the quote is 32 colones. The owner agreed to it,
+  2026-12-28, and a clash found later is handled when it is found. The universal mark, `¤`, is
+  no way round one, as no keyboard has it.
+- **`TOP10:` is an error,** as `$10:` is. As a set-word it would set a word that no script
+  could then read, as `TOP10` alone is money.
+- **A mark needs only a number after it,** and then follows the rules `$` has: `-£10.50`,
+  `£.50`, and `£10x` is an error.
+- **A comma stays R3's decimal point.** `$1,000` is one dollar and `$1,000.50` is an error,
+  in R3 and in every currency here. Thousands are written `£1'000.50`.
+- **`$` stays the default currency,** as the suite asserts `"$1234" = mold to money! 1234`.
+  A setting changes the currency that `to money! 10` gives.
+
+**How it calculates**
+
+- **The left one wins.** `£10.50 + $5.85` is pounds and `$5.85 + £10.50` is dollars. A plain
+  number takes the currency it meets.
+- **A converted amount is cut at 10 decimal places,** rounded neither up nor down. Only a
+  converted one: `$10 / 3` has 25 places as in R3, and the suite asserts
+  `$1e-100 = ($1.00 / 1e100)`. Arithmetic keeps R3's 26 digits.
+- **`=` is worth the same and `==` is the same currency and amount,** as `$1 = 1` is true and
+  `$1 == 1` is false. `=` converts, and is false when there is no rate. `<`, `max` and `sort`
+  convert, and are an error with no rate.
+- **FIND, SWITCH and map keys never convert,** so what they find does not move with a rate.
+- **No rate is an error** in arithmetic, and that is all the core does without an extension.
+- **Every operator converts first.** The owner, 2026-12-28: the right side becomes the left's
+  currency, and then it is ordinary arithmetic in one currency. So `£4 * $4` is £4 times what
+  $4 is in pounds, as `$4 * $4` is $16.
+- **`to binary!` keeps the currency.** R3's 12 bytes hold a sign, an exponent and the digits,
+  and nothing says dollars. Dollars stay those 12 bytes. Any other currency has its code in
+  three more, so `to binary! £10.50` is 15. R3 reads the first 12 and drops the rest. The
+  owner agreed to it, 2026-12-31.
+
+**Open to more, closed to change.** The core knows what a currency is, and is given the rest:
+
+| Given | As | The core's own |
+| --- | --- | --- |
+| Currencies | code, mark if any, decimal places | the ISO list and the four marks |
+| Rates | a function from two currencies to a rate | none |
+| Rounding rules | a named function, which a script applies by name | cut at 10 places |
+
+A state's tax rounding is such a rule. The list is fixed at 3.23.1, and a script asks for a
+later currency in its header, so that adding one changes no script that did not ask. The
+header must then be read before the body, which today is read first: an edit to `sys-load.reb`.
+
+**The exchange extension**
+
+- **It carries a table to begin with.** The owner, 2026-12-31. It is downloaded when the
+  extension is built for a release and checked in with its date, so there is always a table,
+  with no network too.
+- **It fetches a newer one when its table is over a week old,** when it is imported and at the
+  first mixed sum after that, and keeps it between runs.
+- **When it cannot fetch or cannot read what came, it does its best:** the owner, 2026-12-28 and
+  2026-12-31. It keeps the table it has and logs that with `log-error`, saying what failed and
+  the date of the table in use. A script can read that date too. The owner chose `log-error`
+  over `log-warn`, which prints nothing when `system/options/quiet` is on, as it is for a script
+  run from the command line, in R3 too. `log-error` always prints, but among the script's own
+  output, so it is logged once for each failed try and not at every sum.
+- **A fetched table replaces the old one only when all of it is read and makes sense:** a date,
+  every rate a number above zero, and the dollar, euro, pound and yen among them. A changed
+  format can still read without an error and give nonsense.
+- **After a failure it waits an hour before it tries again,** so that a script with no network
+  does not wait at every sum.
+- **A script can set its own table in its header,** the owner, 2026-12-31, as the rates or as
+  a file of them:
+
+  ```rebol
+  REBOL [
+      Needs: [exchange]
+      Exchange-rates: [date 31-Dec-2026 base USD GBP 0.78225 EUR 0.93509]
+  ]
+  ```
+
+  That table is used as it is, however old, and nothing is fetched. A currency it does not have is
+  an error, and is not looked up elsewhere, so that one sum never mixes two tables.
+- **The rates come from Frankfurter,** `https://api.frankfurter.dev/v2/rates`, with the European
+  Central Bank's own file when that fails. Tried on 2026-12-28:
+
+  | Source | Currencies | From a page | Terms |
+  | --- | --- | --- | --- |
+  | Frankfurter v2, a blend of central banks' rates | every ISO code tried but `VED` | yes | free, commercial use too, no key; can be self-hosted |
+  | European Central Bank, daily XML | 29 and the euro; no `CRC` or `TOP` | no | free, naming the ECB as the source |
+  | ExchangeRate-API's open endpoint | 166 | yes | free, but needs a link to it wherever its rates show, and no redistribution |
+  | fawazahmed0's currency-api | those tried, and crypto | yes | its licence and its sources were not confirmed |
+
+- **These are reference rates,** not what a bank would charge, nor a tax office's. Whoever needs
+  those sets a table.
+- **Its tests ask a server of their own,** never the real source.
+
+**The version is 3.23.1,** the owner, 2026-12-28, as scripts written for 3.22.5 still run. The
+exceptions are a script that uses as a word `£`, `€` or `¥` and a number, or a currency's code
+in capitals and a number, such as `TOP10`. Of the REBOL that JEBOL carries and Rebol's suite,
+only `CRC24` and `CRC32` are such words. JEBOL also says which R3 it follows, 3.22.5, since R3
+may bring out a 3.23.1 of its own.
+
+**The order**
+
+1. The tests, for everything above, seen to fail.
+2. The value: each amount has its currency, and arithmetic, ROUND, ABSOLUTE, comparing and
+   an hourly rate keep it. Most of the work is here, and `$` must not change.
+3. Reading and molding: marks are more than one byte in the UTF-8 the scanner reads. The
+   debugger scans source by itself.
+4. The three things given, and the header read before the body.
+5. What takes a literal `$` off: the CSV codec and MySQL's `to-sql`. Then Postgres, JSON,
+   Java's `BigDecimal` and the editors' grammar.
+6. The exchange extension.
+7. The version, the specs, the guide, the differences from R3 and a decision.
+
 ### 15. Find where JEBOL's answers differ from R3's by mutating real code
 
 A grid per feature cannot find a difference that only appears when two

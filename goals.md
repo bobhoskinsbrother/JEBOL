@@ -17,7 +17,7 @@ to have, and that is not started unless the owner asks for it, is in
 Ordered by importance. The owner, 2026-12-22: these get the port ready to be
 used in earnest, so that use finds what is wrong with it.
 
-The next new one is number 38.
+The next new one is number 39.
 
 ### 37. The dev tools follow the life of an app
 
@@ -27,7 +27,7 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Use it by hand.** Try Linux, Windows, an ARM Mac and the owner's Intel Mac.
+1. **Use it by hand.** Try Linux, Windows and the ARM Mac.
    From the laptop's browser, open the served workbench directly. Check that it
    connects to that host's service and can switch to another machine. Cancel
    folder selection, press twice, choose the wrong folder and close partway
@@ -396,38 +396,6 @@ answers the owner, then sends `service-stopped` to every connected client. This 
 message even if another request arrives during shutdown. The service also stops by itself
 after an hour with no client connected and no app running.
 
-### 35. Three tests of the page that failed once each
-
-Two are explained. All three waited for something in Chrome, and got silence and no error.
-
-| | Run 173, Windows | Run 174, the Mac | Run 178, the Mac |
-| --- | --- | --- | --- |
-| Test | `TheSqliteExtensionInTheBrowserEndToEndTest.isAbsentWithoutIt` | `AScheduledJobOnAPageEndToEndTest.aFiringWithNoPageRunsInTheServiceWorker` | `AScheduledJobOnAPageEndToEndTest.aJobCutOffWithItsPageRunsAgain` |
-| What happened | the page printed nothing in 60 s | the job's script had not run after 120 s, and the service worker said nothing | the job was fired with its page open and had not begun in 60 s, in the page or in the service worker |
-| What it usually takes | 1 to 4 s | about 1 s | about 1 s |
-| Repeated on that machine | 394 alone, 116 with every processor busy, 62 after the tests that run before it: none failed | 449, 131 and 73: none failed | it failed the same way in run 179 |
-| Cause | not known | the Mac's Wi-Fi was down from 12:07:43 to 12:07:51, and the job was fired in that time | the test put the job's script on its server after it opened the page, which had by then asked for it |
-
-- **Run 174's cause.** Chrome drops a periodic sync asked for through its DevTools when
-  it takes the machine to be offline, and says nothing. The test now waits for
-  Chrome's word that it delivered the event, and fires again only when it did not. A job
-  lost after that is JEBOL's fault.
-- **Run 178's cause.** A page fetches its app's files once, as it starts. Run 179's
-  message showed the job begun and `cannot read sync.reb`, and serving the script late on
-  purpose gives the same output every time. Four tests of the class did it, and now
-  serve the script before they open the page.
-- **Ruled out for run 173:** a busy machine alone; the Android emulators, which started
-  five minutes after it.
-- **Fixed on the way, and not shown to be the cause of any:** a scheduled job was lost
-  when its page was closing, its app had ended or another page of the site was open.
-  The tests' own server answered one request at a time.
-- **Not looked at:** whether the debugger's thread in `PageDebugger` changes how the
-  page starts, and what else a whole CI run does around these two tests.
-- **If one comes back,** its message now says what the page showed, what Chrome's
-  console said, and which requests the server had and never answered. Read that first.
-
-This goal is done when run 173 is explained and fixed, or the owner closes it.
-
 ### 34. Publishing JEBOL
 
 **What this goal is for.** The owner, 2026-12-26: publish the jars, and give out the
@@ -435,7 +403,8 @@ dev tools both as a jar and as an app to download, for a Mac with an Intel proce
 a Mac with an ARM one, Ubuntu and Windows.
 
 The order: goal 37, which the owner put before any release, 2026-12-26; the dev tools'
-jar and apps on GitHub; the libraries on Maven Central; then Getting started.
+jar and apps on GitHub; package-manager installs for the dev tools and the libraries
+on Maven Central; then Getting started.
 
 The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
 clear on the path there. What the table says of where each goes is recommended.
@@ -445,6 +414,9 @@ clear on the path there. What the table says of where each goes is recommended.
 | `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
 | The Gradle plugin | the Gradle Plugin Portal |
 | The distribution, `jebol-devtools.jar` and the dev tools' app for each system | GitHub Releases |
+| The dev tools on Ubuntu | APT, through a signed package repository |
+| The dev tools on macOS | Homebrew, through a cask |
+| The dev tools on Windows | WinGet, through the Windows installer |
 
 - **Few artifacts.** Central limits files, megabytes and releases a month for each
   publisher. Its page gives no exact limit, only that it starts at about the
@@ -455,7 +427,8 @@ clear on the path there. What the table says of where each goes is recommended.
 - **A fourth number in the version.** A version on Central can never be replaced,
   and JEBOL is always 3.22.5. So 3.22.5.1, 3.22.5.2, and `system/version` stays
   R3's. The owner agreed to it, 2026-12-26, for now: once JEBOL mends the faults a
-  real 3.22.5 has too, it needs another scheme.
+  real 3.22.5 has too, it needs another scheme. Goal 38, in `nice-to-have.md`, would
+  make it 3.23.1.
 - **The name is `dev.jebol`.** The owner bought `jebol.dev` on 2026-12-25;
   `jebol.org` is somebody else's. The artifacts' group, the plugin's id and the Java
   packages all have it. After the first publish a change of name breaks every build
@@ -481,16 +454,23 @@ downloaded from GitHub before it goes to any system's store.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar alone so far.
-- **Five downloads.** They are the app itself, as the dev tools package it today,
-  and not installers:
+- **GitHub downloads.** The GitHub release includes these builds.
 
   | Download | For | Built on |
   | --- | --- | --- |
   | `jebol-devtools.jar` | anyone with a JDK 25, on any system | CI's Mac, as no other makes its iOS part |
   | `.deb` | Ubuntu, x64 | CI's Linux |
   | the app's folder, zipped | Windows, x64 | CI's Windows |
+  | the setup program | Windows, x64 | CI's Windows |
   | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
   | the `.app`, Intel, zipped | a Mac with an Intel processor | not settled |
+
+- **Package-manager installs.** Use the same versioned builds as the GitHub release.
+  Add the Ubuntu `.deb` to the signed APT repository, point the Homebrew cask at the
+  macOS archives, and submit the Windows setup program to WinGet. On each supported
+  system, test a fresh install, launch, upgrade from the previous release, and removal
+  through the package manager. Add the install command to Getting started when that
+  channel is live.
 
 - **The Intel Mac's is not settled.** `jpackage` builds for the system and processor
   of the Java it runs on, and CI's Mac is ARM. To try first: an x64 JDK on that Mac
