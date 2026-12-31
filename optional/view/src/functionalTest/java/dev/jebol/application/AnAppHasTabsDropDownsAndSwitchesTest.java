@@ -538,7 +538,7 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
                 """;
 
         private String asking(String style, String question) {
-            return answerTo(interpreter, OPEN.formatted(style) + question);
+            return answerTo(interpreter, String.format(OPEN, style) + question);
         }
 
         @ParameterizedTest(name = "{0}")
