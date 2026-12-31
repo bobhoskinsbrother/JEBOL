@@ -489,9 +489,10 @@ downloaded from GitHub before it goes to any system's store.
     Homebrew formula and a WinGet portable package. That is useful for anyone's
     script too.
   - **To find out first:** Homebrew's own repository takes only apps that pass
-    Gatekeeper, so an unsigned one needs a tap, and macOS still stops its first start.
-    Whether WinGet takes an unsigned setup program is not known. It does ask that one
-    installs with no questions.
+    Gatekeeper, so JEBOL's are in a tap, and macOS still stops the first start of a
+    cask. Try whether a formula, which installs the jar and starts it with Homebrew's
+    Java, starts with no warning. Whether WinGet takes an unsigned setup program is
+    not known. It does ask that one installs with no questions.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager. The install command goes in
     Getting started when that channel is live.
@@ -506,9 +507,18 @@ downloaded from GitHub before it goes to any system's store.
   and a setup program. The setup program needs the WiX toolset, which Windows does not
   have, so the app either carries it, if its licence allows, or makes the folder alone. Android's SDK and Xcode are the makers'
   own and stay a thing to install, for those who make phone apps.
-- **Unsigned at first.** Windows and macOS warn about an app from a maker they do
-  not know. The download page says what to press. Signing is bought later, or comes
-  with the stores.
+- **Nothing is paid to release JEBOL,** on principle: the owner, 2026-12-31. No
+  certificate or membership is bought, so only free signing is used:
+
+  | For | Free signing |
+  | --- | --- |
+  | Maven Central and APT | a GPG key of JEBOL's own, for CI, with `hello@jebol.dev` on it, as the key is public |
+  | Windows | SignPath Foundation signs open source for nothing, if it accepts JEBOL, and is then named as the publisher. The Microsoft Store signs what it gives out, and an account is free |
+  | macOS | none: Apple's costs 99 dollars a year, so the app stays signed ad hoc |
+
+  What is not signed is still given out, and its download page says what to press when
+  Windows or macOS warns. An app maker who has paid Apple or bought a certificate can
+  name it for the dev tools to use.
 
 The path to the rest:
 
