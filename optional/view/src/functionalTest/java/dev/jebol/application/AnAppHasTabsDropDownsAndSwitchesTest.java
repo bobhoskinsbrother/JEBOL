@@ -216,14 +216,14 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
         @Test
         @DisplayName("is 48 high, its chosen label primary and the others on-surface-variant")
         void isMaterials() {
-            assertThat(viewing(THREE, """
+            assertThat(viewing(THREE, String.format("""
                     f: face-named w 't
                     colours: colours-in f/gob/draw
                     reduce [
                         f/gob/size/y
                         true? find colours %s
                         true? find colours %s
-                    ]""".formatted(PRIMARY, ON_SURFACE_VARIANT))).isEqualTo("[48.0 " + TRUE + " " + TRUE + "]");
+                    ]""", PRIMARY, ON_SURFACE_VARIANT))).isEqualTo("[48.0 " + TRUE + " " + TRUE + "]");
         }
 
         @Test
@@ -385,7 +385,7 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
         @Test
         @DisplayName("is 40 high and outlined in outline, and its menu's chosen row is secondary-container")
         void isMaterials() {
-            assertThat(viewing(PLACES, """
+            assertThat(viewing(PLACES, String.format("""
                     f: face-named w 'd
                     edge: after f 'pen
                     press f 20x20
@@ -393,7 +393,7 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
                         f/gob/size/y
                         edge
                         true? find colours-in guie/controls/menu/rows/draw %s
-                    ]""".formatted(SECONDARY_CONTAINER))).isEqualTo("[40.0 " + OUTLINE + " " + TRUE + "]");
+                    ]""", SECONDARY_CONTAINER))).isEqualTo("[40.0 " + OUTLINE + " " + TRUE + "]");
         }
     }
 
@@ -415,13 +415,13 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
         @Test
         @DisplayName("a switch that is on has a primary track and an on-primary handle, and one that is off neither")
         void aSwitchsColours() {
-            assertThat(viewing("[s: switch {Allow AI}]", """
+            assertThat(viewing("[s: switch {Allow AI}]", String.format("""
                     f: face-named w 's
                     has-both: does [colours: colours-in f/gob/draw  true? all [find colours %1$s find colours %2$s]]
                     off: has-both
                     set-face f true
                     draw-face f
-                    reduce [off has-both]""".formatted(PRIMARY, ON_PRIMARY)))
+                    reduce [off has-both]""", PRIMARY, ON_PRIMARY)))
                     .isEqualTo("[" + FALSE + " " + TRUE + "]");
         }
 
@@ -465,7 +465,8 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
                     said: mold f/gob/text
                     keep reduce [true? find said {"New"}  none? find said {"Old"}  get-face f]
                 ]]"""))
-                .isEqualTo("[%1$s %1$s \"New\" %1$s %1$s \"New\" %1$s %1$s \"New\"]".formatted(TRUE));
+                .isEqualTo(String.format("""
+                        [%1$s %1$s "New" %1$s %1$s "New" %1$s %1$s "New"]""", TRUE));
     }
 
     @Test

@@ -1006,7 +1006,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         @DisplayName("panels that wrapped in a narrow window are side by side again, and as high as they were, once it is wide")
         void panelsComeBackBesideEachOther(String look) {
             Interpreter interpreter = onAScreenOf(1280, 800);
-            answerTo(interpreter, """
+            answerTo(interpreter, String.format("""
                     w: view/no-wait [look %s group [
                         a: panel [button {One} group [button {Two} button {Three}]]
                         b: panel [button {Four} button {Five}]
@@ -1014,7 +1014,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     natural: w/size
                     a: face-named w 'a  b: face-named w 'b
                     make-wide: func [size] [w/size: size  do-style w/data 'on-resize size]
-                    is-beside: does [b/gob/offset/y = a/gob/offset/y]""".formatted(look));
+                    is-beside: does [b/gob/offset/y = a/gob/offset/y]""", look));
 
             assertThat(answerTo(interpreter, """
                     make-wide as-pair natural/x * 0.6 700
@@ -1032,7 +1032,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         void aListKeepsItsNaturalHeight(String look) {
             Interpreter interpreter = onAScreenOf(1280, 800);
 
-            assertThat(answerTo(interpreter, """
+            assertThat(answerTo(interpreter, String.format("""
                     w: view/no-wait [look %s group 1 [text-list ["One" "Two"] button "Three"]]
                     natural: w/size/y
                     make-tall: func [size] [w/size: size  do-style w/data 'on-resize size]
@@ -1040,7 +1040,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     recollect-sizes w/1/data
                     tall: natural-height? w/1/data
                     make-tall as-pair w/size/x natural
-                    reduce [natural < 700  tall = natural  w/1/size/y = natural]""".formatted(look)))
+                    reduce [natural < 700  tall = natural  w/1/size/y = natural]""", look)))
                     .isEqualTo("[#(true) #(true) #(true)]");
         }
 
@@ -1050,7 +1050,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         void aScrollerMovesAlongItsLongerSide(String look) {
             Interpreter interpreter = onAScreenOf(1280, 800);
 
-            assertThat(answerTo(interpreter, """
+            assertThat(answerTo(interpreter, String.format("""
                     w: view/no-wait [look %s group 1 [
                         wide: scroller
                         rows: text-list ["One" "Two"]
@@ -1062,7 +1062,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                         do-style face 'on-drag make object! [base: 0%% delta: moved]
                         positive? get-face face
                     ]
-                    reduce [drag wide 60x0  drag wide 0x60  drag tall 0x60  drag tall 60x0]""".formatted(look)))
+                    reduce [drag wide 60x0  drag wide 0x60  drag tall 0x60  drag tall 60x0]""", look)))
                     .isEqualTo("[#(true) #(false) #(true) #(false)]");
         }
 
