@@ -14,6 +14,7 @@ unless select system/options 'app-user [
         seen: copy []
         said: ""
         running: none
+        running-code: false
         newest-value: none
         usual-patience: 0:00:03
         patience-for-a-face: 0:00:01
@@ -309,6 +310,7 @@ unless select system/options 'app-user [
         ]
 
         say-error: func [error [error!] /local text] [
+            if error/type = 'throw [return join "it was left part-way by " error/id]
             text: system/catalog/errors/(error/type)/(error/id)
             if block? text [
                 text: reform collect [
@@ -320,8 +322,18 @@ unless select system/options 'app-user [
             either error/id = 'message [form error/arg1] [form any [text error/id]]
         ]
 
+        run-code: func [
+            "What code of a test gives. No other step is taken while it waits, and nothing in it leaves more than itself"
+            code [block!] /local outcome
+        ] [
+            running-code: true
+            set/any 'outcome try/all code
+            running-code: false
+            :outcome
+        ]
+
         is-met?: func [condition [block!]] [
-            set/any 'newest-value try [do condition]
+            set/any 'newest-value run-code condition
             all [not error? :newest-value not unset? :newest-value :newest-value]
         ]
 
@@ -340,11 +352,14 @@ unless select system/options 'app-user [
             ]
         ]
 
-        await: func [condition [block!] patience [time!] deadline at times-run] [
+        await: func [condition [block!] patience [time!] deadline at times-run /local own-queue met] [
             deadline: any [deadline now/precise + patience]
             times-run: 1 + any [times-run 0]
+            own-queue: queue
+            met: is-met? condition
             case [
-                is-met? condition [true]
+                not same? own-queue queue [true]
+                met [true]
                 now/precise > deadline [
                     fail rejoin [
                         say-unmet condition " after " to decimal! patience " seconds. Its code ran "
@@ -381,12 +396,14 @@ unless select system/options 'app-user [
             true
         ]
 
-        do-script: func [/local outcome at] [
+        do-script: func [/local outcome at after own-queue] [
             at: script
-            if error? set/any 'outcome try [do/next at 'script] [
-                fail say-error outcome at
+            own-queue: queue
+            set/any 'outcome run-code [do/next at 'after]
+            if same? own-queue queue [
+                either error? :outcome [fail say-error outcome at] [script: after]
+                foreach step queue [append/only step at]
             ]
-            foreach step queue [append/only step at]
         ]
 
         end-test: does [
@@ -411,7 +428,7 @@ unless select system/options 'app-user [
         ]
 
         go-on: does [
-            forever [
+            unless running-code [forever [
                 case [
                     not empty? queue [unless do-queued take queue [break]]
                     not tail? script [do-script]
@@ -419,7 +436,7 @@ unless select system/options 'app-user [
                     not empty? tests [begin-next-test]
                     true [break]
                 ]
-            ]
+            ]]
         ]
 
         is-done?: does [
@@ -523,6 +540,7 @@ unless select system/options 'app-user [
             results: copy []
             seen: copy []
             running: failure: none
+            running-code: false
         ]
 
         take-steps: func [

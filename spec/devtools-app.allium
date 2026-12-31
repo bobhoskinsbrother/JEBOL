@@ -747,6 +747,17 @@ rule AnExpiredTestOrPackageCommandStops {
     ensures: the_request_fails_saying_that_its_time_ran_out_and_how_much_it_had(command)
 }
 
+-- The code of a test runs inside the app's event loop. If it waits, the loop
+-- runs again within it, and must not take the test's next step or end the test.
+-- A click is different: what it opens may wait for the next step to answer it.
+rule ATestIsJudgedByItsOwnCodeEvenIfThatWaits {
+    when: TestCodeRan(test, code)
+
+    ensures: no_other_step_was_taken_while_the_code_ran(test, code)
+    ensures: an_error_in_the_code_fails_this_test_and_no_other(test, code)
+    ensures: code_that_leaves_with_break_continue_return_exit_or_throw_fails_this_test(test, code)
+}
+
 rule TestsEndThemselvesBeforeTheirCommandIsStopped {
     when: TimeForTestsRanOut(command)
     requires: command.kind = testing
@@ -1617,6 +1628,7 @@ surface TheRunningCommand {
         PackageMade(command, platform, path)
         DeadlineReached(command)
         TimeForTestsRanOut(command)
+        TestCodeRan(test, code)
         PortPrinted(command, port)
         StopAsked(command)
 }

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 
@@ -158,6 +160,104 @@ class AnAppDescribesItsWindowsTest {
                 """);
 
         assertThat(app.answerTo("reduce [looked user/results/1/2]")).isEqualTo("[1 \"\"]");
+    }
+
+    @Test
+    @DisplayName("a test whose code waits before it goes wrong fails under its own name, and those after it are judged by their own steps")
+    void failsATestThatWaitsBeforeItsError() {
+        assertThat(outcomesOf("""
+                test "waits, then has a missing word" [expect/within [wait 0.02  no-such-word 1  true] 0.3]
+                test "is right" [expect [true]]
+                test "waits and is wrong" [expect/within [wait 0.02  1 = 2] 0.3]
+                test "waits and is right" [expect [wait 0.02  1 = 1]]
+                """)).isEqualTo("""
+                [["waits, then has a missing word" "no-such-word has no value"] ["is right" ""] \
+                ["waits and is wrong" "which was #(false)"] ["waits and is right" ""]]""");
+    }
+
+    @Test
+    @DisplayName("code between the steps that waits is run once, and the steps after it only when it has finished")
+    void runsWaitingCodeOnce() {
+        assertThat(outcomesOf("""
+                test "waits between steps" [
+                    append done 'before
+                    do [wait 0.05  append done 'waited]
+                    append done 'after
+                    expect [done = [before waited after]]
+                ]
+                test "goes wrong after waiting" [do [wait 0.05  no-such-word 1]]
+                test "is right" [expect [true]]
+                """)).isEqualTo("""
+                [["waits between steps" ""] ["goes wrong after waiting" "no-such-word has no value"] ["is right" ""]]""");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"break", "continue", "throw 1", "exit", "return true", "wait 0.02 break"})
+    @DisplayName("code that leaves an expect or a step part-way fails its test")
+    void failsATestThatIsLeft(String leaving) {
+        assertThat(outcomesOf("""
+                test "leaves an expect" [expect/within [%1$s true] 0.2]
+                test "is right" [expect [true]]
+                test "leaves a step" [do [%1$s]]
+                test "is right too" [expect [true]]
+                """.formatted(leaving))).isEqualTo("""
+                [["leaves an expect" "left"] ["is right" ""] ["leaves a step" "left"] ["is right too" ""]]""");
+    }
+
+    @Test
+    @DisplayName("steps given while the code of earlier ones still waits are done, and the earlier code's error is not theirs")
+    void startsAfreshWhileOldCodeWaits() {
+        app.answerTo("""
+                user: system/options/app-user
+                view/no-wait [button "Add"]
+                user/take-steps {do [
+                    user/take-steps "expect [released: true]  expect [released]"
+                    wait 0.1
+                    no-such-word 1
+                ]}
+                give-up: now/precise + 0:00:10
+                until [wait [gui-event-port 0.02]  any [user/is-done?  now/precise > give-up]]
+                """);
+
+        assertThat(app.answerTo("reduce [released length? user/results user/results/1/2]"))
+                .isEqualTo("[#(true) 1 \"\"]");
+    }
+
+    @Test
+    @DisplayName("a click whose code asks a question lets the next steps answer it")
+    void answersAQuestionTheClickAsks() {
+        assertThat(outcomesOf("""
+                test "answers a question" [
+                    click "Ask"
+                    expect [sees "Really?"]
+                    click "Yes"
+                    expect [answered]
+                    expect [not sees "Really?"]
+                ]
+                """)).isEqualTo("""
+                [["answers a question" ""]]""");
+    }
+
+    private String outcomesOf(String tests) {
+        app.answerTo("""
+                user: system/options/app-user
+                done: copy []
+                answered: false
+                view/no-wait [button "Ask" do [answered: request/ask "Clear" "Really?"]]
+                user/take-tests {%s} none
+                give-up: now/precise + 0:00:20
+                until [wait [gui-event-port 0.02]  any [user/is-done?  now/precise > give-up]]
+                """.formatted(tests));
+        return app.answerTo("""
+                collect [
+                    foreach result user/results [
+                        why: result/2
+                        foreach known ["no-such-word has no value" "which was #(false)" "left"] [
+                            if find result/2 known [why: known]
+                        ]
+                        keep/only reduce [result/1 why]
+                    ]
+                ]""");
     }
 
     private void openControls() {
