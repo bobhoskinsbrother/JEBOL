@@ -95,6 +95,53 @@ class AnAppDescribesItsWindowsTest {
     }
 
     @Test
+    @DisplayName("tabs, a drop-down, a switch, a status and the two other lists say what they offer and what is chosen")
+    void showsTheOtherControls() {
+        openControls();
+        assertThat(app.answerTo("""
+                details: user/window-data none false
+                either messages/is-answer 'list-windows append [1 succeeded] details [
+                    details/2/1/6
+                ] ["Invalid answer"]
+                """)).contains(
+                "tab-bar name pages value {[\"Notes\" \"Settings\"]} chosen \"Notes\"",
+                "drop-down name place value {[\"Here\" \"There\"]} chosen \"Here\"",
+                "switch name loud text \"Loud\" value \"off\"",
+                "status-text name state text \"Ready\"",
+                "compact-list name files value {[\"a.reb\" \"b.reb\"]}",
+                "code-list name code value {[\"if x\" \"plain row\"]}");
+        assertThat(app.answerTo("user/describe-windows"))
+                .contains("tab-bar pages of [\"Notes\" \"Settings\"], with \"Notes\" chosen", "switch loud \"Loud\", off");
+    }
+
+    @Test
+    @DisplayName("a tab, a drop-down's row once it is open, and a row of source are clicked by their words")
+    void clicksTheOtherControls() {
+        openControls();
+        app.answerTo("user/take-steps {click \"Settings\"  click place  click \"There\"  click \"if x\"}");
+        app.answerTo("until [wait [gui-event-port 0.1]  user/is-done?]");
+
+        assertThat(app.answerTo("""
+                reduce [user/results/1/2  get-face user/actions/face pages  get-face user/actions/face place
+                    get-face user/actions/face code]"""))
+                .isEqualTo("[\"\" 2 2 1]");
+    }
+
+    private void openControls() {
+        app.answerTo("""
+                user: system/options/app-user
+                view/no-wait [
+                    pages: tab-bar ["Notes" "Settings"]
+                    place: drop-down ["Here" "There"]
+                    loud: switch "Loud"
+                    state: status-text "Ready"
+                    files: compact-list ["a.reb" "b.reb"]
+                    code: code-list [[keyword "if" plain " x"] "plain row"]
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("the app paints the front window by default or the one named by number")
     void paintsTheChosenWindow(@TempDir Path painting) {
         app = TheDevtoolsApp.copiedInto(painting,

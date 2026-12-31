@@ -453,6 +453,21 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(GuiLook.class)
+    @DisplayName("a text, a title and a label show what SET-FACE gives them, and GET-FACE returns it")
+    void aTextIsSet(GuiLook look) {
+        assertThat(answerTo(interpreterIn(look, ColourScheme.LIGHT), """
+                w: view/no-wait [t: text {Old} h: title {Old} l: label {Old}]
+                collect [foreach name [t h l] [
+                    f: face-named w name
+                    set-face f "New"
+                    said: mold f/gob/text
+                    keep reduce [true? find said {"New"}  none? find said {"Old"}  get-face f]
+                ]]"""))
+                .isEqualTo("[%1$s %1$s \"New\" %1$s %1$s \"New\" %1$s %1$s \"New\"]".formatted(TRUE));
+    }
+
     @Test
     @DisplayName("a label, a check and a status sit level with the middle of the control beside them, and at the first line of an area")
     void aLabelIsLevelWithItsControl() {

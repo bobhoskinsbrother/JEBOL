@@ -481,9 +481,58 @@ rule ASharedPauseShowsCodeAndDebug {
 rule TheWorkbenchFoldsThePausedControlsWhenARunGoesOnOrEnds {
     when: AppLeftItsPause(workbench)
 
-    ensures: stepping_calls_variables_and_evaluation_are_hidden(workbench)
+    ensures: stepping_calls_and_variables_are_hidden(workbench)
     ensures: a_reply_for_an_earlier_pause_cannot_restore_its_calls_or_variables(workbench)
-    ensures: the_files_and_output_remain_available(workbench)
+    ensures: the_files_output_and_evaluation_remain_available(workbench)
+}
+
+-- The header is the same on every tab: the app, how it goes, where it runs.
+rule TheHeaderSaysHowTheAppGoes {
+    when: AppStateReceived(workbench, state)
+
+    ensures: a_coloured_dot_beside_the_words_tells_running_paused_failed_and_idle_apart(workbench, state)
+    ensures: a_pause_names_its_file_and_line(workbench, state)
+    ensures: a_failure_gives_its_reason(workbench, state)
+}
+
+rule RunAndStopAreOfferedWhenTheyApply {
+    when: AppStateReceived(workbench, state)
+
+    ensures: run_is_offered_only_while_no_run_goes_on(workbench, state)
+    ensures: stop_is_offered_only_while_the_app_runs_or_a_package_is_made(workbench, state)
+}
+
+rule WhereToRunIsChosenInTheHeader {
+    when: RunPlaceChosen(workbench, place)
+
+    ensures: the_next_run_goes_to(workbench, place)
+    ensures: a_device_is_asked_for_only_for_android_and_ios(workbench, place)
+    ensures: a_port_is_asked_for_only_for_a_page_and_a_browser(workbench, place)
+}
+
+-- The next step is the filled button: create an app, copy the settings an LLM
+-- needs, run or continue, and make packages. A running app needs none.
+rule EachTabShowsOneNextStep {
+    when: WorkbenchTabChosen(workbench, tab)
+
+    ensures: at_most_one_filled_button_is_shown(workbench, tab)
+    ensures: code_and_debug_fills_run_while_nothing_runs_and_continue_while_paused(workbench)
+}
+
+rule TheWorkbenchLooksAsTheSystemDoes {
+    when: WindowOpened(workbench)
+
+    ensures: the_window_is_light_or_dark_as_the_system_is(workbench)
+    ensures: the_header_shows_the_logos_o(workbench)
+}
+
+rule TheWorkbenchFitsItsWindow {
+    when: WindowResized(workbench, width)
+
+    ensures: parts_that_do_not_fit_beside_each_other_go_below(workbench, width)
+    ensures: no_field_or_button_is_cut_off_at_the_side(workbench, width)
+    ensures: long_lines_of_ai_activity_are_broken_between_words_to_fit(workbench, width)
+    ensures: the_file_list_and_the_paused_controls_can_be_folded_away(workbench)
 }
 
 rule FunctionKeysDriveThePausedApp {
@@ -565,11 +614,11 @@ rule AJdkIsLookedFor {
     ensures: workbench.java_home = first_new_enough_jdk(workbench)
 }
 
-rule AWindowWithNoJdkAsksForOne {
+rule ACommandWithNoJdkIsRefused {
     when: CommandAsked(workbench, kind, words)
     requires: workbench.java_home = null
 
-    ensures: the_window_asks_where_a_jdk_is(workbench)
+    ensures: the_request_fails_saying_a_jdk_must_be_chosen(workbench, kind)
 }
 
 ------------------------------------------------------------
@@ -923,7 +972,9 @@ rule AnAppDescribesItsOwnWindows {
     ensures: only_the_last_window_is_marked_front(debugger)
     ensures: faces_with_names_words_or_values_include_their_style_position_and_size(debugger)
     ensures: checkboxes_and_radio_buttons_report_on_or_off_even_when_unchecked(debugger)
-    ensures: a_text_list_reports_its_rows_in_order_as_data(debugger)
+    ensures: a_list_of_any_kind_reports_its_rows_in_order_as_data(debugger)
+    ensures: tabs_and_drop_downs_report_their_choices_and_which_is_chosen(debugger)
+    ensures: a_step_can_click_a_tab_a_drop_downs_row_or_a_switch_by_its_words(debugger)
     ensures: the_selected_row_and_keyboard_focus_are_preserved_in_the_window_answer(debugger)
     ensures: the_text_given_to_an_llm_describes_the_same_controls_in_the_same_order(debugger)
     ensures: an_app_without_windows_answers_with_an_empty_list_and_no_picture(debugger)
@@ -1407,15 +1458,6 @@ rule WhatTheLlmDoesIsListed {
     ensures: is_the_last_of_the_llms_work(app, what)
 }
 
--- An LLM holds the app for a moment to look at it. The window would flicker if it
--- showed that as a stop.
-rule AMomentsPauseIsNotShown {
-    when: ScriptStopped(debugger)
-    requires: is_a_pause_the_window_did_not_ask_for(debugger)
-
-    ensures: is_shown_only_if_it_lasts(debugger)
-}
-
 -- One switch for all of it, which is off until a person turns it on, and one for each
 -- thing an LLM can do.
 rule TheSwitchesAreTheApps {
@@ -1460,30 +1502,6 @@ rule SettingsChangedElsewhereAreShown {
     when: SettingsFileChanged(workbench)
 
     ensures: the_switches_are_as_in(workbench.app_folder)
-}
-
-------------------------------------------------------------
--- The app's tests
-------------------------------------------------------------
-
-rule EachTestIsListedWithHowItWent {
-    when: TestsAsked(workbench)
-
-    ensures: each_test_is_listed_with_how_it_went(workbench)
-}
-
-rule AFailedTestOpensItsLine {
-    when: TestChosen(workbench, test)
-    requires: has_failed(test)
-
-    ensures: the_file_is_shown_at(workbench, line_of(test))
-}
-
-rule TestsCanRunOnEachSave {
-    when: FileSaved(workbench, path)
-    requires: is_ticked_to_test_on_a_save(workbench)
-
-    ensures: TestsAsked(workbench)
 }
 
 ------------------------------------------------------------
@@ -1536,6 +1554,9 @@ surface TheWindow {
         ChangesLinkChosen(workbench)
         AppPausedInTheService(workbench)
         AppLeftItsPause(workbench)
+        AppStateReceived(workbench, state)
+        RunPlaceChosen(workbench, place)
+        WindowResized(workbench, width)
         WorkbenchFunctionKeyPressed(workbench, key)
         SourceReplyReceived(workbench, request)
         SourceHandoffChosen(workbench, path, line)
@@ -1564,8 +1585,6 @@ surface TheWindow {
         AccessRequested(workbench, choice)
         AppAbilityRequested(workbench, folder, ability)
         SettingsFileChanged(workbench)
-        TestsAsked(workbench)
-        TestChosen(workbench, test)
 }
 
 surface TheRunningCommand {

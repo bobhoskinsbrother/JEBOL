@@ -27,18 +27,7 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Finish the window's layout:**
-   - **Where to run is a drop-down.** It is a button that opens a dialog.
-   - **Tabs, the drop-down, the switch and coloured code are styles of JEBOL's own GUI,**
-     so that every app has them. The window makes its own from buttons and lists.
-   - **A coloured dot beside the app's state,** which is words alone: running, paused,
-     ended, or failed and why.
-   - **One next step on every screen,** as the only filled button. Code & debug has none.
-   - **It looks like jebol.dev:** its colours, the logo's O, and light or dark as the
-     system is.
-   - **It works in a small window,** beside a terminal or on half a laptop's screen. The
-     parts at the sides fold away.
-2. **Use it by hand.** Try Linux, Windows and the ARM Mac.
+1. **Use it by hand.** Try Linux, Windows and the ARM Mac.
    From the laptop's browser, open the served workbench directly. Check that it
    connects to that host's service and can switch to another machine. Cancel
    folder selection, press twice, choose the wrong folder and close partway

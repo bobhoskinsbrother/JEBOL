@@ -1,286 +1,298 @@
-Rebol [title: "The service-backed workbench's layout"]
+Rebol [title: "The workbench's styles, header and tabs"]
+
+place-names: ["Window" "Page" "Browser" "Android" "iOS simulator"]
+places: [window page browser android ios]
+
+page-names: [start ai code package]
+page-titles: ["Start" "Build with AI" "Code & debug" "Package"]
+page-faces: [start-page ai-page code-page package-page]
+
+sized-by-their-texts: [button outline-button check switch drop-down]
+
+list-sizes: [
+    app-list compact-list 330x182 4000x3000
+    folder-list compact-list 480x218 480x3000
+    file-list compact-list 180x146 180x3000
+    source-list code-list 370x146 4000x3000
+    call-list code-list 270x48 270x3000
+    value-list code-list 270x70 270x3000
+    output-list code-list 370x92 4000x3000
+    work-list compact-list 330x182 4000x3000
+    settings-list code-list 420x180 4000x180
+    check-list code-list 330x92 4000x3000
+]
+
+make-styles: func [/local box parent-box] [
+    load-gui
+    stylize [
+        short-field: field [facets: [size: 200x40 min-size: 80x40 max-size: 2000x40]]
+    ]
+    foreach [name parent size most] list-sizes [
+        box: to word! join name "-box"
+        parent-box: to word! join parent "-box"
+        stylize compose/deep [
+            (to set-word! box) (parent-box) [
+                faced: [size: (size - 20x0) max-size: (most - 20x0)]
+            ]
+            (to set-word! name) (parent) [
+                faced: [max-size: (most)]
+                content: [
+                    (box) :list-data
+                    scroller
+                ]
+            ]
+        ]
+    ]
+]
+
+lay-out-mark: func ["The O of JEBOL's logo, in the colour of the look's text." /local ink] [
+    ink: select either 'material-dark = current-look [
+        material-scheme/dark 0.120.215
+    ] [material-scheme 0.120.215] 'on-surface
+    compose/deep [
+        drawing [
+            pen (ink)
+            line-width 5
+            fill-pen false
+            circle 16x20 11
+            pen false
+            fill-pen (ink)
+            circle 16x20 5
+        ] options [size: 32x40]
+    ]
+]
 
 lay-out-workbench: func [connection-controls [block!]] [
-    compose/deep [
+    compose/deep/only [
         group 1 [
-            (connection-controls)
             group [
-                text 90x38 "JEBOL" options [max-size: 100x40]
-                folder: info "No app is open" options [size: 160x46 max-size: 200x46]
-                status: info "Choose an app." options [size: 230x46 max-size: 300x46]
-                label "Run in"
-                run-place: toggle "Window" do [choose-run-place]
-                run: toggle "Run" do [set-face face false start-run]
-                stop: toggle "Stop" do [set-face face false stop-command]
+                group (append lay-out-mark [
+                    app-name: title "JEBOL" options [size: 170x36]
+                    status: status-text "Choose an app." options [size: 330x40]
+                ])
+                run-controls: group [
+                    run-in: text "Run in" options [size: 48x40]
+                    run-place: drop-down (place-names) do [choose-run-place value]
+                    run-port-label: text "Port" options [size: 32x40]
+                    run-port: short-field options [size: 80x40]
+                    run-device-label: text "Device" options [size: 48x40]
+                    run-device: short-field options [size: 130x40]
+                    run-next: button "Run" do [start-run]
+                    run: outline-button "Run" do [start-run]
+                    stop: outline-button "Stop" do [stop-command]
+                ]
             ]
-            tab-strip: group 1 [
-                group [start-only-tab: toggle "Start" on do [show-workbench-page 'start]]
+            page-row: group (append copy [
+                pages: tab-bar ["Start"] do [show-workbench-page pick page-names value]
+                notice: text "" options [size: 260x48]
+            ] connection-controls)
+            tab-body: group 1 [
+                start-page: group (lay-out-start)
+                ai-page: group (lay-out-build-with-ai)
+                code-page: group 1 (lay-out-code)
+                package-page: group (lay-out-package)
             ]
-            tab-body: group 1 [(lay-out-start)]
         ]
+        when [load] do [prepare-workbench context? 'status]
     ]
 ]
 
-lay-out-start: does [
-    compose/deep [
-        group 2 [
-            panel 1 [
-                title "Your apps"
-                recent: app-list do [open-recent value]
-                open-folder: toggle "Open another folder..." options [size: 230x40] do [set-face face false browse-service-folders]
-            ]
-            new-app-content: group 1 [(lay-out-new-app)]
-        ]
-    ]
+show-workbench: does [
+    make-styles
+    workbench/window: view/no-wait/options lay-out-workbench either workbench/browser? [
+        browser-connection-controls
+    ] [[]] [title: "JEBOL Devtools" size: 1100x760]
+    workbench/is-open: true
+    listen-for-debugger-shortcuts
 ]
 
-lay-out-new-app: does [
-    [
-        panel 1 [
-            title "New app"
-            group [
-                label "Name" options [size: 65x40 max-size: 65x40]
-                new-title: field options [size: 280x40]
-            ]
-            group [
-                label "Folder" options [size: 65x40 max-size: 65x40]
-                new-place: field options [size: 230x40]
-                choose-place: toggle "Change" do [set-face face false browse-service-folders/for-new]
-            ]
-            label "Platforms"
-            group 3 [
-                new-linux: check "Linux" on
-                new-mac: check "Mac" on
-                new-windows: check "Windows" on
-                new-web: check "Web"
-                new-android: check "Android"
-                new-ios: check "iOS"
-            ]
-            make-it: button "Create app" do [create-from-start]
-        ]
-    ]
-]
-
-lay-out-created: does [
-    [
-        panel 1 [
-            created-title: title "Your app is ready."
-            group [
-                build-it: button "Build it with AI" do [show-workbench-page 'ai]
-                write-it: toggle "Write it yourself" do [set-face face false show-workbench-page 'code]
-            ]
-            toggle "New another app" do [set-face face false mount-workbench-panel 'new-app-content workbench/parts/new-form]
-        ]
-    ]
-]
-
-lay-out-build-with-ai: does [
-    [
-        group 2 [
-            panel 1 [
-                title "Build with AI"
-                let-llm: toggle "Allow AI" do [choose-for-llm]
-                ai-setup: group 1 [group [text "Allow AI to show the connection steps."]]
-                permission-toggle: toggle "What AI can do" do [show-ability-choices value]
-                permission-content: group 1 [group []]
-            ]
-            panel 1 [
-                title "Activity"
-                llm-work: result-list
-                ai-changes: group 1 [group []]
-            ]
-        ]
-    ]
-]
-
-lay-out-ai-setup: does [
-    [
-        group 1 [
-            title "Connect Claude Code"
-            ai-project: text "1. Open Claude Code in the app's folder on the service machine."
-            text "2. Add the MCP settings and point them at your tools jar."
-            text "3. Reconnect Claude Code."
-            mcp-configuration: info-area options [size: 540x150]
-            button "Copy MCP settings" do [copy-workbench-text get-face face-of 'mcp-configuration]
-            text "Run my app and tell me what it does."
-            toggle "Copy first request" do [set-face face false copy-workbench-text "Run my app and tell me what it does."]
-        ]
-    ]
-]
-
-lay-out-abilities: does [
-    [
-        group 3 [
-            let-run: check "Run it" do [choose-for-llm-if-on]
-            let-debug: check "Debug it" do [choose-for-llm-if-on]
-            let-code: check "Run code" do [choose-for-llm-if-on]
-            let-use: check "Use it" do [choose-for-llm-if-on]
-            let-test: check "Test it" do [choose-for-llm-if-on]
-            let-package: check "Package" do [choose-for-llm-if-on]
-        ]
-    ]
-]
-
-make-workbench-pages: does [
-    workbench/pages: make map! reduce [
-        'start first select face-of 'tab-body 'faces
-        'ai make-panel 'group lay-out-build-with-ai none
-        'code make-panel 'group lay-out-workbench-code none
-        'package make-panel 'panel lay-out-package/with-details none
-    ]
-    workbench/parts: make map! reduce [
-        'start-tabs first select face-of 'tab-strip 'faces
-        'app-tabs make-panel 'group [
-            start-tab: toggle "Start" on do [show-workbench-page 'start]
-            ai-tab: toggle "Build with AI" do [show-workbench-page 'ai]
-            code-tab: toggle "Code & debug" do [show-workbench-page 'code]
-            package-tab: toggle "Package" do [show-workbench-page 'package]
-        ] none
-        'new-form first select face-of 'new-app-content 'faces
-        'created make-panel 'group lay-out-created none
-        'ai-inactive first select face-of 'ai-setup 'faces
-        'ai-active make-panel 'group lay-out-ai-setup none
-        'permissions-folded first select face-of 'permission-content 'faces
-        'permissions-expanded make-panel 'group lay-out-abilities none
-        'no-ai-changes first select face-of 'ai-changes 'faces
-        'ai-changes make-panel 'group [
-            view-changes: toggle "View changes" do [set-face face false show-changes]
-        ] none
-        'no-code-changes first select face-of 'code-changes 'faces
-        'code-changes make-panel 'group [
-            toggle "Changes" options [size: 132x40 max-size: 132x40] do [set-face face false show-changes]
-        ] none
-        'code-files first select face-of 'code-content 'faces
-        'changes make-panel 'group lay-out-changes none
-        'no-pause-tools first select face-of 'pause-tools 'faces
-        'paused-tools make-panel 'group lay-out-paused-tools none
-    ]
-    if workbench/browser? [
-        set-facet face-of 'hand-off-source 'text-body "Copy file path"
-        set-facet face-of 'hand-off-change 'text-body "Copy file path"
-    ]
-    update-start-apps
-    show-list 'llm-work ["AI activity will appear here."]
+prepare-workbench: func [names [object!]] [
+    workbench/names: names
+    keep-natural-widths top-panel
+    foreach name [notice ai-folder] [set-facet face-of name 'max-size 2000x48]
+    let-lists-grow top-panel
+    foreach [holder shown] [
+        new-app-card [new-form]
+        abilities-card []
+        activity-card [activity-title llm-work]
+        tab-body [start-page]
+    ] [show-only holder shown]
+    show-code-files
+    show-recent-apps
+    show-ai-work
     show-ai-permissions false copy ability-words
+    show-run-controls
+    tell-notice ""
+    recollect-sizes top-panel
+    resize-panel top-panel get-facet top-panel 'size
 ]
 
-mount-workbench-panel: func [slot [word!] pane [object!] /local holder] [
-    holder: face-of slot
-    unless same? pane first holder/faces [switch-panel holder pane none]
+top-panel: has [gob] [
+    gob: get in face-of 'tab-body 'gob
+    while [all [gob/parent object? gob/parent/data 'window <> select gob/parent/data 'style]] [gob: gob/parent]
+    gob/data
 ]
 
-show-workbench-page: func [page [word!] /local tab] [
+keep-natural-widths: func ["Keeps the faces of a panel that have a width of their own at that width." panel [object!]] [
+    foreach face panel/faces [
+        case [
+            find list-sizes face/style []
+            select face 'faces [keep-natural-widths face]
+            true [keep-natural-width face]
+        ]
+    ]
+]
+
+keep-natural-width: func [face [object!]] [
+    if any [
+        find sized-by-their-texts face/style
+        (get-facet face 'size) <> select select style-of face 'facets 'size
+    ] [set-facet face 'max-size get-facet face 'size]
+]
+
+let-lists-grow: func [
+    "Lets a panel grow as far as the lists in it can, and returns how far that is."
+    panel [object!]
+    /local most
+] [
+    most: 0x0
+    foreach face panel/faces [
+        most: max most case [
+            find list-sizes face/style [get-facet face 'max-size]
+            select face 'faces [let-lists-grow face]
+            true [0x0]
+        ]
+    ]
+    if most/y < 3000 [return 0x0]
+    set-facet panel 'max-size most + (2 * get-facet panel 'margin)
+    most
+]
+
+name-tabs: func ["Gives a tab bar its tabs, and only the room they take." name [word!] titles [block!] /local face] [
+    face: face-of name
+    set-face/field face titles 'list
+    set-facet face 'max-size face/facets/size
+]
+
+view-dialog: func ["Opens a window over the workbench's, and returns it." title [string!] layout [block!] /local window] [
+    window: view/no-wait/options layout reduce ['title title]
+    keep-natural-widths window/1/data
+    let-lists-grow window/1/data
+    lay-out-window window
+    window
+]
+
+show-list: func [name [word!] rows [block!]] [
+    set-face/list face-of name reduce ['list rows 'value none]
+]
+
+choose-row: func [name [word!] row [integer! none!] /local box] [
+    set-face face-of name row
+    box: first select face-of name 'faces
+    if row [
+        append box/state/selected row
+        do-style box 'on-update none
+        bring-into-view face-of name row
+    ]
+]
+
+bring-into-view: func [list [object!] row [integer!] /local rows lines hidden top bar box] [
+    box: list/faces/1
+    bar: list/faces/2
+    rows: length? box/facets/contents
+    lines: to integer! box/gob/size/y / box/facets/row-size/y
+    hidden: rows - lines
+    if hidden > 0 [
+        top: max 0 min hidden row - to integer! lines / 2
+        set-face bar to percent! top / hidden
+        do-style box 'on-scroll bar
+    ]
+]
+
+columns-of: func [name [word!] /local box size] [
+    box: first select face-of name 'faces
+    size: face-char-size? box
+    to integer! box/gob/size/x - 24 / max 1 size/x
+]
+
+are-the-same-faces: func [these [block!] those [block!]] [
+    unless equal? length? these length? those [return false]
+    repeat at length? these [
+        unless same? these/:at those/:at [return false]
+    ]
+    true
+]
+
+show-only: func [
+    "Shows these faces of a panel, and leaves its others out of the layout."
+    holder [word!] names [block!]
+    /local panel shown face
+] [
+    panel: face-of holder
+    unless select panel 'members [extend panel 'members copy panel/faces]
+    shown: collect [
+        foreach face panel/members [if find names select face 'name [keep face]]
+    ]
+    if are-the-same-faces shown panel/faces [exit]
+    panel/faces: shown
+    clear panel/gob
+    foreach face shown [append panel/gob face/gob]
+    if zero? get-facet panel 'columns [panel/grid/cols: max 1 length? shown]
+    lay-out-again
+]
+
+lay-out-again: does [if workbench/window [lay-out-window workbench/window]]
+
+lay-out-window: func [window [gob!]] [
+    recollect-sizes window/1/data
+    do-style window/data 'on-resize window/size
+    show window
+]
+
+fit-window: func ["Folds the parts at the sides when the window has become too narrow for them." /local small?] [
+    if workbench/size-laid-out = workbench/window/size [exit]
+    small?: 'expanded <> size-class? workbench/window
+    unless small? = workbench/small? [
+        workbench/small?: small?
+        workbench/files-folded?: workbench/paused-folded?: small?
+        show-code-rails
+    ]
+    workbench/size-laid-out: workbench/window/size
+    show-output
+    show-ai-work
+]
+
+show-workbench-page: func [page [word!] /local number] [
     if all [page <> 'start not workbench/folder] [exit]
     workbench/page: page
-    mount-workbench-panel 'tab-body workbench/pages/:page
-    either workbench/folder [
-        foreach tab [start ai code package] [
-            set-face face-of to word! join tab "-tab" tab = page
-        ]
-    ] [set-face face-of 'start-only-tab true]
+    number: index? find page-names page
+    set-face face-of 'pages number
+    show-only 'tab-body reduce [page-faces/:number]
+    show-run-controls
     if page = 'package [check-package-page]
+    switch page [code [show-output] ai [show-ai-work]]
     keep-debugger-shortcuts
 ]
 
 show-workbench-tabs: does [
-    mount-workbench-panel 'tab-strip either workbench/folder [workbench/parts/app-tabs] [workbench/parts/start-tabs]
-    show-workbench-page workbench/page
+    name-tabs 'pages either workbench/folder [page-titles] [copy/part page-titles 1]
+    show-workbench-page either workbench/folder [workbench/page] ['start]
 ]
 
-update-start-apps: func [/local rows] [
-    rows: collect [
-        foreach app workbench/recent [
-            keep ajoin [app/2 "   " form app/1]
+choose-run-place: func [number [integer!]] [
+    workbench/place: places/:number
+    show-run-controls
+]
+
+show-run-controls: does [
+    show-only 'run-controls collect [
+        if workbench/folder [
+            keep [run-in run-place]
+            if find [page browser] workbench/place [keep [run-port-label run-port]]
+            if find [android ios] workbench/place [keep [run-device-label run-device]]
+            unless workbench/running? [keep either workbench/page = 'code ['run-next] ['run]]
+            if any [workbench/running? workbench/packaging?] [keep 'stop]
         ]
     ]
-    show-list 'recent either empty? rows [["Apps you open will appear here."]] [rows]
-]
-
-create-from-start: func [/local folder title platforms] [
-    if any [workbench/creating? workbench/opening?] [exit]
-    folder: trim copy get-face face-of 'new-place
-    if empty? folder [tell-status "Say which folder the new app goes in." exit]
-    platforms: list-chosen-platforms new-platform-boxes
-    if empty? platforms [tell-status "Tick at least one platform." exit]
-    title: trim copy get-face face-of 'new-title
-    workbench/creating?: true
-    unless start-new dirize to-rebol-file folder title none platforms [workbench/creating?: false]
-]
-
-offer-created-app: does [
-    set-face face-of 'created-title join get-face face-of 'folder " is ready"
-    mount-workbench-panel 'new-app-content workbench/parts/created
-    show-workbench-page 'start
-]
-
-copy-workbench-text: func [text [string!]] [
-    either error? try [write clipboard:// text] [
-        tell-status "The clipboard is unavailable."
-    ] [tell-status "Copied."]
-]
-
-show-ai-setup: func [enabled? /local jar tool] [
-    mount-workbench-panel 'ai-setup either enabled? [workbench/parts/ai-active] [workbench/parts/ai-inactive]
-    unless enabled? [exit]
-    jar: either workbench/tools [to-local-file workbench/tools] ["/path/to/jebol-devtools.jar"]
-    tool: make map! reduce ['command "java" 'args reduce ["-jar" jar "mcp"]]
-    set-face face-of 'mcp-configuration encode 'json make map! reduce ['mcpServers make map! reduce ['jebol tool]]
-    set-face face-of 'ai-project join "1. On the service machine, open Claude Code in " form workbench/folder
-]
-
-show-ability-choices: func [open?] [
-    mount-workbench-panel 'permission-content either open? [
-        workbench/parts/permissions-expanded
-    ] [workbench/parts/permissions-folded]
-]
-
-choose-run-place: func [/local row] [
-    set-face face-of 'run-place false
-    unless workbench/folder [exit]
-    if workbench/dialog [exit]
-    workbench/dialog: view/no-wait/options [
-        group 1 [
-            run-places: app-list do [show-run-place-option value]
-            run-options: group 1 [group []]
-            group [
-                button "Choose where to run" do [keep-run-place]
-                toggle "Cancel" do [close-dialog]
-            ]
-        ]
-    ] [title: "Run in"]
-    set-face/list in-dialog 'run-places reduce ['list place-names 'value none]
-    row: index? find places workbench/place
-    show-run-place-option row
-]
-
-show-run-place-option: func [row [integer! none!] /local holder label-value panel] [
-    unless row [exit]
-    workbench/place-choice: pick places row
-    holder: in-dialog 'run-options
-    label-value: case [
-        find [page browser] workbench/place-choice ["Port"]
-        find [android ios] workbench/place-choice ["Device"]
-    ]
-    panel: make-panel 'group either label-value [
-        compose [group [label (label-value) place-value: field]]
-    ] [[]] none
-    switch-panel holder panel none
-    if label-value [
-        set-face select panel/names 'place-value either label-value = "Port" [workbench/run-port] [workbench/run-device]
-    ]
-]
-
-keep-run-place: func [/local place panel field control] [
-    place: workbench/place-choice
-    panel: first select in-dialog 'run-options 'faces
-    if field: select any [select panel 'names []] 'place-value [
-        either find [page browser] place [
-            workbench/run-port: trim copy get-face field
-        ] [workbench/run-device: trim copy get-face field]
-    ]
-    workbench/place: place
-    control: face-of 'run-place
-    set-facet control 'text-body pick place-names index? find places place
-    set-face control false
-    close-dialog
+    show-run-tools
 ]

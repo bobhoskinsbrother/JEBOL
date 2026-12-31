@@ -524,6 +524,21 @@ invariant EachControlIsAsTheTableAbove {
 -- level with the middle of the row's first 56, so with a field's line and with
 -- the first line of an area, in Material.
 --
+-- A text, a title and a label show what set-face gives them. In 2010's GUI a
+-- text kept the value and went on showing what its layout said.
+invariant ATextShowsWhatItWasSetTo {
+    for face in faces_of_style(text):
+        shown_by(face) = last_value_set(face)
+}
+
+-- A group given no number of columns puts as many of its faces in a row as fit,
+-- and the rest on further rows. How it is laid out follows from the window's
+-- size alone, and not from the sizes the window had before.
+invariant ALayoutDependsOnlyOnTheWindowsSize {
+    for window in open_windows:
+        layout_of(window) = layout_when_opened_at(window, size_of(window))
+}
+
 -- Spacing: everything on a 4 grid. A panel is 16 inside and 24 from the
 -- window's edge (16 on a compact screen); faces 8 apart. Not yet built:
 -- every control taking at least 48 by 48 on a touch screen, though drawn

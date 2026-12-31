@@ -569,7 +569,8 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         new WebDriverWait(operator.browser(), Duration.ofSeconds(25)).withMessage(() ->
                         "the page did not " + (shouldShow ? "show " : "hide ") + text
                                 + ". It showed " + ((JavascriptExecutor) operator.browser()).executeScript("""
-                                return [...(window.shownText || new Map()).keys()].slice(-15)
+                                return [innerWidth + 'x' + innerHeight,
+                                    ...[...(window.shownText || new Map()).keys()].slice(-15)]
                                     .map(text => text.replace(/(wss?:\\/\\/[^/\\s]+)\\/.*/i, '$1/[path]'));
                                 """) + ". Output " + sanitizedPageText(operator.readOutput())
                                 + ". Errors " + sanitizedPageText(operator.readErrorOutput())

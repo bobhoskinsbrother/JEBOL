@@ -8,4 +8,5 @@ publisher: "JEBOL"
 contact:   hello@jebol.dev
 category:  developer
 colour:    0.120.215
+look:      material-auto
 files:     machine

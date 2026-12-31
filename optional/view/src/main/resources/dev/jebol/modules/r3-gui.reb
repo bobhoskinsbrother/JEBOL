@@ -506,10 +506,11 @@ s: get-facet face 'size
 s/y > s/x
 ]
 face-axis?: funct [
-"Returns face major axis as 'x or 'y."
+"Returns face major axis as 'x or 'y, by the size it is laid out at once it has one."
 face
 ] [
-size: get-facet face 'size
+size: face/gob/size
+if size = 0x0 [size: get-facet face 'size]
 pick [x y] size/x > size/y
 ]
 find-title-text: func [
@@ -1166,7 +1167,7 @@ append/dup clear col 0x0 grid/cols * 3
 forskip faces 0 [
 forskip col 3 [
 unless face: first+ faces [break]
-nat-size: room-for-touch face any [get-facet face 'size 0x0]
+nat-size: room-for-touch face natural-size? face
 min-size: room-for-touch face any [get-facet face 'min-size nat-size]
 max-size: max nat-size room-for-touch face any [get-facet face 'max-size nat-size]
 row/1: max row/1 nat-size
@@ -1224,6 +1225,34 @@ select panel 'grid
 select panel/options 'content
 ]
 ]
+is-sized-by-its-faces?: func [
+"True for a panel as large as the faces in its grid: its size facet is the size it was last laid out at."
+face [object!]
+] [
+true? all [
+select face 'grid
+select face/grid 'tot-sizes
+not select face/options 'size
+]
+]
+natural-size?: funct [
+"The size a face takes when it is given no other."
+face [object!]
+] [
+either is-sized-by-its-faces? face [
+face/grid/tot-sizes/1 + total-spacing? face
+] [any [get-facet face 'size 0x0]]
+]
+natural-width?: funct [
+"The width a face takes when it is given no other, a wrapping panel's faces all in one row."
+face [object!]
+] [
+unless is-sized-by-its-faces? face [return first any [get-facet face 'size 0x0]]
+margin: get-facet face 'margin
+spacer: get-facet face 'spacer
+cols: either wraps? face [length? face/faces] [face/grid/cols]
+(2 * margin/x) + width-in-columns face/faces max 1 cols spacer/x
+]
 width-in-columns: funct [
 "The natural width of faces laid in cols columns, gap apart."
 faces [block!]
@@ -1234,7 +1263,7 @@ widths: array/initial cols 0
 place: 0
 foreach face faces [
 column: place % cols + 1
-widths/:column: max widths/:column first any [get-facet face 'size 0x0]
+widths/:column: max widths/:column natural-width? face
 place: place + 1
 ]
 total: cols - 1 * gap
@@ -1259,6 +1288,20 @@ grid/cols: cols
 grid/rows: 0
 collect-sizes panel
 true
+]
+unwrap-panels: funct [
+"Puts the faces of every wrapped panel back in one row; true if any had wrapped."
+panel [object!]
+] [
+wrapped: false
+if all [wraps? panel panel/grid/cols < length? panel/faces] [
+panel/grid/cols: length? panel/faces
+wrapped: true
+]
+foreach face any [select panel 'faces []] [
+if all [select face 'faces unwrap-panels face] [wrapped: true]
+]
+wrapped
 ]
 recollect-sizes: funct [
 "Collects again the sizes of a panel and of every panel inside it, innermost first."
@@ -3118,6 +3161,7 @@ on-resize: [
 if face/gob/1 [
 panel: face/gob/1/data
 showed-all: arg/y >= natural-height? panel
+if unwrap-panels panel [recollect-sizes panel]
 room: system/view/screen-gob/size/y - face/gob/offset/y
 loop 4 [
 guie/wrapped: false
@@ -3856,7 +3900,6 @@ size/:z: 22
 face/gob/size: size
 face/facets/angles: pick [[0 180] [270 90]] size/y > size/x
 btn-size: get-facet face 'btn-size
-face/facets/size: size
 face/facets/area-size: size - 2
 face/facets/btn-xy: size - 2 - btn-size
 set-knob face
@@ -3939,6 +3982,14 @@ options: [
 text-body: [string! block!]
 text-color: [tuple!]
 size: [pair!]
+]
+actors: [
+on-set: [
+if arg/1 = 'value [
+face/state/value: arg/2
+face/facets/text-body: either block? arg/2 [arg/2] [form any [arg/2 ""]]
+]
+]
 ]
 ]
 title: text [

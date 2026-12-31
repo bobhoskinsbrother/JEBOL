@@ -19,6 +19,8 @@
 
 <p>The jar comes in <a href="../builds/index.html#tools">JEBOL's zip with the tools</a> and needs JDK 25 or later. Give <code>open</code> an app folder to open it immediately. With no folder it shows <strong>Start</strong>.</p>
 
+<p>The header is the same on every tab. It names the app, says how it is going and where it runs. The dot is green while the app runs, amber while it is paused and red when it has failed, with the reason beside it. On each tab, the filled button is the usual next step. The window is light or dark as your system is, and in a narrow window its parts go below each other.</p>
+
 <h2 id="browser-service">Connecting a browser workbench</h2>
 
 <p>When you open the hosted workbench, it tries the <code>/jebol-service/</code> WebSocket route on the same origin. On the serving host, have the reverse proxy authorize access to that route and forward upgrades to the local service's <code>ws://127.0.0.1:&lt;port&gt;/&lt;owner-key&gt;</code>. Keep the owner key in the proxy configuration.</p>
@@ -31,17 +33,17 @@
 
 <h2 id="app">Opening an app</h2>
 
-<p>On <strong>Start</strong>, choose a recent app or use <strong>Open another folder</strong> to list folders on the service machine. To create an app, fill in <strong>New app</strong> and choose its platforms. When it opens, choose <strong>Build it with AI</strong> or <strong>Write it yourself</strong>.</p>
+<p>On <strong>Start</strong>, choose a recent app or use <strong>Open another folder</strong> to list folders on the service machine. To create an app, fill in <strong>New app</strong>, choose its platforms and press <strong>Create app</strong>. When it opens, choose <strong>Build it with AI</strong> or <strong>Write it yourself</strong>.</p>
 
 <h2 id="running">Running it</h2>
 
-<p>Choose a destination under <strong>Run in</strong>, then press <strong>Run</strong>.</p>
+<p>Choose a place from the <strong>Run in</strong> list, then press <strong>Run</strong>. While the app runs, <strong>Stop</strong> takes the place of <strong>Run</strong>.</p>
 
 <table>
 <tbody>
 <tr><td>Window</td><td>in a window on this machine</td></tr>
-<tr><td>On a page</td><td>on the service machine, shown on a page in your browser</td></tr>
-<tr><td>Browser</td><td>in the browser, as the app's site would</td></tr>
+<tr><td>Page</td><td>on the service machine, shown on a page in your browser. <strong>Port</strong> chooses the page's port</td></tr>
+<tr><td>Browser</td><td>in the browser, as the app's site would. <strong>Port</strong> chooses the site's port</td></tr>
 <tr><td>Android</td><td>on a phone or an emulator. <strong>Device</strong> says which, if there is more than one</td></tr>
 <tr><td>iOS simulator</td><td>on a Mac</td></tr>
 </tbody>
@@ -49,7 +51,7 @@
 
 <p>Save one of the app's files in your editor and <a href="reloading.html">the app starts again</a>. The window shows the file as you saved it. It does not edit files itself.</p>
 
-<p>What the app prints is at the bottom, under <strong>Output</strong>, after the command you would type to do the same.</p>
+<p>What the app prints is at the bottom of <strong>Code &amp; debug</strong>, under <strong>Output</strong>, after the command you would type to do the same.</p>
 
 <p>If the app is already open with its debugger on, from a terminal or because an LLM started it, the window shows that one and its output from then on. <strong>Stop</strong> ends it. Closing the window leaves it open.</p>
 
@@ -65,7 +67,7 @@
 </tbody>
 </table>
 
-<p>When the app pauses, the workbench opens <strong>Code &amp; debug</strong> at the paused line. The controls beside the source let you resume, step, or run to a line. Choose a call to see its line and variables. Choose a variable to expand it or enter another value and press <strong>Change</strong>. <strong>Evaluate</strong> runs what you type inside the call you chose.</p>
+<p>When the app pauses, the workbench opens <strong>Code &amp; debug</strong> at the paused line. The buttons above the source let you continue, step, or run to a line. The calls and variables are beside it. <strong>Hide files</strong> and <strong>Hide variables</strong> fold the parts at the sides away. Choose a call to see its line and variables. Choose a variable to expand it or enter another value and press <strong>Change</strong>. <strong>Evaluate</strong> runs what you type inside the call you chose.</p>
 <p>While <strong>Code &amp; debug</strong> is paused, <kbd>F5</kbd> resumes, <kbd>F10</kbd> steps over, <kbd>F11</kbd> steps into, and <kbd>F9</kbd> steps out. Select a source line and press <kbd>F8</kbd> to run to it.</p>
 
 <p><strong>Open in my editor</strong> asks the service to open the selected file at the chosen line. In the browser, <strong>Copy file path</strong> copies the file's absolute path on the service machine.</p>
@@ -80,7 +82,7 @@
 
 <h2 id="ai">Working with an LLM</h2>
 
-<p>Open <strong>Build with AI</strong> and switch on <strong>Allow AI</strong>. Follow the connection steps, or copy the MCP settings and first request. Open <strong>What AI can do</strong> to choose the permissions for this app. A change counts at once.</p>
+<p>Open <strong>Build with AI</strong> and press <strong>Allow AI</strong>. The switch there turns it off again. Follow the connection steps, or copy the MCP settings and first request. Open <strong>What AI can do</strong> to choose the permissions for this app. A change counts at once.</p>
 
 <p>The list shows what the LLM does as it does it: the code it runs, the steps it takes in your app's windows, and how the tests went. When it stops the app at a line, the window shows that line, as it does for a breakpoint of your own.</p>
 
@@ -90,7 +92,7 @@
 
 <p>Open <strong>Package</strong> to see which platforms the app declares and what still needs fixing in <code>app.reb</code>. The service checks the metadata when you open the tab and after a save to <code>app.reb</code>. As packages are made, their platforms and paths appear under <strong>Files made</strong>.</p>
 
-<p>Tick the platforms and press <strong>Package</strong>. With none ticked, it makes every package this machine can. <strong>Service</strong> and <strong>Release</strong> are <a href="packaging.html">the dev tools' options</a> of those names.</p>
+<p>Tick the platforms and press <strong>Make packages</strong>. With none ticked, it makes every package this machine can. <strong>Service</strong> and <strong>Release</strong> are <a href="packaging.html">the dev tools' options</a> of those names.</p>
 
 <h2 id="installing">Installing it</h2>
 

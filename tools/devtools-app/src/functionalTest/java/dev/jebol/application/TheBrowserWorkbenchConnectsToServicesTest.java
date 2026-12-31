@@ -21,13 +21,13 @@ class TheBrowserWorkbenchConnectsToServicesTest {
         page = TheDevtoolsApp.copiedInto(scratch);
         page.answerTo("system/options/data: %/data/");
         page.load("window.reb");
+        page.answerTo("open-window/browser none none");
     }
 
     @Test
     @DisplayName("a malformed service URL is explained beside the field and does not enter history")
     void refusesAnAddressButKeepsTheField() {
         assertThat(page.answerTo("""
-                open-window/browser none
                 set-face face-of 'service-url "https://coding-one/"
                 press 'connect-service
                 reduce [get-face face-of 'service-url get-face face-of 'connection-status browser-connections/addresses]
@@ -39,7 +39,6 @@ class TheBrowserWorkbenchConnectsToServicesTest {
     @DisplayName("only the site's own default route can be chosen without an owner key")
     void usesTheSecureOriginForTheDefaultRoute() {
         assertThat(page.answerTo("""
-                open-window/browser none
                 browser-connections/use-page-origin "https://coding-one:8443"
                 owner-link/connect: func [/at address [url!]] [
                     attempted: address
@@ -49,7 +48,7 @@ class TheBrowserWorkbenchConnectsToServicesTest {
                 reduce [
                     attempted
                     get-face face-of 'service-url
-                    get-face face-of 'connection-status
+                    form get-face face-of 'connection-status
                     browser-connections/addresses
                     browser-connections/with-key "wss://coding-two:8443/jebol-service/"
                 ]
@@ -58,30 +57,26 @@ class TheBrowserWorkbenchConnectsToServicesTest {
     }
 
     @Test
-    @DisplayName("selecting a recent app uses the service connection and reports a lost connection")
+    @DisplayName("choosing a recent app uses the service connection and reports a lost connection")
     void asksTheServiceWhenARecentAppIsChosen() {
         assertThat(page.answerTo("""
-                open-window/browser none
-                tell-user: func [text [string!]] [append asked-of-user text]
                 receive-message [recent-apps [[%/notes/ "Notes"]]]
                 choose-row 'recent 1
                 do-face first select face-of 'recent 'faces
-                asked-of-user
+                reduce [get-face face-of 'notice workbench/opening?]
                 """)).isEqualTo("""
-                ["The dev tools' service is disconnected."]""");
+                ["The dev tools' service is disconnected." #(false)]""");
     }
 
     @Test
     @DisplayName("switching service address clears the previous app and its pending replies")
     void clearsThePreviousService() {
         assertThat(page.answerTo("""
-                open-window/browser none
                 workbench/folder: %/old-app/
                 workbench/file: %main.reb
                 workbench/files: [%main.reb]
                 workbench/answer: [7 succeeded]
                 put workbench/pending 8 [read-file %/old-app/ none]
-                put workbench/awaiting 9 'waiting
                 service-folders/rows: [[%old-app/ app "Old app"]]
                 set-face face-of 'service-url "https://coding-one/"
                 press 'connect-service
@@ -91,8 +86,9 @@ class TheBrowserWorkbenchConnectsToServicesTest {
                     empty? workbench/files
                     none? workbench/answer
                     empty? workbench/pending
-                    empty? workbench/awaiting
                     empty? service-folders/rows
+                    workbench/page = 'start
+                    equal? get-face face-of 'app-name "JEBOL"
                 ]
                 """)).isEqualTo("#(true)");
     }
@@ -101,7 +97,6 @@ class TheBrowserWorkbenchConnectsToServicesTest {
     @DisplayName("history remembers successful endpoints once, newest first, and a new page asks for the key")
     void keepsOnlyTheAddressesAcrossPages() {
         assertThat(page.answerTo("""
-                open-window/browser none
                 first-address: "wss://coding-one.tailnet.ts.net/workbench/"
                 second-address: "ws://localhost:8080/"
                 key: copy "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

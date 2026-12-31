@@ -43,24 +43,23 @@ use-server-folder: func [/local folder] [
 
 browse-service-folders: func [/for-new /local action heading] [
     if workbench/dialog [exit]
-    if owner-link/lost? [tell-status "Connect to a service first." exit]
+    if owner-link/lost? [tell-notice "Connect to a service first." exit]
     service-folders/for-new?: true? for-new
     action: either for-new ["Choose folder"] ["Open"]
     heading: either for-new ["Choose the new app's folder"] ["Open an app"]
-    workbench/dialog: view/no-wait/options compose/deep [
-        group 1 [
-            label "Folder on the service machine"
-            group [
-                server-folder: field options [size: 420x38] do [list-service-folders]
-                button "List folders" do [list-service-folders]
-            ]
-            server-folders: file-list do [choose-server-folder value]
-            group [
-                use-folder: button (action) do [use-server-folder]
-                toggle "Cancel" do [close-dialog]
-            ]
+    workbench/dialog: view-dialog heading compose/deep [
+        title (heading)
+        text "Folder on the service machine"
+        group 2 [
+            server-folder: short-field options [size: 340x40] do [list-service-folders]
+            outline-button "List folders" do [list-service-folders]
         ]
-    ] compose [title: (heading)]
+        server-folders: folder-list do [choose-server-folder value]
+        group [
+            use-folder: button (action) do [use-server-folder]
+            outline-button "Cancel" do [close-dialog]
+        ]
+    ]
     set-face in-dialog 'server-folder form any [workbench/folder %/]
     list-service-folders
 ]

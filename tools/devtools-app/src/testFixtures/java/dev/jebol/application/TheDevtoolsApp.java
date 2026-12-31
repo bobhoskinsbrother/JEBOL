@@ -59,11 +59,7 @@ final class TheDevtoolsApp {
                         .withNetwork(AnInterpreter.socket()),
                 OutputPort.discard(),
                 everything);
-        TheDevtoolsApp app = new TheDevtoolsApp(interpreter);
-        app.answerTo("""
-                asked-of-user: copy []
-                """);
-        return app;
+        return new TheDevtoolsApp(interpreter);
     }
 
     private static void copyScripts(Path folder) {
@@ -86,16 +82,36 @@ final class TheDevtoolsApp {
     }
 
     TheDevtoolsApp openWindow(String tools) {
+        load("service.reb");
+        return openWindowOnItsService(tools, false);
+    }
+
+    TheDevtoolsApp openWindowAgain() {
+        answerTo("unview workbench/window  service/disconnect window-client");
+        return openWindowOnItsService("none", true);
+    }
+
+    private TheDevtoolsApp openWindowOnItsService(String tools, boolean reopen) {
         load("window.reb");
         answerTo("""
-                tell-user: func [text [string!]] [append asked-of-user text]
-                open-window %s
-                """.formatted(tools));
+                owner-link/lost?: false
+                window-client: service/connect "Window" 'all func [message] [append/only owner-link/heard message]
+                owner-link/send: func [request] [
+                    service/take-message window-client messages/write-message request
+                    true
+                ]
+                settle: does [owner-link/deliver :receive-message]
+                workbench/reopen-recent?: %s
+                open-window %s none
+                commands/tools: workbench/tools
+                settle
+                """.formatted(reopen, tools));
         return this;
     }
 
     void waitUntil(String condition) {
-        answerTo("until [take-turn  true? all [" + condition + "]]");
+        answerTo("until [take-turn  if value? 'window-client [commands/poll  service/watch-files]  true? all ["
+                + condition + "]]");
     }
 
     String answerTo(String source) {

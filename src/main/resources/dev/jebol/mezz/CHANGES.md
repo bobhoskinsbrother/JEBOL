@@ -297,7 +297,16 @@ differs from Rebol's:
     SCROLL-LINE handler); a group whose layout named no column count wraps what
     does not fit onto further rows (WRAPS?, WRAP-GRID, RECOLLECT-SIZES,
     GUIE/WRAPPED, called from RESIZE-PANEL and the WINDOW style's ON-RESIZE);
-    COLLECT-SIZES sums its column widths from the head.
+    COLLECT-SIZES sums its column widths from the head. A window given a new
+    size first puts every wrapped group back in one row (UNWRAP-PANELS), and a
+    panel's natural size is that of the faces in it, not the size it was last
+    laid out at (NATURAL-SIZE?, NATURAL-WIDTH?), so panels that stacked in a
+    narrow window are beside each other again in a wide one. SCROLLER's
+    ON-RESIZE no longer writes the size it was given into its SIZE facet, which
+    made a list that had once been tall as tall by nature; FACE-AXIS? reads the
+    size a face is laid out at instead.
+  - **Texts:** the TEXT style gains an ON-SET, so SET-FACE changes what a text,
+    a title or a label shows; 2010's kept the value and drew the old text.
   - **Gestures:** TOUCH-SELECTION, JEBOL's own, takes a finger's long press in
     a face that edits text before the GUI's handlers do, selects the word and
     adds handles and a menu to the window; a scroll event while a finger is

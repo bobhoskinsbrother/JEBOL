@@ -47,12 +47,15 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         String tools = System.getProperty("jebol.devtoolsJar");
         app = TheDevtoolsApp.copiedIntoOnTheWholeMachine(scratch).openWindow("to-rebol-file {" + tools + "}");
         app.answerTo("""
-                workbench/java: dirize to-rebol-file {%s}
-                start-new clean-path %%counter/ "Counter" "dev.jebol.counter" ["--desktop"]
+                commands/java: dirize to-rebol-file {%s}
+                is-app-stopped: does [get in get in app-files/opened-at workbench/folder 'debug 'is-stopped]
+                set-face face-of 'new-place to-local-file clean-path %%counter/
+                set-face face-of 'new-title "Counter"
+                press 'make-it
                 """.formatted(System.getProperty("java.home")));
         app.waitUntil("empty? workbench/pending");
         assertThat(app.answerTo("workbench/folder"))
-                .as(() -> app.answerTo("reduce [asked-of-user workbench/printed workbench/tools workbench/java]"))
+                .as(() -> app.answerTo("reduce [get-face face-of 'notice workbench/printed commands/tools commands/java]"))
                 .isEqualTo(app.answerTo("""
                         dirize to-real-file %counter/
                         """));
@@ -86,8 +89,8 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
 
     private void runToLineSix() throws IOException {
         save(COUNTER);
-        app.answerTo("watch-files  click-line 6  press 'run");
-        app.waitUntil("debugger/is-stopped  not empty? workbench/values  workbench/values/1/is-open");
+        app.answerTo("service/watch-files  settle  click-line 6  press 'run");
+        app.waitUntil("workbench/paused  not empty? workbench/values  workbench/values/1/is-open");
     }
 
     private String valueOf(String name) {
@@ -388,7 +391,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
                 print "ready to add"
                 forever [wait 0.1]
                 """);
-        app.answerTo("watch-files  press 'run");
+        app.answerTo("service/watch-files  settle  press 'run");
         app.waitUntil("find mold workbench/printed {ready to add}");
         app.answerTo("""
                 answers: copy []
@@ -406,7 +409,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         assertThat(app.answerTo("answers/1/2")).as(() -> app.answerTo("mold copy/part answers/1 4")).isEqualTo("succeeded");
         assertThat(app.answerTo("answers/1/4")).contains("My notes", "button name add-note text \"Add\"");
         assertThat(app.answerTo("copy/part answers/1/6 8")).isEqualTo("#{89504E470D0A1A0A}");
-        app.waitUntil("not debugger/is-stopped");
+        app.waitUntil("not is-app-stopped");
     }
 
     @Test
@@ -421,7 +424,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
                 forever [wait 0.1]
                 """;
         save(source);
-        app.answerTo("watch-files  press 'run");
+        app.answerTo("service/watch-files  settle  press 'run");
         app.waitUntil("find mold workbench/printed {ready for clicks}");
         app.answerTo("""
                 answers: copy []
@@ -499,7 +502,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
                 """);
         app.waitUntil("""
                 empty? workbench/pending
-                debugger/is-stopped
+                workbench/paused
                 workbench/line = 9
                 """);
         assertThat(app.answerTo("workbench/breakpoints")).isEqualTo("[]");
@@ -513,7 +516,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
 
         app.answerTo("press 'over");
 
-        app.waitUntil("debugger/is-stopped  workbench/line = 8");
+        app.waitUntil("workbench/paused  workbench/line = 8");
     }
 
     @Test
@@ -523,7 +526,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
 
         save(COUNTER.replace("n * 10", "n * 1000"));
 
-        app.waitUntil("find mold workbench/printed {adding 1000}  debugger/is-stopped  "
+        app.waitUntil("find mold workbench/printed {adding 1000}  workbench/paused  "
                 + "find workbench/source/8 {1000}  not empty? workbench/values  workbench/values/1/is-open");
         assertThat(valueOf("amount")).isEqualTo("\"1000\"");
         assertThat(app.answerTo("workbench/line")).isEqualTo("6");
@@ -537,7 +540,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         ProcessHandle command = ProcessHandle.of(started).orElseThrow();
         ProcessHandle running = command.children().findFirst().orElseThrow();
 
-        app.answerTo("press 'stop");
+        app.answerTo("press 'stop  settle");
 
         command.onExit().join();
         running.onExit().join();
@@ -562,15 +565,12 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
             }
         }
         assertThat(serviceConnection()).isRegularFile();
-        app.answerTo("unview workbench/window  service/disconnect workbench/client");
+        app.answerTo("unview workbench/window  service/disconnect window-client");
         app = TheDevtoolsApp.copiedIntoOnTheWholeMachine(Files.createDirectory(scratch.resolve("shared window")));
         app.answerTo("system/options/data: dirize to-rebol-file {" + serviceData().resolve("dev.jebol.devtools") + "}");
         app.load("window.reb");
-        assertThat(app.answerTo("""
-                do %owner-link.reb
-                owner-link/connect
-                """)).isEqualTo("#(true)");
-        app.answerTo("open-window/through none dirize to-rebol-file {" + scratch.resolve("counter") + "}");
+        assertThat(app.answerTo("owner-link/connect")).isEqualTo("#(true)");
+        app.answerTo("open-window none dirize to-rebol-file {" + scratch.resolve("counter") + "}");
         app.waitUntil("workbench/folder  not workbench/opening?  workbench/file = %main.reb");
     }
 
@@ -604,23 +604,23 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         try (AnLlmsProgram asking = new AnLlmsProgram(llm.getOutputStream(), llm.getInputStream())) {
             asking.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
             assertThat(asking.use("run_app", Message.empty().with("wait", 0))).contains("already running");
-            app.waitUntil("find mold sharing/work {LLM: works on this app}");
+            app.waitUntil("find mold workbench/ai-work {LLM: works on this app}");
 
             assertThat(asking.use("evaluate", Message.empty().with("code", "total + 1").with("in", "app")))
                     .contains("61");
-            app.answerTo("press 'ai-tab");
-            app.waitUntil("find mold sharing/work {LLM: runs code: total + 1}");
+            app.answerTo("show-workbench-page 'ai");
+            app.waitUntil("find mold workbench/ai-work {LLM: runs code: total + 1}");
             assertThat(app.answerTo("workbench/page")).isEqualTo("ai");
 
             assertThat(asking.use("set_breakpoint", Message.empty().with("file", "main.reb").with("line", 6)))
                     .contains("main.reb", "6");
             app.answerTo("send-request [restart-app]");
-            app.waitUntil("workbench/page = 'code  debugger/is-stopped  not empty? workbench/values");
+            app.waitUntil("workbench/page = 'code  workbench/paused  not empty? workbench/values  workbench/values/1/is-open");
             assertThat(app.answerTo("get-face face-of 'status")).contains("Paused at main.reb:6");
             assertThat(valueOf("amount")).isEqualTo("\"10\"");
             asking.use("clear_breakpoints");
             asking.use("resume", Message.empty().with("how", "on").with("wait", 0));
-            app.waitUntil("workbench/running?  not debugger/is-stopped");
+            app.waitUntil("workbench/running?  not workbench/paused");
         } finally {
             if (!llm.waitFor(10, TimeUnit.SECONDS)) {
                 llm.destroyForcibly().waitFor();
@@ -637,10 +637,10 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         connectWindowToService();
         Process opened = startDevtools("run", "--screen=window", "--debug-port", "0");
         try {
-            app.waitUntil("debugger/connection  find mold workbench/printed {adding 1}");
+            app.waitUntil("workbench/running?  find mold workbench/printed {adding 1}");
             assertThat(app.answerTo("get-face face-of 'status")).contains("Running");
             app.answerTo("click-line 6");
-            app.waitUntil("debugger/is-stopped  not empty? workbench/values  workbench/values/1/is-open");
+            app.waitUntil("workbench/paused  not empty? workbench/values  workbench/values/1/is-open");
             assertThat(valueOf("amount")).isEqualTo("\"1\"");
 
             app.answerTo("press 'stop");
@@ -657,49 +657,17 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @Test
-    @DisplayName("the tests run in the app that is open, and are listed without passing for work of the LLM's")
-    void theTestsAreListed() throws IOException {
-        save(COUNTER);
-        Files.createDirectories(scratch.resolve("counter/tests"));
-        Files.writeString(scratch.resolve("counter/tests/first.reb"), """
-                Rebol [title: "Tests"]
-                test "it adds up" [expect [total = 60]]
-                test "it adds more" [
-                    expect [total < 60]
-                ]
-                """);
-        app.answerTo("watch-files  press 'run");
-        app.waitUntil("find mold workbench/printed {total 60}");
-
-        app.answerTo("do-face face-of 'on-tests  press 'run-tests");
-        app.waitUntil("not testing/running?");
-
-        assertThat(app.answerTo("get-facet first select face-of 'test-list 'faces 'contents"))
-                .contains("1 passed, 1 failed", "tests/first.reb  it adds up", "tests/first.reb:4  it adds more");
-        assertThat(app.answerTo("is-chosen 'on-tests")).isEqualTo("#(true)");
-        assertThat(app.answerTo("workbench/running?")).isEqualTo("#(true)");
-        app.answerTo("""
-                repeat at length? testing/outcomes [
-                    unless testing/outcomes/:at/passed [choose-test at + 1]
-                ]
-                """);
-        assertThat(app.answerTo("reduce [workbench/file workbench/line]")).isEqualTo("[%tests/first.reb 4]");
-    }
-
-    @Test
     @DisplayName("allowing AI writes the app's settings and the file that connects an LLM, and nothing starts again")
     void allowingAiConnectsAnLlm() throws IOException {
         save(COUNTER);
         app.answerTo("press 'run");
         app.waitUntil("find mold workbench/printed {total 60}");
 
-        app.answerTo("set-face face-of 'let-code false  set-face face-of 'let-llm true  press 'let-llm");
-        app.waitUntil("not ai-command/is-running");
+        app.answerTo("set-face face-of 'let-code false  press 'allow-ai");
+        app.waitUntil("workbench/ai-enabled?  find mold workbench/ai-work {AI is on for this app}");
 
         assertThat(scratch.resolve("counter/.jebol/ai.json")).content().contains("true", "debug").doesNotContain("code");
         assertThat(scratch.resolve("counter/.mcp.json")).content().contains("jebol-devtools", "mcp");
-        assertThat(app.answerTo("mold sharing/work")).contains("AI is on for this app");
-        app.answerTo("watch-ai-settings");
         assertThat(app.answerTo("list-abilities")).doesNotContain("code");
         assertThat(app.answerTo("printed: mold workbench/printed  equal? find printed {total 60} "
                 + "find/last printed {total 60}")).isEqualTo("#(true)");

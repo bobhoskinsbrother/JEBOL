@@ -51,9 +51,40 @@ unless select system/options 'app-user [
             all [string? text trim copy text]
         ]
 
-        rows-of-face: func [face /local rows] [
+        text-of-row: func ["A row as text: one of source is a block of kinds and texts" row] [
+            either block? row [
+                rejoin collect [keep "" foreach part row [if string? part [keep part]]]
+            ] [form row]
+        ]
+
+        rows-of-face: func ["The rows of a list, from the part of it that holds them" face /local rows] [
             rows: get-facet face 'contents
-            all [face/style = 'text-list-box block? rows rows]
+            all [
+                block? rows
+                select face/facets 'row-size
+                collect [foreach row rows [keep text-of-row row]]
+            ]
+        ]
+
+        tabs-of-face: func ["Where each tab of a tab bar starts and ends" face] [
+            all [select face/facets 'texts select face/facets 'places]
+        ]
+
+        choices-of-face: func ["What a list, a tab bar or a drop-down offers" face /local texts] [
+            texts: select face/facets 'texts
+            any [
+                rows-of-face face
+                all [block? texts collect [foreach text texts [keep form text]]]
+            ]
+        ]
+
+        open-menu: func ["The menu of the drop-down that is open, or none" /local controls] [
+            all [
+                value? 'guie
+                controls: select guie 'controls
+                controls/menu/face
+                controls/menu
+            ]
         ]
 
         value-of-face: func [face /local value] [
@@ -69,12 +100,16 @@ unless select system/options 'app-user [
             ]
         ]
 
-        inner-styles: [text-list-box text-box scroller]
+        toggles: [check radio switch]
+
+        holds-content: func ["Whether a face is the part of a list or an area that has its rows or its text" face] [
+            true? any [face/style = 'text-box rows-of-face face]
+        ]
 
         inner-of: func ["The part of a list or an area that holds its rows or its text" face /local found] [
             found: face
             foreach part any [select face 'faces []] [
-                if find [text-list-box text-box] part/style [found: part]
+                if holds-content part [found: part]
             ]
             found
         ]
@@ -85,10 +120,14 @@ unless select system/options 'app-user [
                 'name set part word! (append line ajoin [" " part])
                 | 'text set part string! (append line ajoin [" " mold part])
                 | 'value set part string! (
-                    append line switch/default face/1 [
-                        check radio [ajoin [", " part]]
-                        text-list [ajoin [" of " part]]
-                    ] [ajoin [", at " part]]
+                    append line ajoin [
+                        case [
+                            find toggles face/1 [", "]
+                            find/match part "[" [" of "]
+                            true [", at "]
+                        ]
+                        part
+                    ]
                 )
                 | 'chosen set part string! (append line ajoin [", with " mold part " chosen"])
                 | 'focused (append line ", which has the keys")
@@ -118,11 +157,11 @@ unless select system/options 'app-user [
 
         face-data: func [face at size /local inner words rows value name row toggle] [
             name: select face 'name
-            toggle: find [check radio] face/style
-            if all [find inner-styles face/style not name] [return none]
+            toggle: find toggles face/style
+            if all [not name any [face/style = 'scroller holds-content face]] [return none]
             inner: inner-of face
-            words: words-of-face inner
-            rows: rows-of-face inner
+            rows: choices-of-face inner
+            words: unless rows [words-of-face inner]
             value: value-of-face inner
             unless any [name words rows toggle not none? :value] [return none]
             row: reduce [face/style]
@@ -130,7 +169,7 @@ unless select system/options 'app-user [
             if words [repend row ['text words]]
             case [
                 rows [
-                    repend row ['value mold/flat new-line/all copy rows false]
+                    repend row ['value mold/flat new-line/all rows false]
                     if all [integer? :value pick rows value] [repend row ['chosen form pick rows value]]
                 ]
                 toggle [repend row ['value either true? select face/state 'value ["on"] ["off"]]]
@@ -181,12 +220,16 @@ unless select system/options 'app-user [
             "The window, the place in it and the size of what has a name or words"
             what [word! lit-word! string!] /local row
         ] [
+            if all [string? what row: find-in-menu what] [return row]
             foreach window reverse copy list-windows [
                 foreach each list-faces window 0x0 copy [] [
                     if any [
                         all [any-word? what (to word! what) = select each/1 'name]
                         all [string? what what = words-of-face each/1]
                     ] [return reduce [window each/2 each/3 each/1]]
+                    if all [string? what row: find-tab each/1 what] [
+                        return reduce [window each/2 + as-pair row/1 0 as-pair row/2 - row/1 each/3/y each/1]
+                    ]
                     if all [string? what rows-of-face each/1 row: find rows-of-face each/1 what] [
                         return reduce [
                             window
@@ -198,6 +241,23 @@ unless select system/options 'app-user [
                 ]
             ]
             none
+        ]
+
+        find-tab: func ["Where the tab with these words starts and ends" face what [string!] /local at] [
+            all [
+                tabs-of-face face
+                at: find choices-of-face face what
+                pick tabs-of-face face index? at
+            ]
+        ]
+
+        find-in-menu: func ["The row of an open drop-down with these words" what [string!] /local menu at size] [
+            all [
+                menu: open-menu
+                at: find choices-of-face menu/face what
+                size: as-pair menu/gob/size/x menu/row-high
+                reduce [menu/window (menu/row-middle index? at) - (size / 2) size menu/face]
+            ]
         ]
 
         sub-gob-offset: func [face row-top /local rows] [

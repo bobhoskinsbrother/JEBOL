@@ -1,73 +1,19 @@
-Rebol [title: "Code and debugging in the service-backed workbench"]
+Rebol [title: "The workbench's paused app: its calls, variables and breakpoints"]
 
 debugger-shortcuts: [f5 resume f10 step-over f11 step-into f9 step-out f8 run-to-line]
 
-lay-out-workbench-code: does [
-    [
-        group 1 [
-            code-changes: group 1 [
-                group [] options [size: 0x0 min-size: 0x0 max-size: 0x0]
-            ] options [size: 160x44 min-size: 0x0 max-size: 160x44]
-            code-content: group 1 [
-                group 1 [
-                    group [
-                        hand-off-source: toggle "Open in my editor" do [
-                            set-face face false hand-off-file workbench/file workbench/line
-                        ]
-                        pause: toggle "Pause" do [set-face face false ask-to-pause]
-                        again: toggle "Restart" do [set-face face false send-command [restart-app]]
-                        edit-breakpoint: toggle "Breakpoint..." do [set-face face false open-breakpoint-editor]
-                        every-error: check "Stop at every error" do [choose-errors]
-                    ]
-                    group 2 [
-                        group 2 [
-                            files: code-file-list do [choose-file value]
-                            source: code-source-list do [if value [click-line value]]
-                        ]
-                        pause-tools: group 1 [group []]
-                    ]
-                ]
-            ]
-            text "Output"
-            output: output-list
-        ]
+show-run-tools: does [
+    show-only 'run-tools case [
+        workbench/paused [[go over into out run-to again edit-breakpoint fold-paused]]
+        workbench/running? [[pause again edit-breakpoint every-error]]
+        true [[edit-breakpoint every-error]]
     ]
-]
-
-lay-out-paused-tools: func [/local step-size] [
-    step-size: [size: 42x38 min-size: 42x38 max-size: 42x38]
-    compose/deep [
-        group 1 [
-            group [
-                go: toggle "▶" options [(step-size)] do [set-face face false go-on 'resume]
-                over: toggle "↷" options [(step-size)] do [set-face face false go-on 'step-over]
-                into: toggle "↓" options [(step-size)] do [set-face face false go-on 'step-into]
-                out: toggle "↑" options [(step-size)] do [set-face face false go-on 'step-out]
-                run-to: toggle "⇥" options [(step-size)] do [set-face face false run-to-chosen-line]
-            ]
-            label "Calls" options [size: 225x27 max-size: 225x27]
-            calls: paused-list do [if value [choose-call value]]
-            label "Variables" options [size: 225x27 max-size: 225x27]
-            values: paused-list do [choose-value value]
-            group [
-                new-value: field options [size: 125x38]
-                change: toggle "Change" do [set-face face false change-value]
-            ]
-            group [
-                source-typed: field options [size: 125x38] do [evaluate-typed]
-                evaluate: toggle "Evaluate" do [set-face face false evaluate-typed]
-            ]
-        ]
-    ]
-]
-
-show-pause-tools: func [paused?] [
-    mount-workbench-panel 'pause-tools either paused? [workbench/parts/paused-tools] [workbench/parts/no-pause-tools]
+    show-code-rails
     keep-debugger-shortcuts
 ]
 
 keep-debugger-shortcuts: func [/local capture?] [
-    capture?: true? all [workbench/is-open workbench/page = 'code workbench/paused debugger/is-stopped]
+    capture?: true? all [workbench/is-open workbench/page = 'code workbench/paused]
     if capture? <> workbench/debugger-shortcuts? [
         capture-function-keys either capture? [extract debugger-shortcuts 2] [[]]
         workbench/debugger-shortcuts?: capture?
@@ -93,39 +39,164 @@ use-debugger-shortcut: func [event [event!] /local action] [
     true
 ]
 
-show-workbench-pause: closure [message [block!] /local file line reason] [
+go-on: func [action [word!]] [if workbench/paused [send-request reduce [action]]]
+
+ask-to-pause: does [if workbench/attached? [send-request [pause]]]
+
+run-to-chosen-line: does [
+    if all [workbench/paused workbench/file workbench/line] [
+        send-request reduce ['run-to-line workbench/file workbench/line]
+    ]
+]
+
+show-pause: closure [message [block!] /local reason] [
     show-code-files
     show-workbench-page 'code
-    show-pause-tools true
-    sharing/held-since: none
-    sharing/is-pause-wanted: false
-    sharing/is-stop-shown: true
-    either file? message/3 [
-        file: message/3
-        line: message/4
-        tell-status ajoin ["Paused at " file ":" line]
-        either file = workbench/file [
-            workbench/line: line
-            show-source
-        ] [show-file/at file line]
-    ] [tell-status "Paused"]
     reason: find message 'reason
-    if all [reason reason/2 = 'error string? reason/3] [say-line reason/3]
+    either file? message/3 [
+        tell-state ajoin ["Paused at " message/3 ":" message/4] 'busy
+        either all [message/3 = workbench/file not empty? workbench/source] [
+            workbench/line: message/4
+            show-source
+        ] [show-file/at message/3 message/4]
+    ] [tell-state "Paused" 'busy]
+    if all [reason reason/2 = 'error string? reason/3] [
+        tell-notice reason/3
+        say-line reason/3
+    ]
     send-request/then [list-calls] func [answer] [
         if same? message workbench/paused [show-calls answer/1]
     ]
 ]
 
-run-to-chosen-line: does [
-    if all [debugger/is-stopped workbench/file workbench/line] [
-        send-request reduce ['run-to-line workbench/file workbench/line]
+forget-stop: does [
+    workbench/line: workbench/call: workbench/value: none
+    clear workbench/calls
+    clear workbench/values
+    show-list 'calls copy []
+    show-list 'values copy []
+    show-run-controls
+    show-source
+]
+
+show-calls: func [frames [block!]] [
+    workbench/calls: frames
+    show-list 'calls collect [
+        foreach frame frames [
+            keep/only reduce ['plain frame/2 'faint ajoin ["  " frame/3 ":" frame/4]]
+        ]
+    ]
+    unless empty? frames [choose-call 1]
+]
+
+choose-call: func [number [integer!] /local frame] [
+    unless frame: pick workbench/calls number [exit]
+    workbench/call: frame/1
+    choose-row 'calls number
+    unless empty? frame/3 [
+        either frame/3 <> workbench/file [show-file/at frame/3 frame/4] [
+            workbench/line: frame/4
+            show-source
+        ]
+    ]
+    show-values frame/1
+]
+
+find-call: func [id [integer!] /local at] [
+    at: workbench/calls
+    while [not tail? at] [
+        if at/1/1 = id [return at]
+        at: next at
+    ]
+    head at
+]
+
+show-values: closure [frame [integer!] /local pause] [
+    clear workbench/values
+    workbench/value: none
+    pause: workbench/paused
+    send-request/then reduce ['list-variables frame 'with-references] func [answer /local row] [
+        unless all [frame = workbench/call same? pause workbench/paused] [exit]
+        foreach scope answer/1 [
+            row: make-value-row 0 none scope/1 none scope/3
+            row/contents: scope/2
+            append/only workbench/values row
+        ]
+        draw-values
+        unless empty? workbench/values [open-value 1]
+    ]
+]
+
+make-value-row: func [depth [integer!] holder [integer! none!] name [string!] value [string! none!] parts [integer!]] [
+    make map! reduce ['depth depth 'holder holder 'name name 'value value 'parts parts 'is-open false]
+]
+
+draw-values: does [
+    show-list 'values collect [
+        foreach row workbench/values [
+            keep/only append reduce [
+                'faint append append/dup copy "" "  " row/depth case [
+                    row/parts = 0 ["  "]
+                    row/is-open ["- "]
+                    true ["+ "]
+                ]
+                'definition row/name
+            ] either row/value [
+                append copy ['plain ": "] first colour-source reduce [replace/all copy row/value #"^/" #" "]
+            ] [[]]
+        ]
+    ]
+    if workbench/value [choose-row 'values workbench/value]
+]
+
+show-parts: func [row parts /local at] [
+    unless at: find/only workbench/values row [exit]
+    row/is-open: true
+    at: next at
+    foreach part parts [
+        at: insert/only at make-value-row row/depth + 1 row/parts part/1 part/2 any [part/3 0]
+    ]
+    draw-values
+]
+
+open-value: closure [number [integer!] /local row] [
+    row: workbench/values/:number
+    either row/is-open [
+        close-value number
+        draw-values
+    ] [
+        either row/contents [show-parts row row/contents] [
+            send-request/then reduce ['inspect-value row/parts] func [answer] [show-parts row answer/4]
+        ]
+    ]
+]
+
+close-value: func [number [integer!] /local row at] [
+    row: workbench/values/:number
+    row/is-open: false
+    at: skip workbench/values number
+    while [all [not tail? at at/1/depth > row/depth]] [remove at]
+]
+
+choose-value: func [number [integer! none!] /local row] [
+    unless row: all [number pick workbench/values number] [exit]
+    workbench/value: number
+    set-face face-of 'new-value any [row/value ""]
+    if row/parts > 0 [open-value number]
+]
+
+change-value: func [/local row] [
+    unless row: all [workbench/value pick workbench/values workbench/value] [exit]
+    unless row/holder [exit]
+    send-request/then reduce ['set-variable row/holder row/name get-face face-of 'new-value] func [answer] [
+        if workbench/call [choose-call index? find-call workbench/call]
     ]
 ]
 
 open-breakpoint-editor: func [/local file line point options heading] [
     if workbench/dialog [exit]
     unless all [workbench/file workbench/line positive? workbench/line] [
-        tell-status "Select a line first."
+        tell-notice "Select a line first."
         exit
     ]
     file: workbench/file
@@ -133,20 +204,18 @@ open-breakpoint-editor: func [/local file line point options heading] [
     point: breakpoint-at line
     options: either point [skip point 3] [[]]
     heading: ajoin ["Breakpoint at " file ":" line]
-    workbench/dialog: view/no-wait/options [
-        group 1 [
-            breakpoint-heading: info "" options [size: 400x40]
-            label "Stop only if"
-            breakpoint-condition: field options [size: 400x40]
-            label "Or print"
-            breakpoint-message: field options [size: 400x40]
-            breakpoint-status: info "" options [size: 400x40]
-            group [
-                save-breakpoint: button "Set breakpoint" do [save-breakpoint-editor]
-                toggle "Cancel" do [close-dialog]
-            ]
+    workbench/dialog: view-dialog "Breakpoint" [
+        breakpoint-heading: title ""
+        text "Stop only if"
+        breakpoint-condition: short-field options [size: 400x40]
+        text "Or print"
+        breakpoint-message: short-field options [size: 400x40]
+        breakpoint-status: text "" options [size: 400x20]
+        group [
+            save-breakpoint: button "Set breakpoint" do [save-breakpoint-editor]
+            outline-button "Cancel" do [close-dialog]
         ]
-    ] [title: "Breakpoint"]
+    ]
     workbench/breakpoint-editor: make map! reduce [
         'folder workbench/folder 'file file 'line line 'window workbench/dialog 'request none
     ]
@@ -163,6 +232,13 @@ active-breakpoint-editor: func [/local editor] [
         strict-equal? editor/folder workbench/folder
         editor
     ]
+]
+
+line-breakpoint-request: func [file line condition message /local request] [
+    request: reduce ['set-breakpoint file line]
+    unless empty? condition [append request reduce ['condition condition]]
+    unless empty? message [append request reduce ['message message]]
+    request
 ]
 
 save-breakpoint-editor: closure [/local editor request window] [
@@ -185,15 +261,4 @@ show-breakpoint-refusal: func [number reason /local editor] [
     unless all [editor: active-breakpoint-editor number = editor/request] [return false]
     set-face in-dialog 'breakpoint-status reason
     true
-]
-
-hand-off-file: func [path [file! none!] line [integer! none!] /local request] [
-    unless all [workbench/folder path] [exit]
-    either workbench/browser? [
-        copy-workbench-text form join workbench/folder path
-    ] [
-        request: reduce ['open-in-editor path]
-        if all [line positive? line] [append request line]
-        send-request request
-    ]
 ]

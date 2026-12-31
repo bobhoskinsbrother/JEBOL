@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -998,6 +999,71 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             assertThat(answerTo(interpreter, """
                     a: face-named w 'a  c: face-named w 'c
                     c/gob/offset/y = a/gob/offset/y""")).isEqualTo(TRUE);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"material", "r3-2010"})
+        @DisplayName("panels that wrapped in a narrow window are side by side again, and as high as they were, once it is wide")
+        void panelsComeBackBesideEachOther(String look) {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    w: view/no-wait [look %s group [
+                        a: panel [button {One} group [button {Two} button {Three}]]
+                        b: panel [button {Four} button {Five}]
+                    ]]
+                    natural: w/size
+                    a: face-named w 'a  b: face-named w 'b
+                    make-wide: func [size] [w/size: size  do-style w/data 'on-resize size]
+                    is-beside: does [b/gob/offset/y = a/gob/offset/y]""".formatted(look));
+
+            assertThat(answerTo(interpreter, """
+                    make-wide as-pair natural/x * 0.6 700
+                    narrow: is-beside
+                    make-wide 1200x700
+                    wide: is-beside
+                    make-wide natural
+                    reduce [narrow wide is-beside w/1/size/y = natural/y]"""))
+                    .isEqualTo("[#(false) #(true) #(true) #(true)]");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"material", "r3-2010"})
+        @DisplayName("a list made taller by a window is no taller by nature: a face hidden and shown again finds the room it had")
+        void aListKeepsItsNaturalHeight(String look) {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+
+            assertThat(answerTo(interpreter, """
+                    w: view/no-wait [look %s group 1 [text-list ["One" "Two"] button "Three"]]
+                    natural: w/size/y
+                    make-tall: func [size] [w/size: size  do-style w/data 'on-resize size]
+                    make-tall as-pair w/size/x 700
+                    recollect-sizes w/1/data
+                    tall: natural-height? w/1/data
+                    make-tall as-pair w/size/x natural
+                    reduce [natural < 700  tall = natural  w/1/size/y = natural]""".formatted(look)))
+                    .isEqualTo("[#(true) #(true) #(true)]");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"material", "r3-2010"})
+        @DisplayName("a scroller laid out wide is moved by a drag across, and one laid out tall by a drag down")
+        void aScrollerMovesAlongItsLongerSide(String look) {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+
+            assertThat(answerTo(interpreter, """
+                    w: view/no-wait [look %s group 1 [
+                        wide: scroller
+                        rows: text-list ["One" "Two"]
+                    ]]
+                    wide: face-named w 'wide
+                    tall: second select face-named w 'rows 'faces
+                    drag: func [face moved] [
+                        set-face face 0%%
+                        do-style face 'on-drag make object! [base: 0%% delta: moved]
+                        positive? get-face face
+                    ]
+                    reduce [drag wide 60x0  drag wide 0x60  drag tall 0x60  drag tall 60x0]""".formatted(look)))
+                    .isEqualTo("[#(true) #(false) #(true) #(false)]");
         }
 
         @Test

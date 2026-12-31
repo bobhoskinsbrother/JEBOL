@@ -4,7 +4,6 @@ import 'json
 
 debugger: make object! [
     app: none
-    in-view?: false
     error-filter: 'uncaught
     connection: none
     listen-port: none
@@ -26,10 +25,6 @@ debugger: make object! [
     heard: make binary! 4096
     breakpoints: copy []
 
-    when-stopped: func [reason text] []
-    when-going-on: does []
-    when-lost: does []
-    when-refused: func [why] []
     when-breakpoint-moved: func [id stands line /local at] [
         if id [
             at: breakpoints
@@ -42,9 +37,6 @@ debugger: make object! [
         ]
         if app [publish-breakpoints]
     ]
-    when-ready: does []
-    when-printed: func [text] []
-    when-worked: func [by text] []
 
     belongs-to-app: func [path] [
         all [
@@ -193,7 +185,6 @@ debugger: make object! [
                 if connection [
                     lose
                     if app [commands/lost-run app]
-                    if in-view? [when-lost]
                 ]
             ]
         ]
@@ -239,9 +230,7 @@ debugger: make object! [
                     if :action [action message/body]
                 ] [
                     if all [destination destination/3 = message/request_seq] [restore-breakpoints]
-                    either select outstanding message/request_seq [
-                        reply message/request_seq any [message/message "The debugger refused."]
-                    ] [if in-view? [when-refused message/message]]
+                    reply message/request_seq any [message/message "The debugger refused."]
                 ]
             ]
             "event" [hear-event message/event message/body]
@@ -255,7 +244,6 @@ debugger: make object! [
                 apply-filter
                 send "configurationDone" make map! []
                 send/then "checkFiles" make map! [] func [body] [if app [statuses/checked app body]]
-                if in-view? [when-ready]
             ]
             "runWaits" [if app [app/waits?: true]]
             "runEnded" [
@@ -283,16 +271,15 @@ debugger: make object! [
                 calls: none
                 stop-number: stop-number + 1
                 if all [window-read app-windows/at-stop window-read body/reason] [exit]
-                either all [app app/run-options] [
+                if all [app app/run-options] [
                     app/waits?: false
                     report-stop stop-number body/reason select body 'text
-                ] [if in-view? [when-stopped body/reason select body 'text]]
+                ]
             ]
             "continued" [go-past-stop]
             "output" [
                 if evaluation [append evaluation/output body/output]
                 if all [app not evaluation] [commands/debug-output app body/output]
-                if in-view? [when-printed body/output]
             ]
             "workNoted" [
                 if app [service/notify-clients app reduce ['action-performed 'by body/by 'description body/text]]
@@ -357,7 +344,6 @@ debugger: make object! [
         if all [app app/run-options app/state/1 = 'paused] [
             commands/set-state app commands/run-state app/run-options 'running
         ]
-        if in-view? [when-going-on]
     ]
 
     greet: does [
@@ -511,8 +497,6 @@ debugger: make object! [
     ]
 
     pause: does [send "pause" make map! [threadId 1]]
-    start-again: does [send "restart" make map! []]
-    let-go: does [send "disconnect" make map! []]
 
     ask-calls: closure [action [any-function!]] [
         send/then "stackTrace" make map! [threadId 1] func [body] [action body/stackFrames]
