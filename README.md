@@ -5,12 +5,46 @@
 </picture>
 </h1>
 
-**REBOL 3 on the JVM.** JEBOL is a port of [Oldes' Rebol3](https://github.com/Oldes/Rebol3),
-version 3.22.5, to Java. It runs REBOL scripts from the command line, inside a Java
-program, and as apps on Linux, macOS, Windows, Android and the web. iOS is
-experimental.
+**A small language and light tools for building apps with an LLM, on any platform.**
 
-**[Read the guide at jebol.dev](https://jebol.dev/index.html)**
+You say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it,
+while you watch the app change. The same scripts run on Linux, macOS, Windows, Android
+and the web. iOS is experimental.
+
+This is a whole app, with its window:
+
+```rebol
+REBOL [title: "Counter"]
+
+count: 0
+view [
+    shown: text "Nobody yet"
+    button "Count me" do [
+        count: count + 1
+        set-face shown join count " here"
+    ]
+]
+```
+
+- **Quick to go round.** Nothing is compiled. The LLM saves a file, and the app starts
+  again with the change, in a window, a browser or on a phone. It runs the tests in that
+  same app. If something fails, the app stops there with its values intact, and the LLM
+  looks at them in the debugger. You see each step as it happens.
+- **Little to write, and little to read.** A program is short, so an LLM can hold all of
+  it at once, and you can read what it wrote.
+- **Made for an LLM to work with.** It sees the app's windows, clicks and types in them,
+  and looks things up in the guide, which is in the same download, so it has less to guess.
+  You choose what it may do.
+- **Light.** The language, its library and its windows are one jar of 5 MB that depends on
+  nothing but Java. The dev tools are one more.
+- **One folder of scripts** becomes an app on each platform.
+
+**[Read the guide at jebol.dev](https://jebol.dev/index.html)**, or go straight to
+[working with an LLM](https://jebol.dev/debugging/llm.html).
+
+JEBOL is REBOL 3, the language Carl Sassenrath created: a port of
+[Oldes' Rebol3](https://github.com/Oldes/Rebol3), version 3.22.5, to Java. It also runs
+scripts from the command line and inside a Java program.
 
 ## What REBOL looks like
 

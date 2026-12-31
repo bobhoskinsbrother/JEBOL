@@ -13,9 +13,32 @@
 
 <h1>JEBOL</h1>
 
-<p>JEBOL is Rebol 3 (<a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a> 3.22.5) ported to Java. It runs REBOL scripts from the command line, as apps on Linux, macOS, Windows, Android and the web, and inside a Java program. iOS is experimental. REBOL was created by Carl Sassenrath.</p>
+<p><strong>A small language and light tools for building apps with an LLM, on any platform.</strong></p>
 
-<p>On a desktop it needs Java 25 or later, and nothing else.</p>
+<p>You say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it, while you watch the app change. The same scripts run on Linux, macOS, Windows, Android and the web. iOS is experimental.</p>
+
+<p>This is a whole app, with its window:</p>
+
+<pre class="language-rebol">REBOL [title: "Counter"]
+
+count: 0
+view [
+    shown: text "Nobody yet"
+    button "Count me" do [
+        count: count + 1
+        set-face shown join count " here"
+    ]
+]</pre>
+
+<ul>
+<li><strong>Quick to go round.</strong> Nothing is compiled. The LLM saves a file, and <a href="apps/reloading.html">the app starts again with the change</a>, in a window, a browser or on a phone. It runs <a href="debugging/testing.html">the tests</a> in that same app. If something fails, the app stops there with its values intact, and the LLM looks at them in the debugger. You see each step as it happens.</li>
+<li><strong>Little to write, and little to read.</strong> A program is short, so an LLM can hold all of it at once, and you can read what it wrote.</li>
+<li><strong>Made for an LLM to work with.</strong> It sees the app's windows, clicks and types in them, and looks things up in this guide, which is in the same download, so it has less to guess. You choose what it may do: <a href="debugging/llm.html">working with an LLM</a>.</li>
+<li><strong>Light.</strong> The language, its library and its windows are one jar of 5 MB. On a desktop it needs Java 25 or later, and nothing else. The dev tools are one more jar.</li>
+<li><strong>One folder of scripts</strong> becomes an app on each platform: <a href="apps/packaging.html">packaging an app</a>.</li>
+</ul>
+
+<p>JEBOL is REBOL 3, the language Carl Sassenrath created: a port of <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a> 3.22.5 to Java. It also runs scripts from the command line and inside a Java program.</p>
 
 <h2 id="start">Getting started</h2>
 
