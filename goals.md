@@ -404,20 +404,18 @@ a Mac with an ARM one, Ubuntu and Windows.
 
 The order: goal 37, which the owner put before any release, 2026-12-26; the dev tools'
 jar and apps on GitHub; packaging for APT, Homebrew and WinGet in the dev tools, and
-the dev tools and JEBOL given out that way; the libraries on Maven Central; then
+the `jebol` command given out that way; the libraries on Maven Central; then
 Getting started.
 
-The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
-clear on the path there. What the table says of where each goes is recommended.
+Each way of giving it out is for somebody else. The owner, 2026-12-31:
 
-| What | Where |
-| --- | --- |
-| `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
-| The Gradle plugin | the Gradle Plugin Portal |
-| The distribution, `jebol-devtools.jar` and the dev tools' app for each system | GitHub Releases |
-| The dev tools and JEBOL itself, on Ubuntu | APT, through a signed package repository of JEBOL's own |
-| The dev tools and JEBOL itself, on macOS | Homebrew, through a tap of JEBOL's own |
-| The dev tools and JEBOL itself, on Windows | WinGet, through Microsoft's repository |
+| For | What they get | From |
+| --- | --- | --- |
+| Somebody at a terminal | the command `jebol`: `jebol-full`, the dev tools and what they need to run | APT, Homebrew and WinGet |
+| Somebody who wants the window | the dev tools' app: a `.deb`, a `.app` and an `.exe`, signed or not | a download page on `jebol.dev`; GitHub Releases holds the files |
+| Somebody with a Java project | `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
+| Somebody who wants the one jar | `jebol-devtools.jar`, which is too large for Central | GitHub Releases |
+| Somebody with a Gradle build | the plugin | the Gradle Plugin Portal: recommended |
 
 - **Few artifacts.** Central limits files, megabytes and releases a month for each
   publisher. Its page gives no exact limit, only that it starts at about the
@@ -466,36 +464,46 @@ downloaded from GitHub before it goes to any system's store.
   | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
   | the `.app`, Intel, zipped | a Mac with an Intel processor | not settled |
 
-- **The dev tools package for APT, Homebrew and WinGet,** as they do for each platform:
-  the owner, 2026-12-31. Anyone's app can then be installed by a package manager, and
-  the dev tools and JEBOL are given out with the same commands. What follows is
-  recommended, and not yet agreed.
+- **`jebol` is one command for all of it,** the owner, 2026-12-31: it runs a script, as
+  now, and `jebol <command>` does what `java -jar jebol-devtools.jar <command>` does.
+  What follows is recommended, and not yet agreed:
+  - **A command's name wins over a script's.** `jebol test` runs the file `test` today.
+    It would run the app's tests, and `jebol ./test` or `jebol test.reb` the script. Only
+    the installed command does this: the jars go on as R3 does.
+  - **`jebol` alone is still the console,** and `jebol --help` lists both.
+  - **The package manager installs the Java.** The dev tools need a JDK 25 to run, debug
+    and package. Naming it as a dependency keeps the package near 40 MB, and nobody
+    has two.
+  - **R3's nine extensions come with it,** beside the jar as in the distribution, so that
+    `import` finds them.
+- **The dev tools package for APT, Homebrew and WinGet,** as they do for Android and iOS:
+  the owner, 2026-12-31. Anyone's REBOL can then be installed by a package manager, and
+  JEBOL's own command is made with the same three. The rest is recommended, and not
+  yet agreed:
 
-  | Asked for | Made from | What is written |
-  | --- | --- | --- |
-  | `package --apt` | the `.deb` | a repository's folder, its index signed with the maker's key, for any static host |
-  | `package --homebrew` | the `.app`, zipped | a cask, for a tap of the maker's own |
-  | `package --winget` | the setup program | the manifests that Microsoft's repository takes |
+  | Asked for | What is written |
+  | --- | --- |
+  | `package --apt` | a `.deb` and a repository's folder, its index signed with the maker's key, for any static host |
+  | `package --homebrew` | a formula, for a tap of the maker's own |
+  | `package --winget` | the manifests that Microsoft's repository takes, and the zip they name |
 
-  - **They describe a package that is already made,** by its address, version and
-    checksum. So they are made after the platform's own package, `app.reb` says where
-    its downloads will be, and plain `package` leaves them out.
+  - **`app.reb` says what the command is called,** as `command: notes`, and where its
+    downloads will be. Plain `package` leaves these three out.
   - **The tools write the files and the maker publishes them.** A host, a tap and a
     request to Microsoft each need the maker's own account. `ci release` does that
     for JEBOL's own.
-  - **JEBOL itself is a command, and the dev tools package only apps.** It is given out
-    as a zip that needs a Java. So the tools first learn to package a program that is
-    run from the terminal, with its own Java and its name on the path: a `.deb`, a
-    Homebrew formula and a WinGet portable package. That is useful for anyone's
-    script too.
-  - **To find out first:** Homebrew's own repository takes only apps that pass
-    Gatekeeper, so JEBOL's are in a tap, and macOS still stops the first start of a
-    cask. Try whether a formula, which installs the jar and starts it with Homebrew's
-    Java, starts with no warning. Whether WinGet takes an unsigned setup program is
-    not known. It does ask that one installs with no questions.
+  - **To find out first:** whether a formula that starts a jar with Homebrew's Java is
+    free of macOS's warning; whether WinGet takes an unsigned program, and one that is not
+    an `.exe`; which Ubuntu releases have a JDK 25; and where APT's `.deb` files are kept, as
+    their address is under the repository's own and a GitHub Pages site is at most 1 GB.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
-    before, and removal, all through the package manager. The install command goes in
+    before, and removal, all through the package manager; and beside the dev tools'
+    app of another version, as the two share one service. The install command goes in
     Getting started when that channel is live.
+- **The download page gives each file's checksum,** signed with JEBOL's key, as the apps
+  may not be signed. Recommended.
+- **The app says when there is a newer one.** A package manager upgrades the command, and
+  nothing upgrades an app that was downloaded. Not settled.
 
 - **The Intel Mac's is not settled.** `jpackage` builds for the system and processor
   of the Java it runs on, and CI's Mac is ARM. To try first: an x64 JDK on that Mac
