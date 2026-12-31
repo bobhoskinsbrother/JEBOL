@@ -51,6 +51,7 @@ public final class DesktopScreen extends GobScreen {
     private final Map<GobValue, JFrame> windows = new IdentityHashMap<>();
     private final Map<JFrame, WindowStateReports> stateReports = new IdentityHashMap<>();
     private final Map<GobStorage, Double> shownScales = Collections.synchronizedMap(new IdentityHashMap<>());
+    private final Map<GobStorage, PaintList> newestPaintings = Collections.synchronizedMap(new IdentityHashMap<>());
     private final List<GobValue> openedInOrder = new ArrayList<>();
     private final LeavingConfirmation leaving;
     private final BackForwardChords chords;
@@ -343,12 +344,18 @@ public final class DesktopScreen extends GobScreen {
 
     @Override
     protected void openWindowFor(GobValue gob) {
+        keepNewestPainting(gob);
         onToolkitThreadAndWaitedFor(() -> windows.put(gob, showWindow(gob)));
         openedInOrder.add(gob);
     }
 
+    private void keepNewestPainting(GobValue gob) {
+        newestPaintings.put(gob.storage(), PaintList.ofWindow(gob, drawDialect));
+    }
+
     @Override
     protected void repaintWindowFor(GobValue gob) {
+        keepNewestPainting(gob);
         findWindowFor(gob).ifPresent(standing -> onToolkitThreadAndWaitedFor(() -> {
             if (isFirstOpenWindow(gob)) {
                 standing.setTitle(windowTitle(gob));
@@ -361,6 +368,7 @@ public final class DesktopScreen extends GobScreen {
     protected void closeWindowFor(GobValue gob) {
         openedInOrder.removeIf(gob::sharesStorageWith);
         shownScales.remove(gob.storage());
+        newestPaintings.remove(gob.storage());
         findWindowFor(gob).ifPresent(standing -> {
             windows.entrySet().removeIf(each -> each.getValue() == standing);
             onToolkitThreadAndWaitedFor(() -> {
@@ -519,12 +527,6 @@ public final class DesktopScreen extends GobScreen {
     }
 
     private JPanel paintSurface(GobValue gob) {
-        dev.jebol.domain.value.ObjectValue reading = drawDialect;
-        return paintSurface(gob, reading);
-    }
-
-    private JPanel paintSurface(
-            GobValue gob, dev.jebol.domain.value.ObjectValue drawDialect) {
         DesktopScreen onThisScreen = this;
         Rectangle workArea = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         PairValue space = PairValue.of(workArea.width, workArea.height);
@@ -539,13 +541,15 @@ public final class DesktopScreen extends GobScreen {
             @Override
             protected void paintComponent(Graphics onto) {
                 super.paintComponent(onto);
+                PaintList newest = onThisScreen.newestPaintings.get(gob.storage());
+                if (newest == null) {
+                    return;
+                }
                 Graphics2D drawing = (Graphics2D) onto;
                 if (scale != 1.0) {
                     drawing.scale(scale, scale);
                 }
-                Java2DSurface.paintContentsLeavingItsTitleToTitleBar(
-                        drawing, gob, drawDialect, onThisScreen.textMeasurement(),
-                        onThisScreen.faces);
+                Java2DSurface.execute(drawing, newest, onThisScreen.textMeasurement(), onThisScreen.faces);
             }
         };
         double wide = resizable ? Math.min(own.x(), space.x()) : own.x() * scale;

@@ -5,7 +5,6 @@ import dev.jebol.domain.render.*;
 import dev.jebol.domain.value.GobValue;
 import dev.jebol.domain.value.ImageStorage;
 import dev.jebol.domain.value.ImageValue;
-import dev.jebol.domain.value.ObjectValue;
 import dev.jebol.domain.value.PairValue;
 
 import java.awt.*;
@@ -71,12 +70,6 @@ public final class Java2DSurface implements Surface {
             }
         }
         return rgba;
-    }
-
-    public static void paintContentsLeavingItsTitleToTitleBar(
-            Graphics2D onto, GobValue window, ObjectValue drawDialect,
-            TextMeasurement measure, CarriedFaces faces) {
-        PaintList.ofWindow(window, drawDialect).executeOn(new Java2DSurface(onto, faces), measure);
     }
 
     private final Graphics2D onto;

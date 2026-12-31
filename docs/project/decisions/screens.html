@@ -642,9 +642,11 @@ is wrong when the script is right. Rebol's suite asserts neither.</li>
 <li><strong>It is raised by SHOW</strong>, which reads the draw blocks of what it is about
 to show on the interpreter's thread and refuses before anything is queued,
 and by painting a gob into an image. A draw block is otherwise read only
-while painting, on a toolkit's thread or between script steps, where no
-script can hear an error, and the paint-time reading keeps skipping what
-it cannot read so that a window is never taken down.</li>
+when the window's picture is made, which no script waits on, and that
+reading keeps skipping what it cannot read so that a window is never taken
+down. Every platform makes the picture on the interpreter's thread as the
+window is shown, and draws from it until the next SHOW: read on the
+toolkit's thread, a block that a script was changing was half a picture.</li>
 <li><strong>A gob whose content is an effect block still paints nothing and keeps
 the block</strong>, as every R3 does. Raising there too was offered and declined.</li>
 </ul>

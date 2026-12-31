@@ -913,10 +913,10 @@ rule TextWithNothingToWriteWithWritesNothing {
 --     nothing to set. Obeying it would mean rasterising in JEBOL rather than
 --     in the toolkits.
 --   * `effect` is refused before it gets here, by SHOW and by `to image!`
---     (the rules below). Painting reads a draw block on a toolkit's thread
---     or between script steps, where no script can hear an error, so a block
---     changed after SHOW without another SHOW still reaches this rule, and
---     the effect is skipped rather than taking the window down.
+--     (the rules below). A window is drawn from the picture made when it was
+--     last shown, so a block changed after SHOW is not read until it is shown
+--     again. An effect that did reach the painting would be skipped rather
+--     than take the window down.
 --
 -- Two more are in the table's declaration and unreachable from any draw block
 -- at all, here and in a real Rebol: `image-options` and `image-pattern` are
