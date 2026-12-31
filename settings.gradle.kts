@@ -32,7 +32,15 @@ if (androidSdk != null) {
 val onAMacWithXcode = System.getProperty("os.name").lowercase().startsWith("mac")
         && File("/Applications/Xcode.app").isDirectory
 if (onAMacWithXcode) {
-    includeBuild("ios")
+    val asked = providers.exec {
+        commandLine("bash", settingsDir.resolve("ios/can-build-for-ios.sh").path)
+        isIgnoreExitValue = true
+    }
+    if (asked.result.get().exitValue == 0) {
+        includeBuild("ios")
+    } else {
+        logger.lifecycle("iOS is left out: this Xcode has no iOS platform to build for. Xcode > Settings > Components installs it.")
+    }
 }
 
 include("desktop", "web", "debugger", "test-targets", "publishing")

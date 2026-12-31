@@ -1410,7 +1410,7 @@ The engine's C header reaches Swift as a module, <code>JebolEngine</code>, impor
 implementation-only, so a framework's interface names nothing of it.
 <code>./gradlew -p ios assembleRuntime</code> archives it for the simulator and a
 device and makes <code>JebolRuntime.xcframework</code>. The root build takes <code>ios/</code>
-in on a Mac with Xcode, as it takes <code>android/</code> in where there is an SDK,
+in on a Mac whose Xcode has the iOS platform installed, as it takes <code>android/</code> in where there is an SDK,
 and <code>jebol-devtools</code> then carries the XCFramework, and only then.</li>
 <li><strong>A packaged app runs its own <code>app.reb</code>.</strong> <code>JebolScene</code> finds
 <code>jebol-app/app.json</code> in the bundle; with it, the scene runs the entry full

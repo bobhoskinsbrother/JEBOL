@@ -279,7 +279,7 @@ tasks.register<Sync>("releaseDevtoolsJar") {
     into(tools.layout.buildDirectory.dir("release"))
     val missing = buildList {
         if (!hasAndroidRuntime) add("Android's, which needs the Android SDK")
-        if (!hasIosRuntime) add("iOS's, which needs a Mac with Xcode")
+        if (!hasIosRuntime) add("iOS's, which needs a Mac with Xcode and its iOS platform")
     }
     doFirst {
         if (missing.isNotEmpty()) {
