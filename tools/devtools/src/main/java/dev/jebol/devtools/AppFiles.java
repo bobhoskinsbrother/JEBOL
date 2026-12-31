@@ -4,7 +4,9 @@ import dev.jebol.application.PackagedApp;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
@@ -111,10 +113,21 @@ public final class AppFiles {
         }
         try (Stream<Path> walked = Files.walk(target)) {
             for (Path each : walked.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(each);
+                deleteEvenIfReadOnly(each);
             }
         } catch (IOException undeleted) {
             throw new UncheckedIOException(undeleted);
+        }
+    }
+
+    private static void deleteEvenIfReadOnly(Path file) throws IOException {
+        try {
+            Files.delete(file);
+        } catch (AccessDeniedException refused) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || !file.toFile().setWritable(true)) {
+                throw refused;
+            }
+            Files.delete(file);
         }
     }
 

@@ -119,6 +119,16 @@ sudo apt install notes</pre>
 <p>APT brings the Java 25 it runs on. For a new version, change <code>version</code>, make the package again and put its files in the same place; <code>apt upgrade</code> then finds it. Keep the key: people who have installed the app get upgrades signed with it alone. <code>apt remove notes</code> removes the app and leaves the files it wrote.</p>
 <p>The app is also in the desktop's menu, as <code>linux/app.desktop</code> says. Delete that file if the app is only a command.</p>
 </div>
+<div data-tab="WinGet">
+<p><code>package --winget</code>, on Windows. It needs <code>command</code>, <code>downloads</code> and <code>licence</code>, and writes to <code>build/jebol/winget/package/</code>:</p>
+<ul>
+<li><code>notes-1.2.3-x64.zip</code>, the app with a Java of its own. Put it where <code>downloads</code> says.</li>
+<li><code>manifests/</code>, three files that describe it. Send them in a pull request to <a href="https://github.com/microsoft/winget-pkgs">Microsoft's repository</a>, in the same folders.</li>
+</ul>
+<p>The package's name is made of <code>publisher</code> and <code>title</code>, so do not change either afterwards. Once Microsoft has accepted it, people install it:</p>
+<pre class="language-bash">winget install ExampleLtd.Notes</pre>
+<p>For a new version, change <code>version</code>, make the package again, publish the zip and send the new manifests; <code>winget upgrade</code> then finds it. <code>winget uninstall ExampleLtd.Notes</code> removes the app and leaves the files it wrote. WinGet also leaves the name of the app's folder on the user's <code>PATH</code>, where it does nothing. If the app uses notifications, type <code>notes --uninstall</code> first, which removes what Windows needed to show them.</p>
+</div>
 </div>
 
 <p>A command that works on the files of the folder it is typed in needs <code>files: machine</code>. It starts in its own folder, and <code>system/options/path</code> is the folder it was typed in, which it may read and write:</p>
@@ -170,7 +180,7 @@ plugins {
 <tr><td><code>package --linux</code>, <code>--mac</code>, <code>--windows</code></td><td><code>packageDeb</code>, <code>packageMac</code>, <code>packageWindows</code></td></tr>
 <tr><td><code>package --web</code>, <code>--android</code>, <code>--ios</code></td><td><code>packageWeb</code>, <code>packageAndroid</code>, <code>packageIos</code></td></tr>
 <tr><td><code>package --service</code></td><td><code>packageService</code></td></tr>
-<tr><td><code>package --brew</code>, <code>--apt</code></td><td><code>packageBrew</code>, <code>packageApt</code></td></tr>
+<tr><td><code>package --brew</code>, <code>--apt</code>, <code>--winget</code></td><td><code>packageBrew</code>, <code>packageApt</code>, <code>packageWinget</code></td></tr>
 <tr><td><code>--release</code></td><td><code>-Pjebol.release=true</code></td></tr>
 </table>
 

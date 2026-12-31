@@ -141,6 +141,20 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
     }
 
     @Test
+    @DisplayName("an app registers with Windows as it starts, but a typed command does so only if it notifies")
+    void aTypedCommandRegistersOnlyToNotify() {
+        Map<String, String> properties = new HashMap<>(LAUNCHED);
+        PackagedApp launched = PackagedApp.readFrom(PackagedApp.argumentsFrom(properties, new String[0])).orElseThrow();
+        properties.put("jebol.started", "typed");
+        PackagedApp typed = PackagedApp.readFrom(PackagedApp.argumentsFrom(properties, new String[0])).orElseThrow();
+
+        assertThat(launched.isToRegister(properties)).isTrue();
+        assertThat(typed.isToRegister(properties)).isFalse();
+        properties.put("jebol.notifies", "true");
+        assertThat(typed.isToRegister(properties)).isTrue();
+    }
+
+    @Test
     @DisplayName("with no colour or look given, the app has none and the material look")
     void withNeitherTheAppHasNoneAndMaterial() {
         String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[0]);

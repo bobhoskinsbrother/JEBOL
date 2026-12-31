@@ -190,7 +190,8 @@ public final class Repl {
         LaunchedServices services = LaunchedServices.forLaunch(packaged, background.port());
         background.listen();
         Runtime.getRuntime().addShutdownHook(new Thread(background::close));
-        packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
+        packaged.filter(app -> app.isToRegister(System.getProperties())).flatMap(PackagedApp::windowsRegistration)
+                .ifPresent(WindowsAppRegistration::register);
         Optional<PackagedApp> confined = packaged.filter(app -> !app.hasMachineFiles());
         Path root = confined.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
         DeclaredApp declared = packaged.isPresent()

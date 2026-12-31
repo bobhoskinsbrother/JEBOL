@@ -623,6 +623,34 @@ rule AnAptPackageIsInTheMenu {
     ensures: the_menu_starts(deb, declaration)
 }
 
+-- WinGet's is a zip of a Windows program with a Java of its own, which is made
+-- only on Windows, and the three manifests that Microsoft's repository takes, in
+-- the folder it keeps them in. The program finds its files beside itself, so its
+-- own folder goes on the path: a link to it would find none of them.
+rule TheWingetPackage {
+    when: a_winget_package_is_made(declaration, zip, manifests)
+
+    ensures: manifests.identifier = package_name_from(declaration.publisher, declaration.title)
+    ensures: manifests.address = address_under(declaration.downloads, declaration.version, zip)
+    ensures: manifests.checksum = sha256(zip)
+    ensures: manifests.licence = declaration.licence
+    ensures: puts_its_own_folder_on_the_path(manifests)
+    ensures: is_a_console_program(zip, declaration.command)
+    ensures: carries_its_own_java(zip)
+    ensures: carries_no_secret(zip)
+}
+
+-- WinGet runs nothing of an app's as it removes it, so what the app put in the
+-- registry would stay. A command registers only if it notifies, which Windows
+-- needs it registered for; `--uninstall` typed after it takes that away.
+rule ATypedCommandRegistersOnlyToNotify {
+    when: an_installed_command_is_typed(command, words)
+    requires: runs_on_windows(command)
+    requires: notifications not in declaration_of(command).uses
+
+    ensures: registers_nothing_with_windows(command)
+}
+
 -- The command starts the app wherever it is typed, with the words typed after it.
 rule TheInstalledCommandStartsTheApp {
     when: an_installed_command_is_typed(command, words)

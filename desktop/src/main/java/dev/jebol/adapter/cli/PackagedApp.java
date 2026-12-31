@@ -40,6 +40,7 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String FILES_SWITCH = "--app-files";
     static final String STARTED_PROPERTY = "jebol.started";
     static final String STARTED_SWITCH = "--app-started";
+    static final String NOTIFIES_PROPERTY = "jebol.notifies";
     private static final String MACHINE_FILES = "machine";
     private static final String TYPED = "typed";
     private static final String WINDOW_SWITCH = "--screen=window";
@@ -116,6 +117,10 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
 
     String chooseStartingFolder(String startedIn) {
         return hasMachineFiles && !isTyped ? carried.toString() : startedIn;
+    }
+
+    boolean isToRegister(Map<?, ?> launcherProperties) {
+        return !isTyped || Boolean.parseBoolean(String.valueOf(launcherProperties.get(NOTIFIES_PROPERTY)));
     }
 
     Optional<WindowsAppRegistration> windowsRegistration() {

@@ -14,7 +14,8 @@ public enum Packaging {
     MACOS_SERVICE(PackageMacService::new),
     WINDOWS_SERVICE(PackageWindowsService::new),
     BREW(PackageBrew::new),
-    APT(PackageApt::new);
+    APT(PackageApt::new),
+    WINGET(PackageWinget::new);
 
     private final Function<Workshop, AppPackage> packages;
 
@@ -37,7 +38,7 @@ public enum Packaging {
             case IOS -> PackageIos.explainWhyNotHere();
             case LINUX, LINUX_SERVICE -> Workshop.explainWrongMachineFor(Platform.LINUX);
             case MACOS, MACOS_SERVICE -> Workshop.explainWrongMachineFor(Platform.MACOS);
-            case WINDOWS, WINDOWS_SERVICE -> Workshop.explainWrongMachineFor(Platform.WINDOWS);
+            case WINDOWS, WINDOWS_SERVICE, WINGET -> Workshop.explainWrongMachineFor(Platform.WINDOWS);
         };
     }
 

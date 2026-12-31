@@ -1,5 +1,7 @@
 package dev.jebol.devtools;
 
+import dev.jebol.testing.RunsOn;
+import dev.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -199,6 +201,30 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
 
         assertThat(readRefusal()).contains("Homebrew", "command: notes", "downloads: https://",
                 "website: https://");
+        assertThat(here.resolve("build")).doesNotExist();
+    }
+
+    @Test
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC}, because = "Windows can make it")
+    @DisplayName("package --winget says that it is made only on Windows")
+    void wingetNeedsWindows() {
+        ATestApp.smallestIn(here);
+
+        assertThat(run("package", "--winget")).isEqualTo(1);
+
+        assertThat(readRefusal()).contains("made only on Windows");
+        assertThat(here.resolve("build")).doesNotExist();
+    }
+
+    @Test
+    @RunsOn(value = TestTarget.DESKTOP_WINDOWS, because = "it is refused for another reason elsewhere")
+    @DisplayName("package --winget says every field app.reb lacks for it, and makes nothing")
+    void wingetNeedsItsFields() {
+        ATestApp.smallestIn(here);
+
+        assertThat(run("package", "--winget")).isEqualTo(1);
+
+        assertThat(readRefusal()).contains("WinGet", "command: notes", "downloads: https://", "licence: {MIT}");
         assertThat(here.resolve("build")).doesNotExist();
     }
 

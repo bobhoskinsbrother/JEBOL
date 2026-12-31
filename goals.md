@@ -149,7 +149,10 @@ downloaded from GitHub before it goes to any system's store.
       names `openjdk@25`, as `openjdk` is 27. Whether macOS warns is to be seen on the Mac.
     - **WinGet:** a script is not allowed as an installer, and every command is given a name
       ending in `.exe`. So its zip has a real program, which `jpackage` makes on Windows
-      alone. Others' unsigned programs are in the repository.
+      alone. Others' unsigned programs are in the repository. The program cannot be started
+      through the link WinGet makes, as it finds its files beside itself, so its folder goes
+      on `PATH`, and WinGet leaves it there when it uninstalls. WinGet runs nothing as it
+      uninstalls, so a command registers with Windows only if it notifies.
     - **Ubuntu:** 22.04, 24.04, 25.10 and 26.04 have `openjdk-25`.
     - **APT:** the `.deb` files are beside the index, on the same host, and cannot be on
       GitHub Releases. Their address cannot have `:version` in it, as APT looks for an
