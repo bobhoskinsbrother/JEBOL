@@ -847,7 +847,8 @@ would make a mouse on a tablet scroll as a finger does.</p>
 <code>r3-gui.reb</code> keeps its code, and its 2010 stylesheet stays as the second
 look, <code>r3-2010</code>, unchanged.</li>
 <li><strong>The colours come from the app's <code>colour:</code></strong> in <code>app.reb</code>, with Material's
-baseline <code>#6750A4</code> when there is none (owner). Light only for now.</li>
+baseline <code>#6750A4</code> when there is none (owner). Light, unless the app asks
+for more: <a href="#decision-110">decision 110</a>.</li>
 <li><strong>Tonal Spot, by the 2021 rules</strong> (owner). Google's
 <code>material-color-utilities</code> builds a scheme from a seed two ways: the
 classic fixed-tone <code>Scheme</code>, which Google has deprecated and which has no
@@ -1095,6 +1096,32 @@ machine are not used: a script would be laid out differently on each.</li>
 leaves it out of the WebAssembly module, and a page downloads it only when a
 script writes in it.</li>
 <li><strong>Bold and italic are made from the regular face</strong>, as they are for Noto Sans.</li>
+</ul>
+
+<h2 id="decision-110">110. An app is dark where the system is, when it asks to be</h2>
+
+<p>The owner asked for the dev tools to be light or dark as the system is, as
+jebol.dev is. The rules are in <code>spec/gui-look.allium</code>. Rebol has no dark
+setting of any kind.</p>
+
+<ul>
+<li><strong>Two more looks, not a second setting.</strong> <code>material-dark</code> and
+<code>material-auto</code> are words of the same <code>look</code>, in VID and in <code>app.reb</code>,
+as <a href="#decision-86">decision 86</a> has a choice of look said.</li>
+<li><strong><code>material</code> stays light.</strong> An app that draws in colours of its own would
+become unreadable on a dark window nobody tried it on, so dark is asked for.</li>
+<li><strong>The dark scheme is Google's too</strong>, held to a second table that the same
+generator writes.</li>
+<li><strong>The system is asked when a window opens</strong>, and not again for that window.
+Each platform's own setting is read, with no other program run: the desktop
+portal over D-Bus on Linux, the user's defaults on a Mac, the registry on
+Windows, <code>prefers-color-scheme</code> in a page. A portal that does not answer within a
+second is light. Android and iOS are light for now.</li>
+<li><strong>A look's styles are made when the look is first used.</strong> An app has one of
+them, and two sets would be two sets' work at every start.</li>
+<li><strong>A style an app makes is made in every look</strong>, from that look's parent. Until
+now STYLIZE took its parent from the 2010 styles, so a list of one's own in a
+Material window was a 2010 list.</li>
 </ul>
 
 </main>

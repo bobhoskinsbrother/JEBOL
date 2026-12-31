@@ -7,6 +7,7 @@ import dev.jebol.adapter.host.DrawingJson;
 import dev.jebol.adapter.host.Java2DSurface;
 import dev.jebol.application.OneSurfaceScreen;
 import dev.jebol.application.DefaultFont;
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.HistoryEntry;
 import dev.jebol.domain.host.ImagePort;
@@ -58,6 +59,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     private volatile String capturedFunctionKeys;
     private volatile int width;
     private volatile int height;
+    private volatile ColourScheme colourScheme = ColourScheme.LIGHT;
 
     private WebScreenServer(HttpServer server, DefaultFont font) {
         this.server = server;
@@ -117,6 +119,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     public void reportTo(OneSurfaceScreen given) {
         if (width > 0 && height > 0) {
+            given.reportColourScheme(colourScheme);
             given.measure(width, height);
         }
         this.screen = given;
@@ -302,6 +305,8 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
             if (pageEvent.isWholeMeasurement()) {
                 width = pageEvent.width();
                 height = pageEvent.height();
+                colourScheme = pageEvent.readColourScheme();
+                screen.reportColourScheme(colourScheme);
                 screen.measure(width, height);
             }
             return;

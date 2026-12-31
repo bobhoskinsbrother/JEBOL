@@ -124,6 +124,18 @@ class ARequesterIsDrawnInItsLookTest {
     }
 
     @Test
+    @DisplayName("in material-dark, an alert is the dark scheme's surface-container-high, its title in the dark on-surface")
+    void darkSurface() {
+        Interpreter interpreter = interpreterIn(GuiLook.MATERIAL_DARK, 1024, 768);
+
+        assertThat(whileOpen(interpreter, "alert {Hello, Ada}", "fills")).startsWith("[40.42.47");
+        assertThat(whileOpen(interpreter, "alert {Hello, Ada}", "font-of first faces-of 'dialog-title"))
+                .isEqualTo("[225.226.233 24]");
+        assertThat(whileOpen(interpreter, "alert {Hello, Ada}", "font-of first faces-of 'doc"))
+                .isEqualTo("[195.198.207 14]");
+    }
+
+    @Test
     @DisplayName("in material, the title is 24 in on-surface and the message 14 in on-surface-variant")
     void materialType() {
         Interpreter interpreter = interpreterIn(GuiLook.MATERIAL, 1024, 768);

@@ -4,6 +4,8 @@ class JebolInput {
     this.functionKeys = new Set();
     this.turned = 0;
     this.keyboardHigh = 0;
+    this.darkness = window.matchMedia('(prefers-color-scheme: dark)');
+    this.darkness.addEventListener('change', () => this.reportViewportSize());
     window.addEventListener('resize', () => this.reportViewportSize());
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', pointer => {
@@ -23,7 +25,12 @@ class JebolInput {
   }
 
   reportViewportSize() {
-    this.report({ type: 'measure', wide: window.innerWidth, high: window.innerHeight });
+    this.report({
+      type: 'measure',
+      wide: window.innerWidth,
+      high: window.innerHeight,
+      dark: this.darkness.matches ? 1 : 0
+    });
   }
 
   reportPointer(change, pointer) {

@@ -216,6 +216,7 @@ final class WorkerSession implements PageViewer {
     private void route(PageEvent said) {
         if (said.isMeasurement()) {
             if (said.isWholeMeasurement()) {
+                screen.reportColourScheme(said.readColourScheme());
                 screen.measure(said.width(), said.height());
             }
         } else if (said.isKeyboardMeasurement()) {

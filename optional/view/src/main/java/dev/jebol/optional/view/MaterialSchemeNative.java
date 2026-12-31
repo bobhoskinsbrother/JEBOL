@@ -2,6 +2,7 @@ package dev.jebol.optional.view;
 
 import dev.jebol.domain.eval.RefinedCallable;
 import dev.jebol.domain.eval.natives.ColourNative;
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.optional.view.material.MaterialRole;
 import dev.jebol.optional.view.material.MaterialScheme;
 import dev.jebol.domain.value.Context;
@@ -16,6 +17,8 @@ import java.util.Set;
 
 public class MaterialSchemeNative extends ColourNative {
 
+    private static final String DARK = "dark";
+
     @Override
     public String nativeName() {
         return "material-scheme";
@@ -27,9 +30,15 @@ public class MaterialSchemeNative extends ColourNative {
     }
 
     @Override
+    public Set<String> refinementsDeclaredApart() {
+        return Set.of(DARK);
+    }
+
+    @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> schemeAsObject(MaterialScheme.tonalSpotLight(
-                arguments.get(0) instanceof TupleValue seed ? rgbOf(seed) : MaterialScheme.BASELINE_SEED));
+        return (arguments, evaluator, context, refinements) -> schemeAsObject(MaterialScheme.tonalSpot(
+                arguments.get(0) instanceof TupleValue seed ? rgbOf(seed) : MaterialScheme.BASELINE_SEED,
+                ColourScheme.fromDarkness(refinements.contains(DARK))));
     }
 
     private int rgbOf(TupleValue seed) {

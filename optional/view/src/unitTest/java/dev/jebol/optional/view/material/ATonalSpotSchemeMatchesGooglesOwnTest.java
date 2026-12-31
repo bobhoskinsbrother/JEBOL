@@ -1,7 +1,10 @@
 package dev.jebol.optional.view.material;
 
+import dev.jebol.domain.host.ColourScheme;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,9 +24,9 @@ class ATonalSpotSchemeMatchesGooglesOwnTest {
     private record Expected(int seed, String role, int colour) {
     }
 
-    private static List<Expected> googlesTable() {
+    private static List<Expected> googlesTable(ColourScheme brightness) {
         try (InputStream table = ATonalSpotSchemeMatchesGooglesOwnTest.class
-                .getResourceAsStream("/material/tonal-spot-light.txt")) {
+                .getResourceAsStream("/material/tonal-spot-" + brightness.word() + ".txt")) {
             assertThat(table).as("the table scripts/material-schemes.sh writes").isNotNull();
             return new String(table.readAllBytes(), StandardCharsets.UTF_8).lines()
                     .filter(line -> !line.isBlank() && !line.startsWith("#"))
@@ -40,10 +43,15 @@ class ATonalSpotSchemeMatchesGooglesOwnTest {
         return String.format(Locale.ROOT, "%06X", rgb);
     }
 
-    @Test
+    private static int colourOf(Expected expected, ColourScheme brightness) {
+        return MaterialScheme.tonalSpot(expected.seed(), brightness).colour(MaterialRole.fromWord(expected.role()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ColourScheme.class)
     @DisplayName("the table holds 32 seeds, each with every one of the 49 roles")
-    void theTableIsWhole() {
-        List<Expected> table = googlesTable();
+    void theTableIsWhole(ColourScheme brightness) {
+        List<Expected> table = googlesTable(brightness);
         Set<Integer> seeds = new TreeSet<>();
         table.forEach(expected -> seeds.add(expected.seed()));
         assertThat(seeds).hasSize(32);
@@ -51,16 +59,14 @@ class ATonalSpotSchemeMatchesGooglesOwnTest {
         assertThat(MaterialRole.values()).hasSize(49);
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ColourScheme.class)
     @DisplayName("every role of every seed is Google's colour to the last bit")
-    void everyRoleIsGooglesColour() {
-        List<String> differences = googlesTable().stream()
-                .filter(expected -> MaterialScheme.tonalSpotLight(expected.seed())
-                        .colour(MaterialRole.fromWord(expected.role())) != expected.colour())
+    void everyRoleIsGooglesColour(ColourScheme brightness) {
+        List<String> differences = googlesTable(brightness).stream()
+                .filter(expected -> colourOf(expected, brightness) != expected.colour())
                 .map(expected -> hex(expected.seed()) + " " + expected.role() + " is "
-                        + hex(MaterialScheme.tonalSpotLight(expected.seed())
-                                .colour(MaterialRole.fromWord(expected.role())))
-                        + ", Google's " + hex(expected.colour()))
+                        + hex(colourOf(expected, brightness)) + ", Google's " + hex(expected.colour()))
                 .toList();
         assertThat(differences).isEmpty();
     }
@@ -68,7 +74,7 @@ class ATonalSpotSchemeMatchesGooglesOwnTest {
     @Test
     @DisplayName("the roles are named as the table names them, kebab-cased, in Google's order")
     void theRolesAreNamedAsTheTableNamesThem() {
-        List<String> tableOrder = googlesTable().stream()
+        List<String> tableOrder = googlesTable(ColourScheme.LIGHT).stream()
                 .filter(expected -> expected.seed() == 0x6750A4)
                 .map(Expected::role)
                 .toList();
@@ -80,7 +86,7 @@ class ATonalSpotSchemeMatchesGooglesOwnTest {
     @DisplayName("Material's baseline seed is 6750A4, and its primary 65558F")
     void theBaselineIsMaterialsOwn() {
         assertThat(MaterialScheme.BASELINE_SEED).isEqualTo(0x6750A4);
-        assertThat(MaterialScheme.tonalSpotLight(MaterialScheme.BASELINE_SEED).colour(MaterialRole.PRIMARY))
-                .isEqualTo(0x65558F);
+        assertThat(MaterialScheme.tonalSpot(MaterialScheme.BASELINE_SEED, ColourScheme.LIGHT)
+                .colour(MaterialRole.PRIMARY)).isEqualTo(0x65558F);
     }
 }

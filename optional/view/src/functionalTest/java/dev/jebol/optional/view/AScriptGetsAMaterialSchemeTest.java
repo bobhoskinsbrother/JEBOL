@@ -8,6 +8,7 @@ import dev.jebol.domain.value.TupleValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -30,9 +31,9 @@ class AScriptGetsAMaterialSchemeTest {
         return interpreter.display(interpreter.run(source));
     }
 
-    private static Map<String, Map<String, String>> googlesTableAsTuples() {
+    private static Map<String, Map<String, String>> googlesTableAsTuples(String brightness) {
         try (InputStream table = AScriptGetsAMaterialSchemeTest.class
-                .getResourceAsStream("/material/tonal-spot-light.txt")) {
+                .getResourceAsStream("/material/tonal-spot-" + brightness + ".txt")) {
             assertThat(table).as("the table scripts/material-schemes.sh writes").isNotNull();
             Map<String, Map<String, String>> seeds = new LinkedHashMap<>();
             new String(table.readAllBytes(), StandardCharsets.UTF_8).lines()
@@ -68,13 +69,14 @@ class AScriptGetsAMaterialSchemeTest {
                 .isEqualTo("[#(true) _]");
     }
 
-    @Test
+    @ParameterizedTest(name = "{0} is {1}")
+    @CsvSource({"material-scheme, light", "material-scheme/dark, dark"})
     @DisplayName("every role of every seed in Google's table is that colour as a tuple, in the table's order")
-    void everyRoleIsGooglesColour() {
+    void everyRoleIsGooglesColour(String call, String brightness) {
         List<String> differences = new ArrayList<>();
-        googlesTableAsTuples().forEach((seed, roles) -> {
-            String words = answerTo("words-of material-scheme " + seed);
-            String colours = answerTo("values-of material-scheme " + seed);
+        googlesTableAsTuples(brightness).forEach((seed, roles) -> {
+            String words = answerTo("words-of " + call + " " + seed);
+            String colours = answerTo("values-of " + call + " " + seed);
             String expectedWords = "[" + String.join(" ", roles.keySet()) + "]";
             String expectedColours = "[" + String.join(" ", roles.values()) + "]";
             if (!words.equals(expectedWords) || !colours.equals(expectedColours)) {

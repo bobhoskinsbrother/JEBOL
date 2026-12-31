@@ -2,6 +2,7 @@ package dev.jebol.adapter.host;
 
 import dev.jebol.application.DefaultFont;
 import dev.jebol.domain.host.WindowHistory;
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.PointerButton;
 import dev.jebol.domain.host.PointerFlag;
@@ -213,6 +214,11 @@ public final class DesktopScreen extends GobScreen {
     @Override
     public boolean hasDisplay() {
         return present;
+    }
+
+    @Override
+    public ColourScheme colourScheme() {
+        return present ? SystemColourScheme.read(system, System.getenv()) : ColourScheme.LIGHT;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.jebol.optional.view.material;
 
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.optional.view.material.google.DynamicScheme;
 import dev.jebol.optional.view.material.google.Hct;
 import dev.jebol.optional.view.material.google.MaterialDynamicColors;
@@ -19,8 +20,9 @@ public final class MaterialScheme {
         this.scheme = scheme;
     }
 
-    public static MaterialScheme tonalSpotLight(int seedRgb) {
-        return new MaterialScheme(new SchemeTonalSpot(Hct.fromInt(OPAQUE | (seedRgb & RGB)), false, STANDARD_CONTRAST));
+    public static MaterialScheme tonalSpot(int seedRgb, ColourScheme brightness) {
+        return new MaterialScheme(new SchemeTonalSpot(Hct.fromInt(OPAQUE | (seedRgb & RGB)),
+                brightness == ColourScheme.DARK, STANDARD_CONTRAST));
     }
 
     public int colour(MaterialRole role) {

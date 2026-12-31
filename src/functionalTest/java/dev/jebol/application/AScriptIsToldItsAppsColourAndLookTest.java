@@ -43,9 +43,11 @@ class AScriptIsToldItsAppsColourAndLookTest {
     }
 
     @Test
-    @DisplayName("the look is each look's word: material and r3-2010, nothing else")
-    void theLooksAreTwoWords() {
+    @DisplayName("the look is each look's word: material, material-dark, material-auto and r3-2010, nothing else")
+    void theLooksAreFourWords() {
         assertThat(GuiLook.fromWord("material")).contains(GuiLook.MATERIAL);
+        assertThat(GuiLook.fromWord("material-dark")).contains(GuiLook.MATERIAL_DARK);
+        assertThat(GuiLook.fromWord("material-auto")).contains(GuiLook.MATERIAL_AUTO);
         assertThat(GuiLook.fromWord("r3-2010")).contains(GuiLook.R3_2010);
         assertThat(GuiLook.fromWord("gold")).isEmpty();
     }

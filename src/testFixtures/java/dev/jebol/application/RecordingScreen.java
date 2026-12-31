@@ -1,5 +1,6 @@
 package dev.jebol.application;
 
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.GobScreen;
 import dev.jebol.domain.host.ScreenCursor;
 import dev.jebol.domain.host.WindowHistory;
@@ -20,6 +21,7 @@ final class RecordingScreen extends GobScreen {
     private final boolean present;
     private final Map<ScreenMetric, PairValue> measurements =
             new EnumMap<>(ScreenMetric.class);
+    private ColourScheme colourScheme = ColourScheme.LIGHT;
     private int displays = 1;
     private boolean operatorClosesWhateverOpens;
 
@@ -60,6 +62,16 @@ final class RecordingScreen extends GobScreen {
     RecordingScreen withDisplays(int howMany) {
         this.displays = howMany;
         return this;
+    }
+
+    RecordingScreen turn(ColourScheme scheme) {
+        this.colourScheme = scheme;
+        return this;
+    }
+
+    @Override
+    public ColourScheme colourScheme() {
+        return colourScheme;
     }
 
     RecordingScreen closeWhateverOpens() {

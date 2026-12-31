@@ -14,6 +14,7 @@ import dev.jebol.domain.host.ScreenEvent;
 import dev.jebol.domain.host.ScreenEventDetail;
 import dev.jebol.domain.host.ScreenPort;
 import dev.jebol.domain.host.ShownWindow;
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.TouchTarget;
 import dev.jebol.domain.host.WindowArrangement;
 import dev.jebol.domain.host.WindowZoom;
@@ -60,6 +61,7 @@ public final class OneSurfaceScreen extends GobScreen {
     private final Set<GobStorage> minimisedByThePlatform = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Queue<SurfaceVisibility> visibilityChanges = new ConcurrentLinkedQueue<>();
     private final Queue<Integer> keyboardMeasurements = new ConcurrentLinkedQueue<>();
+    private volatile ColourScheme colourScheme = ColourScheme.LIGHT;
     private PairValue viewport = PairValue.of(0, 0);
     private boolean isPictureRequired;
     private Optional<String> titleShown = Optional.empty();
@@ -105,6 +107,15 @@ public final class OneSurfaceScreen extends GobScreen {
             return;
         }
         measurements.add(new ScreenMeasurement(width, height));
+    }
+
+    public void reportColourScheme(ColourScheme reported) {
+        colourScheme = reported;
+    }
+
+    @Override
+    public ColourScheme colourScheme() {
+        return colourScheme;
     }
 
     public void measureKeyboard(int high) {

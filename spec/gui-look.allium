@@ -9,8 +9,9 @@
 -- the GUI's styles: colours, shapes, states, type and spacing.
 --
 -- Excludes:
---   - A dark scheme, contrast levels and the other variants (owner,
---     2026-11-30: light only for now).
+--   - Contrast levels and the other variants.
+--   - Whether a phone is light or dark: Android and iOS are light for now.
+--   - A window already open following the system when it changes.
 --   - Material's 2025 and 2026 colour rules (Expressive): the 2021 rules are
 --     the library's default and what Android 12 to 15 shipped.
 --   - Motion, elevation shadows and ripples.
@@ -29,11 +30,18 @@
 ------------------------------------------------------------
 
 enum Look {
-    material
+    material                         -- Material 3, light
+    | material_dark                  -- written material-dark
+    | material_auto                  -- written material-auto: one of the two above
     | r3_2010                        -- written r3-2010 in a script and app.reb
 }
 
--- The roles of Material 3's light scheme, each a tuple! of three parts. A
+enum Brightness {
+    light
+    | dark
+}
+
+-- The roles of a Material 3 scheme, each a tuple! of three parts. A
 -- script names them as the material-scheme object's words, kebab-cased:
 -- on-primary, surface-container-high.
 enum Role {
@@ -63,6 +71,7 @@ value Colour {
 
 entity Scheme {
     seed: Colour
+    brightness: Brightness
 }
 
 -- One role's colour in a scheme: every scheme has one for each Role.
@@ -107,7 +116,7 @@ config {
     baseline_seed: String = "103.80.164"    -- #6750A4, Material's own
 }
 
--- Google's SchemeTonalSpot, light, contrast 0, spec 2021, phone: the seed in
+-- Google's SchemeTonalSpot, contrast 0, spec 2021, phone: the seed in
 -- HCT, five tonal palettes from it (primary at the seed's hue and chroma 36,
 -- secondary chroma 16, tertiary the hue turned 60 degrees at chroma 24,
 -- neutral 6, neutral variant 8) and each role a tone of one of them, as
@@ -115,14 +124,21 @@ config {
 rule TheSchemeIsGooglesTonalSpot {
     when: material_scheme(seed)
 
-    ensures: Scheme.created(seed: seed)
+    ensures: Scheme.created(seed: seed, brightness: light)
+}
+
+-- material-scheme/dark is the same palettes at the dark scheme's tones.
+rule TheDarkSchemeIsGooglesToo {
+    when: material_scheme_dark(seed)
+
+    ensures: Scheme.created(seed: seed, brightness: dark)
 }
 
 -- Held to a table that Google's own Java, compiled here, wrote for a set of
 -- seeds, exactly: not to within a unit.
 invariant EveryRoleMatchesGooglesTable {
     for each in SchemeColour:
-        each.colour = googles_tonal_spot_light(each.scheme.seed, each.role)
+        each.colour = googles_tonal_spot(each.scheme.seed, each.scheme.brightness, each.role)
 }
 
 -- material-scheme with none, or with no argument's worth of colour given,
@@ -174,13 +190,49 @@ rule TheAppsLookReachesTheScript {
             options.app_look = material
 }
 
--- Any word but material or r3-2010 in app.reb's look is a fault jebol-devtools
+-- Any word but the four looks' in app.reb's look is a fault jebol-devtools
 -- reports with the others, before anything is packaged.
 rule AnUnknownLookIsAFault {
     when: devtools_reads(app_reb)
     requires: not is_a_look(app_reb.look)
 
-    ensures: field_fault(look, malformed, "material or r3-2010")
+    ensures: field_fault(look, malformed,
+                         "material, material-dark, material-auto, r3-2010")
+}
+
+------------------------------------------------------------
+-- Light or dark, as the system is
+------------------------------------------------------------
+
+-- colour-scheme? is JEBOL's own: the word light or dark, as the system shows
+-- its own windows. A script may ask it whatever its look is.
+--
+--   Linux       the desktop portal's org.freedesktop.appearance color-scheme,
+--               dark at 1
+--   Mac         AppleInterfaceStyle in the global defaults, dark at Dark
+--   Windows     AppsUseLightTheme in the user's Personalize key, dark at 0
+--   a page      the browser's prefers-color-scheme
+--
+-- Light where the system says nothing or cannot be asked, where there is no
+-- screen, and on a phone.
+rule AScriptIsToldTheSystemsBrightness {
+    when: colour_scheme(screen)
+
+    ensures: returns(if system_shows_dark_windows(screen): dark else: light)
+}
+
+-- material-auto is the material or the material-dark look, settled when a
+-- window opens. A face records which of the two it is, so every face of a
+-- window agrees, and a window opened later may differ.
+rule AutoIsSettledWhenAWindowOpens {
+    when: a_window_opens(window)
+    requires: window.said_look = material_auto
+
+    ensures:
+        if colour_scheme(screen) = dark:
+            window.look = material_dark
+        else:
+            window.look = material
 }
 
 ------------------------------------------------------------
@@ -225,6 +277,18 @@ invariant The2010LookIsTheBorrowedOne {
     styles(r3_2010) = r3_gui_reb_styles
 }
 
+-- A style an app makes with stylize is made in every look, its parent being
+-- that look's style of the parent's name. The 2010 GUI has one stylesheet, so
+-- its rule never says; without this a list made from text-list-box in a
+-- Material app is drawn as the 2010 one.
+rule AnAppsStyleFollowsEachLook {
+    when: an_app_stylizes(name, parent_name, definition)
+
+    ensures:
+        for look in Look:
+            the_style(look, name) = made_from(the_style(look, parent_name), definition)
+}
+
 -- An unknown word after look fails as the dialect fails, naming it.
 rule AnUnknownLookFailsTheLayout {
     when: a_panel_is_parsed(panel, word)
@@ -239,12 +303,23 @@ rule AnUnknownLookFailsTheLayout {
 
 -- The theme is modules/jebol-material.reb, made with stylize from the 2010
 -- styles, so their actors and facets stay and their draw blocks and layout
--- facets change. Its colours are the scheme of the app's colour, made once
--- when the GUI loads.
+-- facets change. Its colours are the scheme of the app's colour, light or
+-- dark, made once when the first face of that look is.
 rule MaterialStylesUseTheAppsScheme {
-    when: the_gui_loads(options)
+    when: a_look_is_first_used(look, options)
 
-    ensures: the_theme_uses(material_scheme(options.app_colour))
+    ensures:
+        if look = material:
+            the_theme_uses(look, material_scheme(options.app_colour))
+        if look = material_dark:
+            the_theme_uses(look, material_scheme_dark(options.app_colour))
+}
+
+-- The handles and menu of a selection are in the colours of the look of the
+-- face the selection is in. A requester is in the app's look.
+invariant WhatTheGuiOpensItselfFollowsTheLook {
+    for face in Face:
+        colours_of_handles_and_menu(face) = colours_of(face.look)
 }
 
 -- No gradient, bevel or 3D edge anywhere in the material look: each fill is

@@ -193,6 +193,10 @@ public interface ScreenPort {
         return TouchTarget.REACH;
     }
 
+    default ColourScheme colourScheme() {
+        return ColourScheme.LIGHT;
+    }
+
     /** Changes what the pointer looks like, and with no display does nothing. */
     default void useCursor(ScreenCursor cursor) {
     }

@@ -132,7 +132,7 @@ public final class AppReb {
         Optional<String> website = optional("website", "a url!", UrlValue.class).map(AnyStringValue::form);
         Category category = category();
         Optional<Colour> declaredColour = colour();
-        GuiLook look = wordFromList("look", GuiLook::fromWord, "material, r3-2010").orElse(GuiLook.MATERIAL);
+        GuiLook look = wordFromList("look", GuiLook::fromWord, GuiLook.listed()).orElse(GuiLook.MATERIAL);
         Map<Service, String> uses = uses();
         List<String> requires = requires();
         Product product = wordFromList("product", Product::named, Product.listed()).orElse(Product.FULL);

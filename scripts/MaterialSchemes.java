@@ -26,9 +26,10 @@ public final class MaterialSchemes {
     public static void main(String[] arguments) {
         MaterialDynamicColors colours = new MaterialDynamicColors();
         Map<String, Function<MaterialDynamicColors, DynamicColor>> roles = roles();
+        boolean isDark = arguments[0].equals("dark");
         StringBuilder table = new StringBuilder();
         for (int seed : SEEDS) {
-            DynamicScheme scheme = new SchemeTonalSpot(Hct.fromInt(0xFF000000 | seed), false, 0.0);
+            DynamicScheme scheme = new SchemeTonalSpot(Hct.fromInt(0xFF000000 | seed), isDark, 0.0);
             for (Map.Entry<String, Function<MaterialDynamicColors, DynamicColor>> role : roles.entrySet()) {
                 int argb = role.getValue().apply(colours).getArgb(scheme);
                 table.append(hex(seed)).append(' ').append(role.getKey()).append(' ')

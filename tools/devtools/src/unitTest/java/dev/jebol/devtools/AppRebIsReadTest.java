@@ -298,10 +298,12 @@ class AppRebIsReadTest {
     }
 
     @Test
-    @DisplayName("look: is material or r3-2010, and material when absent")
-    void theLookIsMaterialOrTheOld() {
+    @DisplayName("look: is material, material-dark, material-auto or r3-2010, and material when absent")
+    void theLookIsOneOfFour() {
         assertThat(declared(smallestWith("look: r3-2010\n")).look()).isEqualTo(GuiLook.R3_2010);
         assertThat(declared(smallestWith("look: material\n")).look()).isEqualTo(GuiLook.MATERIAL);
+        assertThat(declared(smallestWith("look: material-dark\n")).look()).isEqualTo(GuiLook.MATERIAL_DARK);
+        assertThat(declared(smallestWith("look: material-auto\n")).look()).isEqualTo(GuiLook.MATERIAL_AUTO);
         assertThat(declared(ATestApp.smallestIn(directory)).look()).isEqualTo(GuiLook.MATERIAL);
     }
 

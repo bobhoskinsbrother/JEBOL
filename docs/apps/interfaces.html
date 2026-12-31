@@ -54,7 +54,16 @@
 
 <h2 id="looks">Colours and looks</h2>
 
-<p>Faces are drawn in Material 3, its colours a light scheme made from the app's <code>colour:</code> in <code>app.reb</code>, or from Material's baseline purple when there is none. <code>look r3-2010</code> in a layout draws the faces after it, and the faces of panels after it, as the 2010 R3 GUI did; <code>look material</code> switches back. <code>look: r3-2010</code> in <code>app.reb</code> makes the 2010 look the app's own. <code>material-scheme 0.120.215</code> returns the scheme for a colour, an object of Material's 49 colour roles, each a tuple.</p>
+<p>Faces are drawn in Material 3, in colours made from the app's <code>colour:</code> in <code>app.reb</code>, or from Material's baseline purple when there is none. There are four looks:</p>
+
+<table>
+<tr><td><code>material</code></td><td>light, and the default</td></tr>
+<tr><td><code>material-dark</code></td><td>dark</td></tr>
+<tr><td><code>material-auto</code></td><td>light or dark, as the system is when a window opens. On Android and iOS it is light.</td></tr>
+<tr><td><code>r3-2010</code></td><td>as the 2010 R3 GUI drew them</td></tr>
+</table>
+
+<p><code>look:</code> in <code>app.reb</code> sets the look of the app's windows. <code>look</code> in a layout sets it for the faces after it, and for the faces of panels after it.</p>
 
 <pre class="language-rebol">view [
     button "Material"
@@ -62,6 +71,14 @@
     button "2010"
     panel [button "2010 too"]
 ]</pre>
+
+<p>For colours of your own:</p>
+
+<table>
+<tr><td><code>material-scheme 0.120.215</code></td><td>returns the light colours made from a colour: an object of Material's 49 colour roles, such as <code>primary</code> and <code>on-surface</code>, each a tuple</td></tr>
+<tr><td><code>material-scheme/dark 0.120.215</code></td><td>returns the dark ones</td></tr>
+<tr><td><code>colour-scheme?</code></td><td>returns <code>light</code> or <code>dark</code>, as the system is now</td></tr>
+</table>
 
 <h2 id="fonts">Fonts</h2>
 

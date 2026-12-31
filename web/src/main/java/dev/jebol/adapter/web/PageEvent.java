@@ -1,5 +1,6 @@
 package dev.jebol.adapter.web;
 
+import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.Fired;
 import dev.jebol.domain.host.Firing;
 import dev.jebol.domain.host.Navigation;
@@ -37,6 +38,10 @@ final class PageEvent {
 
     boolean isWholeMeasurement() {
         return eventFields.readWholeNumber("wide").isPresent() && eventFields.readWholeNumber("high").isPresent();
+    }
+
+    ColourScheme readColourScheme() {
+        return ColourScheme.fromDarkness(isHeld("dark"));
     }
 
     boolean isAnswer() {

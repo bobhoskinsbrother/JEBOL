@@ -83,7 +83,7 @@ class AnLlmIsToldWhereALayoutStopsEndToEndTest {
                 llm.use("match", LAYOUT.with("code", """
                         text "a" %s field""".formatted(command.example())))).startsWith("layout reads all of it"));
         assertThat(llm.use("match", LAYOUT.with("code", "look 1990 text {a}")))
-                .startsWith("It stops at line 1: look needs one of material r3-2010.");
+                .startsWith("It stops at line 1: look needs one of material material-dark material-auto r3-2010.");
         assertThat(llm.use("match", LAYOUT.with("code", """
                 title "Hello" name: field button "Greet" do [alert get-face name]""")))
                 .contains("line 1: do [alert get-face name]");

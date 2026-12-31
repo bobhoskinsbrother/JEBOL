@@ -103,8 +103,11 @@ debug: []
 remind: off
 wrapped: false
 styles: make map! 30
-looks: make map! 2
+looks: make map! 4
 looking: none
+system-scheme: none
+app-styles: none
+looks-of-styles: none
 fonts: make map! 20
 dialect: make object! 50
 actions: make object! 20
@@ -151,11 +154,63 @@ mode: 'up
 over: no
 value: none
 ]
-the-looks: [material r3-2010]
-current-look: does [any [guie/looking select system/options 'app-look 'material]]
-style-in-look: func [look [word!] name [word!] /local restyled] [
+the-looks: [material material-dark material-auto r3-2010]
+guie/looks-of-styles: context [
+settle: func [
+"MATERIAL-AUTO as the Material look the system calls for, and any other look as itself."
+look [word!]
+] [
+unless look = 'material-auto [return look]
+unless guie/system-scheme [guie/system-scheme: colour-scheme?]
+pick [material-dark material] 'dark = guie/system-scheme
+]
+is-material?: func [look [word!]] [
+true? all [look <> 'r3-2010 value? 'material-look object? get 'material-look]
+]
+styles-in: func [
+"The styles of a look, made the first time they are asked for."
+look [word!]
+] [
 any [
-all [restyled: select guie/looks look select restyled name]
+select guie/looks look
+all [is-material? look material-look/dress look]
+guie/styles
+]
+]
+make-among: func [
+"Makes styles whose parents are among these, and puts them there."
+styles [map!]
+list [block!]
+/local saved
+] [
+saved: guie/styles
+guie/styles: styles
+make-each list
+guie/styles: saved
+styles
+]
+make-each: func [
+list [block!]
+/local name parent spec spot
+] [
+assert-gui parse list [
+some [
+spot:
+set name set-word!
+set parent opt word!
+set spec block!
+(make-style to-word name parent spec)
+]
+] ["Invalid style syntax:" spot]
+debug-gui 'dialect [name]
+]
+]
+current-look: does [
+guie/looks-of-styles/settle any [guie/looking select system/options 'app-look 'material]
+]
+style-in-look: func [look [word!] name [word!]] [
+any [
+select guie/looks-of-styles/styles-in look name
 select guie/styles name
 ]
 ]
@@ -199,18 +254,13 @@ wait: 32514
 stylize: func [
 {Create one or more styles (with simple style dialect).}
 list [block!] "Format: name: [def], name: parent [def]"
-/local name parent spec style spot
 ] [
-assert-gui parse list [
-some [
-spot:
-set name set-word!
-set parent opt word!
-set spec block!
-(make-style to-word name parent spec)
+guie/looks-of-styles/make-each list
+if guie/app-styles [
+append guie/app-styles copy/deep list
+foreach [look styles] guie/looks [guie/looks-of-styles/make-among styles copy/deep list]
 ]
-] ["Invalid style syntax:" spot]
-debug-gui 'dialect [name]
+exit
 ]
 make-style: funct [
 "GUI API function for creating a style."
@@ -2398,7 +2448,7 @@ btns: make block! 4
 if ask [append btns [button "Yes" close true button "No" close false]]
 if any [warn not ask] [append btns [button "Ok" close true]]
 if cancel [append btns [button "Cancel" close false]]
-win-gob: either 'material = current-look [
+win-gob: either guie/looks-of-styles/is-material? current-look [
 material-look/open-requester title message btns
 ] [
 view/modal/options compose/deep/only [
@@ -2554,7 +2604,7 @@ make-window-panel: funct [
 content
 opts
 ] [
-guie/looking: none
+guie/looking: guie/system-scheme: none
 panel: make-panel 'backdrop content opts
 win-face: make-face 'window [size: get-facet panel 'size]
 win-face/gob/text: find-title-text panel
@@ -2756,12 +2806,13 @@ handle-radius: 10
 handle-reach: 24
 menu-high: 48
 menu-gap: 8
-colours: does [
-either all [value? 'material-look object? get 'material-look] [
+colours: has [scheme] [
+either guie/looks-of-styles/is-material? 'material [
+scheme: material-look/scheme-in any [select face 'look 'material]
 reduce [
-material-look/scheme/primary
-material-look/scheme/surface-container-highest
-material-look/scheme/on-surface
+scheme/primary
+scheme/surface-container-highest
+scheme/on-surface
 ]
 ] [
 reduce [0.90.200 64.64.64 white]
@@ -4230,9 +4281,10 @@ out: make block! (length? text) / 20 + 1
 emit: func [data] [repend out data]
 s: none
 para: make string! 20
-material?: 'material = current-look
-ft: what-font? either material? ['m-title] ['title]
-fb: what-font? either material? ['m-message] ['base]
+material?: guie/looks-of-styles/is-material? look: current-look
+if material? [guie/looks-of-styles/styles-in look]
+ft: what-font? either material? [material-look/font-in look 'm-title] ['title]
+fb: what-font? either material? [material-look/font-in look 'm-message] ['base]
 fc: what-font? 'code
 emit [
 'font fb/font

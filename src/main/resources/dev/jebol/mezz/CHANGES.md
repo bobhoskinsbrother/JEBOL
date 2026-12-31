@@ -331,9 +331,18 @@ differs from Rebol's:
     nearest that does whose box, grown to 48x48 about its centre, holds them
     (REACH-PRESS).
   - The 2010 styles themselves are unchanged. **`modules/jebol-material.reb`,**
-    JEBOL's own, which LOAD-GUI runs after `r3-gui.reb`, builds Material's
-    styles in a copy of `guie/styles` and keeps them in
-    `guie/looks/material`.
+    JEBOL's own, which LOAD-GUI runs after `r3-gui.reb`, adds MATERIAL-LOOK.
+    Its DRESS builds a look's styles in a copy of `guie/styles` and keeps them
+    in `guie/looks`, and `guie/looks-of-styles/styles-in` calls it the first
+    time a face of that look is made: `material` in light colours,
+    `material-dark` in dark ones. SETTLE there turns `material-auto` into one
+    of the two by COLOUR-SCHEME?, asked once for each window.
+  - STYLIZE, once the GUI is loaded, makes a style in every look as well as in
+    `guie/styles`, its parent being that look's, and keeps its definition in
+    `guie/app-styles` for a look made later. MAKE-EACH in
+    `guie/looks-of-styles` is STYLIZE as it was. The GUI's words are the
+    script's own, so what JEBOL adds goes in a context, where it cannot take
+    a name an app has.
 
 BorrowedFilesLoadWholeTest fails if any file stops partway, and its list of
 known stops is empty. A file that stops defines nothing below the line it

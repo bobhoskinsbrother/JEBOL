@@ -1,17 +1,59 @@
 REBOL [
 	Title: "JEBOL's Material 3 look for the R3 GUI"
 	Purpose: {
-		Restyles the 2010 GUI's styles in Material 3: the colours of a light
-		Tonal Spot scheme from the app's colour, shapes without gradients or
-		bevels, state layers and Material's sizes and spacing. LOAD-GUI does
-		this file after r3-gui.reb. The styles go in guie/looks/material, and
+		Restyles the 2010 GUI's styles in Material 3: the colours of a Tonal
+		Spot scheme from the app's colour, light or dark, shapes without
+		gradients or bevels, state layers and Material's sizes and spacing.
+		LOAD-GUI does this file after r3-gui.reb. DRESS makes the styles of a
+		look the first time it is used and puts them in guie/looks, and
 		guie/styles keeps the 2010 ones for look r3-2010.
 	}
 	Rules: %spec/gui-look.allium
 ]
 
 material-look: context [
-	scheme: material-scheme select system/options 'app-colour
+	schemes: make map! 2
+	dress: none
+
+	scheme-in: func [
+		"The colours of a look: dark ones for MATERIAL-DARK, and light ones for any other."
+		look [word!]
+		/local seed
+	][
+		look: either look = 'material-dark [look]['material]
+		seed: select system/options 'app-colour
+		any [
+			select schemes look
+			put schemes look either look = 'material-dark [material-scheme/dark seed][material-scheme seed]
+		]
+	]
+
+	font-in: func [
+		"A look's own font of a name."
+		look [word!] name [word!]
+	][
+		either look = 'material-dark [to word! join "dark-" name][name]
+	]
+
+	name-fonts: func [
+		"Definitions with the names of their fonts, those starting m-, as the look has them."
+		look [word!] definitions [any-block!]
+	][
+		forall definitions [
+			case [
+				any [block? first definitions paren? first definitions][
+					name-fonts look first definitions
+				]
+				all [
+					any-word? first definitions
+					find/match form to word! first definitions "m-"
+				][
+					change definitions to type? first definitions font-in look to word! first definitions
+				]
+			]
+		]
+		head definitions
+	]
 
 	hover: 0.08
 	pressed: 0.12
@@ -79,8 +121,9 @@ material-look: context [
 	open-requester: func [
 		"Opens a requester and waits for it: its title, its message and its buttons at the right."
 		title [string!] message [string!] buttons [block!]
-		/local wide high size shown layout
+		/local wide high size shown layout scheme
 	][
+		scheme: scheme-in current-look
 		wide: min 312 (first system/view/screen-gob/size) - 88
 		high: 4 + message-high message wide - 2
 		size: as-pair wide min high 240
@@ -97,12 +140,16 @@ material-look: context [
 	]
 ]
 
-use [saved m] [
-	m: material-look/scheme
-	saved: guie/styles
-	guie/styles: copy saved
+material-look/dress: use [m] [
+	func [
+		"Makes a Material look's styles, and those the app has made, and keeps them in guie/looks."
+		look [word!]
+		/local styles
+	][
+	m: material-look/scheme-in look
+	styles: copy guie/styles
 
-	fontize [
+	fontize material-look/name-fonts look copy/deep [
 		m-body: base [
 			font: [size: 14 color: (m/on-surface) space: 0.25x0]
 			para: [origin: 0x0 margin: 0x0 wrap?: false valign: 'middle]
@@ -164,7 +211,7 @@ use [saved m] [
 		]
 	]
 
-	stylize [
+	guie/looks-of-styles/make-among styles material-look/name-fonts look copy/deep [
 		group: group [
 			facets: [margin: 0x0 spacer: 8x8]
 		]
@@ -660,6 +707,9 @@ use [saved m] [
 		]
 	]
 
-	guie/looks/material: guie/styles
-	guie/styles: saved
+	unless empty? guie/app-styles [guie/looks-of-styles/make-among styles copy/deep guie/app-styles]
+	put guie/looks look styles
+	]
 ]
+
+guie/app-styles: copy []

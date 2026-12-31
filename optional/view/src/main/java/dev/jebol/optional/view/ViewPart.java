@@ -30,6 +30,7 @@ public final class ViewPart implements OptionalNatives {
                 new CaptureFunctionKeysNative(granted),
                 new ZoomWindowNative(granted),
                 new CaretToOffsetNative(granted),
+                new ColourSchemeNative(granted),
                 new MaterialSchemeNative(),
                 new OffsetToCaretNative(granted),
                 new SizeTextNative(granted));
