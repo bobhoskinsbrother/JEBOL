@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -40,11 +41,12 @@ class WebScreenServerFromTheSourceTest {
     private WebScreenServer serving;
     private OneSurfaceScreen screen;
     private HttpClient client;
+    private final AtomicLong millisecondsNow = new AtomicLong();
 
     @BeforeEach
     void startServing() throws IOException {
         serving = WebScreenServer.on(0, new ClasspathFiles());
-        screen = PageScreen.showTo(serving, new ClasspathFiles());
+        screen = PageScreen.showTo(serving, new ClasspathFiles(), millisecondsNow::get);
         serving.reportTo(screen);
         client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5)).build();
@@ -71,9 +73,17 @@ class WebScreenServerFromTheSourceTest {
     }
 
     private String waitForTheNextPicture() throws IOException {
+        return waitForTheNext("event: paint");
+    }
+
+    private String waitForTheNextTitle() throws IOException {
+        return waitForTheNext("event: title");
+    }
+
+    private String waitForTheNext(String event) throws IOException {
         StringBuilder message = new StringBuilder();
         while (true) {
-            int startsAt = message.indexOf("event: paint");
+            int startsAt = message.indexOf(event);
             if (startsAt >= 0 && message.indexOf("\n\n", startsAt) >= 0) {
                 return message.toString();
             }
@@ -107,6 +117,12 @@ class WebScreenServerFromTheSourceTest {
         lastPostSaid = "POST %s -> %d [%s]".formatted(
                 where, answer.statusCode(), answer.body().strip());
         return answer.statusCode();
+    }
+
+    private void leaveThePageFor(long milliseconds) throws Exception {
+        assertThat(post("event", """
+                {"type":"close"}""")).as("%s", lastPostSaid).isEqualTo(204);
+        millisecondsNow.addAndGet(milliseconds);
     }
 
     private String lastPostSaid = "nothing posted yet";
@@ -182,6 +198,15 @@ class WebScreenServerFromTheSourceTest {
                     <script src="jebol-served-page.js">""");
             assertThat(page).doesNotContain("<script>");
             assertThat(get("jebol-served-page.js").body()).contains("EventSource('paint')");
+        }
+
+        @Test
+        @DisplayName("is at its own address alone: one beneath it that names nothing is not found")
+        @Timeout(20)
+        void isNotFoundAtAnotherAddress() throws Exception {
+            assertThat(get("").statusCode()).isEqualTo(200);
+            assertThat(get("nothing-here").statusCode()).isEqualTo(404);
+            assertThat(get("nothing/here.html").statusCode()).isEqualTo(404);
         }
 
         @ParameterizedTest
@@ -595,14 +620,72 @@ class WebScreenServerFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a close carries nothing more, and is delivered")
+        @DisplayName("a close carries nothing more, and is delivered once the page has been gone for five seconds")
         @Timeout(20)
         void carriesNothingForAClose() throws Exception {
             showAWindowAt(10, 20);
 
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"close"}"""))
+            leaveThePageFor(4_999);
+            assertThat(screen.acceptNextEvent()).isEmpty();
+
+            millisecondsNow.incrementAndGet();
+            assertThat(screen.acceptNextEvent())
                     .contains(makeAnEvent(ScreenEventType.CLOSE, new ScreenEventDetail.NothingMore()));
+            assertThat(screen.acceptNextEvent()).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("a page that comes back")
+    class ThePageThatComesBack {
+
+        @BeforeEach
+        void showAWindow() throws Exception {
+            openThePageInABrowser(640, 480);
+            Interpreter interpreter = makeAnInterpreterOnThisScreen();
+            String opening = """
+                    view/no-wait/options make gob! [size: 100x100 color: 10.20.30] [title: "Notes"]""";
+            interpreter.defineNewWordsIn(opening);
+            interpreter.run(opening);
+            waitForTheNextPicture();
+        }
+
+        @Test
+        @DisplayName("after a reload has its window, and nothing is closed")
+        @Timeout(20)
+        void keepsItsWindowOverAReload() throws Exception {
+            leaveThePageFor(1_000);
+            pictureStream.close();
+            openThePageInABrowser(640, 480);
+            millisecondsNow.addAndGet(60_000);
+
+            assertThat(screen.acceptNextEvent()).isEmpty();
+            assertThat(waitForTheNextPicture()).contains("""
+                    "colour":"#0a141e",""");
+        }
+
+        @Test
+        @DisplayName("after its connection dropped is given the picture and the title again, at the size it had")
+        @Timeout(20)
+        void isPaintedAfterADroppedConnection() throws Exception {
+            pictureStream.close();
+            openThePageInABrowser();
+
+            assertThat(screen.acceptNextEvent()).isEmpty();
+            assertThat(waitForTheNextPicture()).contains("""
+                    "colour":"#0a141e",""");
+            assertThat(waitForTheNextTitle()).contains("Notes");
+        }
+
+        @Test
+        @DisplayName("asks again before it is left, while the app has unsaved work")
+        @Timeout(20)
+        void isGuardedAgain() throws Exception {
+            serving.guardLeaving(true);
+            pictureStream.close();
+            openThePageInABrowser();
+
+            assertThat(waitForTheNext("event: guard")).contains("true");
         }
     }
 
@@ -672,8 +755,9 @@ class WebScreenServerFromTheSourceTest {
         @DisplayName("a close from the page is one close for each window")
         @Timeout(20)
         void closeBothOnAClose() throws Exception {
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"close"}"""))
+            leaveThePageFor(5_000);
+
+            assertThat(screen.acceptNextEvent())
                     .contains(new ScreenEvent(ScreenEventType.CLOSE, lower));
             assertThat(screen.acceptNextEvent())
                     .contains(new ScreenEvent(ScreenEventType.CLOSE, upper));
@@ -719,8 +803,7 @@ class WebScreenServerFromTheSourceTest {
 
             post("event", """
                     {"type":"key","code":97}""");
-            post("event", """
-                    {"type":"close"}""");
+            leaveThePageFor(5_000);
             interpreter.run("do-events");
 
             assertThat(interpreter.display(interpreter.run("mold seen")))

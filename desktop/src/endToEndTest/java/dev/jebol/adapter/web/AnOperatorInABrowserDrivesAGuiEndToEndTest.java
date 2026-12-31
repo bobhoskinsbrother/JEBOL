@@ -135,6 +135,22 @@ class AnOperatorInABrowserDrivesAGuiEndToEndTest {
     }
 
     @Test
+    @DisplayName("a page that is reloaded shows its window again, and a click on it is heard")
+    void keepsItsWindowOverAReload() {
+        openAWindowRecordingWhatItHears();
+        waitUntilThePageHasPaintedTheScreen();
+
+        browser.navigate().refresh();
+
+        placeTheOperatorAt(20 + 40, 30 + 50).click().perform();
+        waitUntilTheScriptHasHeard("""
+                not none? find/only heard [down 40x50]""");
+        assertThat(answerTo("""
+                reduce [length? system/view/screen-gob none? find mold heard "close"]"""))
+                .isEqualTo("[1 #(true)]");
+    }
+
+    @Test
     @DisplayName("moving the mouse over the page is heard as moves, each with where the pointer is")
     void hearsAMove() {
         openAWindowRecordingWhatItHears();

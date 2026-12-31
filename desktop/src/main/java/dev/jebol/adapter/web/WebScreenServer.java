@@ -11,6 +11,7 @@ import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.HistoryEntry;
 import dev.jebol.domain.host.ImagePort;
+import dev.jebol.domain.host.ScreenEventType;
 import dev.jebol.domain.render.DrawingCommand;
 import dev.jebol.domain.render.FontFamily;
 import dev.jebol.domain.render.TextMeasurement;
@@ -57,6 +58,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     private final CarriedFaces faces;
     private volatile OneSurfaceScreen screen;
     private volatile String capturedFunctionKeys;
+    private volatile boolean hasUnsavedWork;
     private volatile int width;
     private volatile int height;
     private volatile ColourScheme colourScheme = ColourScheme.LIGHT;
@@ -202,6 +204,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     @Override
     public void guardLeaving(boolean unsavedWork) {
+        hasUnsavedWork = unsavedWork;
         dispatchToRegisteredBrowsers("guard", history.guard(unsavedWork));
     }
 
@@ -224,6 +227,11 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     }
 
     private void servePage(HttpExchange exchange) throws IOException {
+        if (!exchange.getRequestURI().getPath().equals(root)) {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+            return;
+        }
         byte[] page = WebScreenPage.HTML.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
         exchange.sendResponseHeaders(200, page.length);
@@ -255,8 +263,12 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
                 if (keys != null) {
                     stream.write(eventBytes("function-keys", keys));
                 }
+                if (hasUnsavedWork) {
+                    stream.write(eventBytes("guard", history.guard(true)));
+                }
                 stream.flush();
             }
+            Optional.ofNullable(screen).ifPresent(OneSurfaceScreen::pageArrived);
         } catch (IOException wentAway) {
             browserConnections.remove(stream);
             throw wentAway;
@@ -319,7 +331,12 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
             pageEvent.readPointer().ifPresent(screen::reportPointer);
             return;
         }
-        pageEvent.asEvent().ifPresent(kind ->
-                pageEvent.readDetails(kind).ifPresent(detail -> screen.report(kind, detail)));
+        pageEvent.asEvent().ifPresent(kind -> {
+            if (kind == ScreenEventType.CLOSE) {
+                screen.pageLeft();
+            } else {
+                pageEvent.readDetails(kind).ifPresent(detail -> screen.report(kind, detail));
+            }
+        });
     }
 }

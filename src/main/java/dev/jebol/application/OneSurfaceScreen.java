@@ -37,6 +37,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -45,6 +46,7 @@ import java.util.function.LongSupplier;
 public final class OneSurfaceScreen extends GobScreen {
 
     private static final long NANOSECONDS_IN_A_MILLISECOND = 1_000_000;
+    private static final long MILLISECONDS_FOR_PAGE_TO_RETURN = 5_000;
 
     public static final int CSS_PIXELS_PER_INCH = 96;
 
@@ -65,6 +67,7 @@ public final class OneSurfaceScreen extends GobScreen {
     private PairValue viewport = PairValue.of(0, 0);
     private boolean isPictureRequired;
     private Optional<String> titleShown = Optional.empty();
+    private OptionalLong pageLeftAt = OptionalLong.empty();
     private Optional<GobValue> keptAboveTheKeyboard = Optional.empty();
     private int keyboardHigh;
     private final Map<GobStorage, WindowZoom> zooms = new IdentityHashMap<>();
@@ -212,6 +215,14 @@ public final class OneSurfaceScreen extends GobScreen {
 
     public void reportPointer(PointerReport report) {
         posts.add(new ScreenPost.Pointed(report, millisecondsNow.getAsLong()));
+    }
+
+    public void pageLeft() {
+        posts.add(new ScreenPost.PageLeft(millisecondsNow.getAsLong()));
+    }
+
+    public void pageArrived() {
+        posts.add(new ScreenPost.PageArrived());
     }
 
     public void hideSurface() {
@@ -504,10 +515,33 @@ public final class OneSurfaceScreen extends GobScreen {
                     }
                     yield presses.take(report, receivedAt);
                 }
+                case ScreenPost.PageLeft(long leftAt) -> {
+                    pageLeftAt = OptionalLong.of(leftAt);
+                    yield List.of();
+                }
+                case ScreenPost.PageArrived() -> {
+                    pageLeftAt = OptionalLong.empty();
+                    requirePictureAndTitle();
+                    yield List.of();
+                }
             };
             reports.forEach(this::address);
         }
         presses.passTime(millisecondsNow.getAsLong()).forEach(this::address);
+        closeWindowsOfDepartedPage();
+    }
+
+    private void requirePictureAndTitle() {
+        isPictureRequired = true;
+        titleShown = Optional.empty();
+    }
+
+    private void closeWindowsOfDepartedPage() {
+        if (pageLeftAt.isPresent()
+                && millisecondsNow.getAsLong() - pageLeftAt.getAsLong() >= MILLISECONDS_FOR_PAGE_TO_RETURN) {
+            pageLeftAt = OptionalLong.empty();
+            address(new ScreenReport(ScreenEventType.CLOSE, new ScreenEventDetail.NothingMore()));
+        }
     }
 
     private void address(ScreenReport report) {
@@ -624,6 +658,12 @@ public final class OneSurfaceScreen extends GobScreen {
         }
 
         record Pointed(PointerReport report, long receivedAt) implements ScreenPost {
+        }
+
+        record PageLeft(long leftAt) implements ScreenPost {
+        }
+
+        record PageArrived() implements ScreenPost {
         }
     }
 

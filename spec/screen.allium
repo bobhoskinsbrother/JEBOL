@@ -890,9 +890,17 @@ rule AKeyBelongsToTheWindowLastPressedIn {
 -- The page reports the close when it is hidden for good, never on
 -- beforeunload: a leave the browser asks about can still be cancelled
 -- (nav.allium's APageClosesWhenItIsHiddenForGood).
+--
+-- A page being loaded again says the same as one being shut. So where the
+-- program runs apart from the page, as it does under the command line, the
+-- windows wait five seconds for a page to come back. One that does, after a
+-- reload or a dropped connection, is sent the whole picture and the title
+-- again, and is told again of unsaved work, since it holds nothing of what
+-- was sent before.
 rule ThePageClosingClosesEveryWindowOnIt {
     when: ThePageReported(port, kind, fields)
     requires: kind = close
+    requires: not a_page_comes_back_in_time(port)
 
     ensures:
         for window in port.open_windows:
