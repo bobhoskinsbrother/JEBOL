@@ -492,3 +492,37 @@ it is open, debugs it and packages it, and says what passed. If CI cannot build 
 app under Rosetta, the script builds it there too.
 
 **Done when** the download page says which version was tried on an Intel Mac.
+
+### 40. The project's scripts in REBOL
+
+The owner, 2026-12-31: many of the Python and shell scripts could be REBOL scripts, run by
+JEBOL itself. There are 27 in Python, about 4,100 lines, and 34 in shell, about 2,200, in
+`scripts/`, `ios/` and `android/`. Moving them uses JEBOL on real work every day, which
+finds what is missing or slow in it, and leaves Python out of what a machine needs.
+
+**What moves,** one script at a time, the simplest first:
+
+1. **Those that read files and print a report,** such as `c-parity.py`, `c-surface.py`,
+   `complexity.py`, `obligations.py` and `runtime-parity.py`.
+2. **Those that make a file the project keeps,** such as `make-uts46-tables.py`,
+   `terminal-width-table.py` and `import-material-colour.py`.
+3. **Those that run programs and compare what they print,** such as the sweeps,
+   `timing.py` and `fuzz-bytes.py`. JEBOL and R3 stay processes that the script starts, so
+   a fault in the JEBOL that runs the script does not change what is measured.
+4. **The shell scripts that do more than call one program after another,** such as those
+   that make the test certificates.
+
+**What stays as it is:** `setup-machine.sh`, which runs before there is a Java to run
+JEBOL on; `build-r3.sh`, `carry-jebol.sh` and others that only call a compiler or Xcode;
+the PowerShell scripts, which call Windows itself; and the JavaScript of the page and of
+the VS Code extension.
+
+**To settle first:** which JEBOL runs them. One built from the tree may be broken by the
+change that is being checked, so a script the build or CI needs runs on a released one.
+
+A moved script gives the same output as the one it replaces, on the same input, before the
+old one is deleted. What JEBOL turns out to lack is fixed in JEBOL, not worked around in
+the script.
+
+**Done when** no Python is left in the project, and each shell script left is one of those
+that stay.
