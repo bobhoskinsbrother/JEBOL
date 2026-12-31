@@ -484,6 +484,11 @@ rule AMenuIsLeft {
 -- compact-list is a text-list whose rows are 36 high rather than 56, for a
 -- long list of short texts, such as files.
 --
+-- Every list draws the rows in view and as many on either side, and draws
+-- others as it is scrolled to them, so a long list scrolls as a short one does.
+-- A row pressed is the one under the pointer however far down the list it is,
+-- though an event's own place comes round again every 65536.
+--
 -- status-text takes its text from set-face, and its tone from set-face/field
 -- with 'tone.
 --

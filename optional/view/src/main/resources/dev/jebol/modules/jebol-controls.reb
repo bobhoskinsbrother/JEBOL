@@ -428,7 +428,7 @@ guie/controls: context [
 		gob: sub-gob? face
 		clear gob/draw
 		append gob/draw [pen false]
-		draw-list-column face coloured-rows face/facets/contents get-facet face 'palette 2x2
+		draw-list-column face coloured-rows choose-list-rows face get-facet face 'palette 2x2
 		foreach number face/state/selected [color-list-cell face number false]
 		show-later face
 	]

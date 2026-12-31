@@ -4516,9 +4516,42 @@ text
 'reset-matrix
 ]
 ]
+list-rows-in-view: funct [
+{Return the first and last rows a list shows, some of which it may not have.}
+face
+] [
+gob: sub-gob? face
+top: negate gob/offset/y
+high: face/facets/row-size/y
+first-row: 1 + to integer! top / high
+reduce [first-row first-row + 1 + to integer! face/gob/size/y / high]
+]
+choose-list-rows: funct [
+{Size a list's gob for all its rows, and return those to draw: the ones in view, and as many on either side.}
+face
+] [
+gob: sub-gob? face
+rows: face/facets/contents
+size: face/facets/row-size
+gob/size: as-pair size/x size/y * (length? rows) + 2
+furthest: max 0 gob/size/y - face/gob/size/y
+if furthest < negate gob/offset/y [gob/offset: as-pair gob/offset/x negate furthest]
+in-view: list-rows-in-view face
+beside: in-view/2 - in-view/1
+face/facets/first-row: max 1 in-view/1 - beside
+face/facets/last-row: min length? rows in-view/2 + beside
+copy/part skip rows face/facets/first-row - 1 max 0 face/facets/last-row - face/facets/first-row + 1
+]
+is-list-view-drawn?: funct [face] [
+in-view: list-rows-in-view face
+all [
+face/facets/first-row <= in-view/1
+face/facets/last-row >= min in-view/2 length? face/facets/contents
+]
+]
 draw-list-column: funct [
 face
-list
+list {The rows chosen by choose-list-rows.}
 xy
 ] [
 gob: sub-gob? face
@@ -4526,38 +4559,34 @@ out: gob/draw
 color: get-facet face 'area-color
 fstyle: face-font? face
 size: face/facets/row-size
+xy: size * 0x1 * (face/facets/first-row - 1) + xy
 foreach item list [
 contents: either all [get-facet face 'rich-list-items block? item] [item] [form item]
 append out draw-list-cell xy size color fstyle contents
 xy: size * 0x1 + xy
 ]
-gob/size: as-pair size/x xy/y
 ]
 find-list-cell: funct [
+{Return the row at a place in view. An event's place comes round again every 65536.}
 face
 y
 ] [
-num: 0
-dy: face/facets/row-size/y
 gob: sub-gob? face
-out: find gob/draw 'translate
-forskip out face/facets/skip-len [
-++ num
-if all [
-pos: second out
-pos/y <= y (pos/y + dy) > y
-] [return num]
-]
-return none
+top: negate gob/offset/y
+y: top + modulo y - top 65536
+if y < 2 [return none]
+num: 1 + to integer! y - 2 / face/facets/row-size/y
+if num <= length? face/facets/contents [num]
 ]
 mark-list-cell: funct [
 face
 n
 color
 ] [
+if any [n < face/facets/first-row n > face/facets/last-row] [exit]
 gob: sub-gob? face
 out: find gob/draw 'translate
-out: skip out n - 1 * face/facets/skip-len + 3
+out: skip out n - face/facets/first-row * face/facets/skip-len + 3
 change out color
 ]
 color-list-cell: funct [
@@ -4598,6 +4627,8 @@ selected: copy []
 faced: [
 row-size: 0x0
 skip-len: 0
+first-row: 1
+last-row: 0
 ]
 actors: [
 on-make: [
@@ -4605,7 +4636,7 @@ append face/gob gob: make gob! [
 size: face/facets/size
 data: face
 ]
-gob/draw: out: make block! 10 * length? face/facets/contents
+gob/draw: out: copy []
 face/facets/row-size: 3 + face-char-size? face
 face/facets/skip-len: length? draw-list-cell 0x0 10x10 0.0.0 face-font? face ""
 do-style face 'on-update none
@@ -4618,7 +4649,7 @@ on-update: [
 gob: sub-gob? face
 clear out: gob/draw
 append out [pen false]
-draw-list-column face face/facets/contents 2x2
+draw-list-column face choose-list-rows face 2x2
 foreach n face/state/selected [
 color-list-cell face n false
 ]
@@ -4635,6 +4666,10 @@ on-scroll: [
 gob: sub-gob? face
 size: max 0x0 gob/size - face/gob/size
 gob/offset: arg/state/value * size * 0x-1
+unless is-list-view-drawn? face [
+do-style face 'on-update none
+if face/state/over [color-list-cell face face/state/over on]
+]
 show-later face
 true
 ]

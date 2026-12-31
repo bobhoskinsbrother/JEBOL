@@ -726,7 +726,7 @@ material-look/dress: use [m] [
 						size: face/facets/size
 						data: face
 					]
-					gob/draw: out: make block! 10 * length? face/facets/contents
+					gob/draw: out: copy []
 					face/facets/row-size: as-pair face/facets/size/x get-facet face 'row-high
 					face/facets/skip-len: length? draw-list-cell 0x0 10x10 0.0.0 face-font? face ""
 					do-style face 'on-update none

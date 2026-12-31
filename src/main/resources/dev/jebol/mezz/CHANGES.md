@@ -342,7 +342,13 @@ differs from Rebol's:
     `'reach`, a press and its release on no face that takes one move onto the
     nearest that does whose box, grown to 48x48 about its centre, holds them
     (REACH-PRESS).
-  - The 2010 styles themselves are unchanged. **`modules/jebol-material.reb`,**
+  - **Long lists:** TEXT-LIST-BOX draws the rows in view and as many on either
+    side (CHOOSE-LIST-ROWS), and draws again when ON-SCROLL has gone past those,
+    where 2010's drew every row; it moves back to its last row when it is given
+    fewer; and FIND-LIST-CELL works out the row from the place, because an
+    event's place is 16 bits and a press past 32767 found no row.
+  - The 2010 styles otherwise look and behave as they did.
+    **`modules/jebol-material.reb`,**
     JEBOL's own, which LOAD-GUI runs after `r3-gui.reb`, adds MATERIAL-LOOK.
     Its DRESS builds a look's styles in a copy of `guie/styles` and keeps them
     in `guie/looks`, and `guie/looks-of-styles/styles-in` calls it the first

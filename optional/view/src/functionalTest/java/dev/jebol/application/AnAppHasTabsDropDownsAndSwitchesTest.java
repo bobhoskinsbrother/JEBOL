@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -503,6 +504,115 @@ class AnAppHasTabsDropDownsAndSwitchesTest {
                     right <= (900 - first get-facet w/1/data 'margin)
                     (bar/gob/offset/x + bar/gob/size/x) <= (b/gob/size/x + 0.01)
                 ]""")).isEqualTo("[" + TRUE + " " + TRUE + "]");
+    }
+
+    @Nested
+    @DisplayName("a list of two thousand rows")
+    class LongList {
+
+        private static final String OPEN = """
+                rows: collect [repeat n 2000 [keep join "row " n]]
+                w: view/no-wait compose/only [c: %s (rows) do [append told value]]
+                f: face-named w 'c
+                box: f/faces/1
+                high: box/facets/row-size/y
+                scroll: func [place] [set-face f/faces/2 place  do-face f/faces/2]
+                drawn: func [/local at] [
+                    at: box/gob/pane/1/draw
+                    collect [
+                        while [at: find at 'translate] [
+                            keep/only reduce [at/2/y  last select at 'text  at/4]
+                            at: next at
+                        ]
+                    ]
+                ]
+                in-view: func [/local top end] [
+                    top: negate box/gob/pane/1/offset/y
+                    end: top + box/gob/size/y
+                    collect [
+                        foreach row drawn [if all [row/1 + high > top  row/1 < end] [keep row/2]]
+                    ]
+                ]
+                fills?: does [(high * length? in-view) >= (box/gob/size/y - 4)]
+                fill-of: func [text] [foreach row drawn [if text = row/2 [return row/3]] none]
+                """;
+
+        private String asking(String style, String question) {
+            return answerTo(interpreter, OPEN.formatted(style) + question);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"text-list", "compact-list", "code-list"})
+        @DisplayName("draws the rows in view and a few beside them, wherever it is scrolled to, and reaches its last row")
+        void drawsWhatIsInView(String style) {
+            assertThat(asking(style, """
+                    collect [
+                        foreach place [0% 25% 50% 99.9% 100% 10% 0%] [
+                            scroll place
+                            unless all [fills?  100 > length? drawn] [keep place]
+                        ]
+                        scroll 100%
+                        keep last in-view
+                        scroll 0%
+                        keep first in-view
+                    ]""")).isEqualTo("""
+                    ["row 2000" "row 1"]""");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"text-list", "compact-list", "code-list"})
+        @DisplayName("is filled at every step of a wheel")
+        void isFilledAtEachStep(String style) {
+            assertThat(asking(style, """
+                    unfilled: 0
+                    loop 60 [
+                        do-style box 'on-scroll-event make object! [type: 'scroll-line offset: 0x-3]
+                        unless fills? [++ unfilled]
+                    ]
+                    reduce [unfilled  "row 1" <> first in-view]""")).isEqualTo("[0 " + TRUE + "]");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"text-list", "compact-list", "code-list"})
+        @DisplayName("gives the row pressed where it is scrolled to, and still marks it after it has been out of view")
+        void choosesWhereItIsScrolled(String style) {
+            assertThat(asking(style, """
+                    scroll 50%
+                    pressed: pick in-view 2
+                    press box as-pair 20 (high * 1.5) - remainder negate box/gob/pane/1/offset/y high
+                    chosen: pick rows last told
+                    marked: fill-of chosen
+                    scroll 0%
+                    gone: fill-of chosen
+                    scroll 50%
+                    reduce [
+                        chosen = pressed
+                        marked = get-facet box 'mark-color
+                        gone
+                        marked = fill-of chosen
+                    ]""")).isEqualTo("[" + TRUE + " " + TRUE + " _ " + TRUE + "]");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"text-list", "compact-list", "code-list"})
+        @DisplayName("gives the last row when it is pressed, further down than an event's place can say")
+        void choosesItsLastRow(String style) {
+            assertThat(asking(style, """
+                    scroll 100%
+                    press box as-pair 20 box/gob/size/y - 10
+                    told""")).isEqualTo("[2000]");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"text-list", "compact-list", "code-list"})
+        @DisplayName("shows the few rows it is given while it is scrolled down")
+        void showsAShorterListAfterScrolling(String style) {
+            assertThat(asking(style, """
+                    scroll 50%
+                    set-face/field f ["one" "two"] 'list
+                    in-view""")).isEqualTo("""
+                    ["one" "two"]""");
+        }
     }
 
     @Nested
