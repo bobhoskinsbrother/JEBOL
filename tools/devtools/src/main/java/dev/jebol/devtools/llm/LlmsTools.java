@@ -549,9 +549,10 @@ public final class LlmsTools implements AutoCloseable {
         return connectService().map(ServiceApp::new);
     }
 
-    private String checkApp(Message given) {
+    private synchronized String checkApp(Message given) {
         Wait wait = readWait(given);
-        return serviceApp().map(app -> app.check(wait)).orElseGet(() -> requireApp().check(wait));
+        return service.filter(LocalService::isConnected).map(ServiceApp::new)
+                .map(app -> app.check(wait)).orElseGet(() -> requireApp().check(wait));
     }
 
     private String resumeApp(Message given) {

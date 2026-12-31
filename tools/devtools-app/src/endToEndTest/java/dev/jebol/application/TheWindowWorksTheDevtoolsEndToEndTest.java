@@ -1,5 +1,7 @@
 package dev.jebol.application;
 
+import dev.jebol.debug.dap.Message;
+import dev.jebol.devtools.llm.AnLlmsProgram;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -8,8 +10,6 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,6 +40,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     Path scratch;
 
     private TheDevtoolsApp app;
+    private Process sharedService;
 
     @BeforeEach
     void makeAnAppFromTheWindow() throws IOException {
@@ -58,8 +59,25 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
     }
 
     @AfterEach
-    void stopWhatRuns() {
-        app.answerTo("stop-command");
+    void stopWhatRuns() throws IOException, InterruptedException {
+        try {
+            app.answerTo("stop-command");
+        } finally {
+            if (sharedService != null) {
+                try {
+                    if (sharedService.isAlive() && Files.isRegularFile(serviceConnection())) {
+                        Process stopping = startDevtools("stop-service", "--rebol");
+                        assertThat(stopping.waitFor(15, TimeUnit.SECONDS)).isTrue();
+                        assertThat(stopping.exitValue()).isZero();
+                        assertThat(sharedService.waitFor(15, TimeUnit.SECONDS)).isTrue();
+                    }
+                } finally {
+                    sharedService.descendants().forEach(ProcessHandle::destroyForcibly);
+                    sharedService.destroyForcibly();
+                    sharedService.waitFor(10, TimeUnit.SECONDS);
+                }
+            }
+        }
     }
 
     private void save(String script) throws IOException {
@@ -527,56 +545,100 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         assertThat(app.answerTo("mold workbench/printed")).doesNotContain("adding 20");
     }
 
-    private Process openElsewhere() throws IOException {
-        return startDevtools("run", "--debug-port", "0");
+    private Path serviceData() {
+        return scratch.resolve("service home/Library/Application Support");
+    }
+
+    private Path serviceConnection() {
+        return serviceData().resolve("dev.jebol.devtools/service/connection.reb");
+    }
+
+    private void connectWindowToService() throws IOException, InterruptedException {
+        sharedService = startCommand("jebol.devtoolsAppJar", "--service");
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(25);
+        while (Files.notExists(serviceConnection()) && System.nanoTime() < deadline) {
+            if (sharedService.waitFor(50, TimeUnit.MILLISECONDS)) {
+                break;
+            }
+        }
+        assertThat(serviceConnection()).isRegularFile();
+        app.answerTo("unview workbench/window  service/disconnect workbench/client");
+        app = TheDevtoolsApp.copiedIntoOnTheWholeMachine(Files.createDirectory(scratch.resolve("shared window")));
+        app.answerTo("system/options/data: dirize to-rebol-file {" + serviceData().resolve("dev.jebol.devtools") + "}");
+        app.load("window.reb");
+        assertThat(app.answerTo("""
+                do %owner-link.reb
+                owner-link/connect
+                """)).isEqualTo("#(true)");
+        app.answerTo("open-window/through none dirize to-rebol-file {" + scratch.resolve("counter") + "}");
+        app.waitUntil("workbench/folder  not workbench/opening?  workbench/file = %main.reb");
     }
 
     private Process startDevtools(String... words) throws IOException {
+        return startCommand("jebol.devtoolsJar", words);
+    }
+
+    private Process startCommand(String jarProperty, String... words) throws IOException {
         List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
-                System.getProperty("jebol.devtoolsJar")));
+                System.getProperty(jarProperty)));
         command.addAll(List.of(words));
-        return new ProcessBuilder(command).directory(scratch.resolve("counter").toFile())
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        ProcessBuilder starting = new ProcessBuilder(command).directory(scratch.resolve("counter").toFile())
+                .redirectError(scratch.resolve(words[0].replace("--", "") + ".log").toFile());
+        starting.environment().put("HOME", scratch.resolve("service home").toString());
+        String data = Files.createDirectories(serviceData()).toString();
+        starting.environment().put("APPDATA", data);
+        starting.environment().put("XDG_DATA_HOME", data);
+        return starting.start();
     }
 
     @Test
     @DisplayName("an LLM works on the app that the window runs, and the window lists what it does")
-    void whatAnLlmDoesIsListed() throws IOException {
+    void whatAnLlmDoesIsListed() throws Exception {
         save(COUNTER);
-        app.answerTo("press 'run");
+        connectWindowToService();
+        app.answerTo("send-request [allow-llm [run debug code]]  press 'run");
+        app.waitUntil("workbench/ai-enabled?");
         app.waitUntil("find mold workbench/printed {total 60}");
         Process llm = startDevtools("mcp");
-        try (OutputStream asking = llm.getOutputStream()) {
-            asking.write("""
-                    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
-                    {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_app","arguments":{}}}
-                    """.getBytes(StandardCharsets.UTF_8));
-            asking.flush();
+        try (AnLlmsProgram asking = new AnLlmsProgram(llm.getOutputStream(), llm.getInputStream())) {
+            asking.shakeHands(AnLlmsProgram.NEWEST_WITH_HANDSHAKE);
+            assertThat(asking.use("run_app", Message.empty().with("wait", 0))).contains("already running");
             app.waitUntil("find mold sharing/work {LLM: works on this app}");
 
-            asking.write("""
-                    {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"evaluate",\
-                    "arguments":{"code":"total + 1","in":"app"}}}
-                    """.getBytes(StandardCharsets.UTF_8));
-            asking.flush();
+            assertThat(asking.use("evaluate", Message.empty().with("code", "total + 1").with("in", "app")))
+                    .contains("61");
+            app.answerTo("press 'ai-tab");
             app.waitUntil("find mold sharing/work {LLM: runs code: total + 1}");
-        }
-        llm.onExit().orTimeout(60, TimeUnit.SECONDS).join();
+            assertThat(app.answerTo("workbench/page")).isEqualTo("ai");
 
-        assertThat(app.answerTo("is-chosen 'on-llm")).isEqualTo("#(true)");
+            assertThat(asking.use("set_breakpoint", Message.empty().with("file", "main.reb").with("line", 6)))
+                    .contains("main.reb", "6");
+            app.answerTo("send-request [restart-app]");
+            app.waitUntil("workbench/page = 'code  debugger/is-stopped  not empty? workbench/values");
+            assertThat(app.answerTo("get-face face-of 'status")).contains("Paused at main.reb:6");
+            assertThat(valueOf("amount")).isEqualTo("\"10\"");
+            asking.use("clear_breakpoints");
+            asking.use("resume", Message.empty().with("how", "on").with("wait", 0));
+            app.waitUntil("workbench/running?  not debugger/is-stopped");
+        } finally {
+            if (!llm.waitFor(10, TimeUnit.SECONDS)) {
+                llm.destroyForcibly().waitFor();
+            }
+        }
+
         assertThat(app.answerTo("workbench/running?")).isEqualTo("#(true)");
-        assertThat(app.answerTo("get-face face-of 'status")).contains("Debugging: a save starts it again");
     }
 
     @Test
     @DisplayName("an app opened in a terminal is joined, shows what it prints and where it stops, and is ended by Stop")
-    void anAppOpenedElsewhereIsJoined() throws IOException {
+    void anAppOpenedElsewhereIsJoined() throws IOException, InterruptedException {
         save(COUNTER.replace("forever [wait 1]", "forever [wait 0.2 add-up 1]"));
-        Process opened = openElsewhere();
+        connectWindowToService();
+        Process opened = startDevtools("run", "--screen=window", "--debug-port", "0");
         try {
             app.waitUntil("debugger/connection  find mold workbench/printed {adding 1}");
-            assertThat(app.answerTo("get-face face-of 'status")).contains("Debugging the app that was open");
+            assertThat(app.answerTo("get-face face-of 'status")).contains("Running");
             app.answerTo("click-line 6");
             app.waitUntil("debugger/is-stopped  not empty? workbench/values  workbench/values/1/is-open");
             assertThat(valueOf("amount")).isEqualTo("\"1\"");
@@ -584,6 +646,7 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
             app.answerTo("press 'stop");
 
             opened.onExit().orTimeout(60, TimeUnit.SECONDS).join();
+            app.waitUntil("not workbench/running?");
             assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped");
         } finally {
             List<ProcessHandle> all = Stream.concat(opened.descendants(), Stream.of(opened.toHandle())).toList();

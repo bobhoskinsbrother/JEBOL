@@ -262,7 +262,7 @@ service: make object! [
     take-message: func [
         client [object!]
         text [string! binary!]
-        /local request number name ability reason
+        /local request number name ability reason description
     ] [
         if any [stopped? not find/same clients client] [exit]
         request: messages/read-message text
@@ -282,6 +282,15 @@ service: make object! [
                     put client/requests number reduce [client/current-app/folder ability name]
                 ]
                 perform-request client request
+            ]
+        ]
+        if all [client/llm? client/current-app not string? reason] [
+            description: switch name [
+                run-app ["works on this app"]
+                evaluate-code [join "runs code: " request/3]
+            ]
+            if description [
+                notify-clients client/current-app reduce ['action-performed 'by client/name 'description description]
             ]
         ]
         unless reason = 'pending [answer client number reason]
