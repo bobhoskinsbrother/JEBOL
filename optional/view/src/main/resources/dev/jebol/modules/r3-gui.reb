@@ -108,6 +108,7 @@ looking: none
 system-scheme: none
 app-styles: none
 looks-of-styles: none
+controls: none
 fonts: make map! 20
 dialect: make object! 50
 actions: make object! 20
@@ -463,7 +464,7 @@ reset-the-faces-in: func [panel] [
 foreach face any [select panel 'faces []] [
 case [
 has-actor? face 'on-reset [do-style face 'on-reset none]
-find [check radio toggle] face/style [set-face face true? get-facet face 'orig-state]
+find [check radio toggle switch] face/style [set-face face true? get-facet face 'orig-state]
 ]
 if select face 'faces [reset-the-faces-in face]
 ]
@@ -1125,6 +1126,7 @@ align: 0
 switch x [
 bottom [align: max-y - face/gob/size/y]
 middle [align: max-y - face/gob/size/y / 2]
+line [align: round max 0 (min max-y 56) - face/gob/size/y / 2]
 ]
 face/gob/offset/y: face/gob/offset/y + align
 ]
@@ -1166,7 +1168,7 @@ forskip col 3 [
 unless face: first+ faces [break]
 nat-size: room-for-touch face any [get-facet face 'size 0x0]
 min-size: room-for-touch face any [get-facet face 'min-size nat-size]
-max-size: room-for-touch face any [get-facet face 'max-size nat-size]
+max-size: max nat-size room-for-touch face any [get-facet face 'max-size nat-size]
 row/1: max row/1 nat-size
 row/2: max row/2 min-size
 row/3: max row/3 max-size
@@ -2382,7 +2384,10 @@ name: 'gui
 priority: 0
 do-event: func [event] [
 debug-gui 'events [event/type event/offset]
-unless touch-selection/takes? event [handlers/(event/type)/do-event event]
+unless any [
+all [guie/controls guie/controls/menu/takes? event]
+touch-selection/takes? event
+] [handlers/(event/type)/do-event event]
 show-now
 none
 ]

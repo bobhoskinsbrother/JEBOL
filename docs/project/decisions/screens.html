@@ -1124,6 +1124,27 @@ now STYLIZE took its parent from the 2010 styles, so a list of one's own in a
 Material window was a 2010 list.</li>
 </ul>
 
+<h2 id="decision-111">111. Tabs, a drop-down and a switch are the GUI's, not one app's</h2>
+
+<p>The dev tools' window made its tabs from toggles and its choice of where to run
+from a button that opened a dialog, because the R3 GUI has neither. The owner chose
+to give them to every app. They are in <code>modules/jebol-controls.reb</code>, beside the
+borrowed file, and their rules are in <code>spec/gui-look.allium</code>.</p>
+
+<ul>
+<li><strong>Named so that no app's word is taken.</strong> A style's name is a word of the
+layout dialect, where it is no longer the app's variable. <code>status</code> and
+<code>tabs</code> are words apps use, one of the examples among them, so the styles are
+<code>status-text</code> and <code>tab-bar</code>.</li>
+<li><strong>A menu is drawn in the window</strong>, as the touch selection's is, and not in a
+window of its own. A page and a phone have one window, and it is the same code on
+every platform. It is kept inside the window, and scrolls.</li>
+<li><strong>The menu is offered every event first</strong>, so a press outside it closes it
+and presses nothing else.</li>
+<li><strong>Source is coloured without loading it</strong>, by reading its text, so a file
+with an error in it is coloured too.</li>
+</ul>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

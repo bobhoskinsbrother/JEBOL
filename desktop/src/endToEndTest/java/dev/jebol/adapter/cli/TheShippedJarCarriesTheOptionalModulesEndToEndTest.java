@@ -36,15 +36,16 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
     }
 
     @Test
-    @DisplayName("the shipped jar carries the window functions and the two files of the GUI")
+    @DisplayName("the shipped jar carries the window functions and the three files of the GUI")
     void carriesView() throws Exception {
         assertThat(linesPrintedBy("""
                 print native? :gui-metric
                 print mold size-class? make gob! [size: 700x500]
                 print native? :request-color
                 print block? load bundled://r3-gui.reb
+                print block? load bundled://jebol-controls.reb
                 print block? load bundled://jebol-material.reb"""))
-                .containsExactly("true", "medium", "true", "true", "true");
+                .containsExactly("true", "medium", "true", "true", "true", "true");
     }
 
     @Test

@@ -209,6 +209,28 @@ material-look/dress: use [m] [
 		m-list-item: m-body-large [
 			para: [origin: 16x17 margin: 16x0 valign: 'top]
 		]
+		m-compact-item: m-body [
+			para: [origin: 16x9 margin: 16x0 valign: 'top]
+		]
+		m-menu-item: m-body [
+			para: [origin: 16x11 margin: 16x0 valign: 'top]
+		]
+		m-code-line: m-body [
+			font: [name: "courier new" size: 13 space: 0x0]
+			para: [origin: 12x3 margin: 12x0 valign: 'top]
+		]
+		m-tab: m-label-outlined [
+			para: [align: 'left]
+		]
+		m-drop-down: m-body [
+			para: [origin: 16x0 margin: 40x0]
+		]
+		m-switch: m-body [
+			para: [origin: 64x0]
+		]
+		m-status: m-body [
+			para: [origin: 18x0]
+		]
 	]
 
 	guie/looks-of-styles/make-among styles material-look/name-fonts look copy/deep [
@@ -248,6 +270,7 @@ material-look/dress: use [m] [
 				area-color: (m/primary)
 				content-color: (m/on-primary)
 				edge-color: none
+				valign: 'line
 				text-style: 'm-label
 			]
 			draw: [
@@ -278,6 +301,7 @@ material-look/dress: use [m] [
 				off-color: (m/surface)
 				off-content: (m/primary)
 				outline-color: (m/outline)
+				valign: 'line
 				text-style: 'm-label-tonal
 			]
 			faced: [
@@ -319,6 +343,7 @@ material-look/dress: use [m] [
 				size: 300x40
 				max-size: 2000x40
 				auto-wide: 34x20
+				valign: 'line
 				text-style: 'm-choice
 				set-color: (m/primary)
 				mark-color: (m/on-primary)
@@ -368,6 +393,7 @@ material-look/dress: use [m] [
 				size: 300x40
 				max-size: 2000x40
 				auto-wide: 34x20
+				valign: 'line
 				text-style: 'm-choice
 				set-color: (m/primary)
 				unset-color: (m/on-surface-variant)
@@ -557,6 +583,7 @@ material-look/dress: use [m] [
 			facets: [
 				size: 200x20
 				max-size: 2000x20
+				valign: 'line
 				text-style: 'm-body
 			]
 		]
@@ -686,6 +713,7 @@ material-look/dress: use [m] [
 				over-color: (material-look/layer m/surface-container-low m/on-surface material-look/hover)
 				mark-color: (m/secondary-container)
 				text-style: 'm-list-item
+				row-high: 56
 			]
 			draw: [
 				pen false
@@ -699,10 +727,179 @@ material-look/dress: use [m] [
 						data: face
 					]
 					gob/draw: out: make block! 10 * length? face/facets/contents
-					face/facets/row-size: as-pair face/facets/size/x 56
+					face/facets/row-size: as-pair face/facets/size/x get-facet face 'row-high
 					face/facets/skip-len: length? draw-list-cell 0x0 10x10 0.0.0 face-font? face ""
 					do-style face 'on-update none
 				]
+			]
+		]
+		compact-list-box: text-list-box [
+			facets: [
+				max-size: 4000x3000
+				text-style: 'm-compact-item
+				row-high: 36
+			]
+		]
+		code-list-box: text-list-box [
+			facets: [
+				max-size: 4000x3000
+				text-style: 'm-code-line
+				row-high: 22
+				rich-list-items: true
+				palette: (guie/controls/code-palette
+					either look = 'material-dark [guie/controls/dark-code] [guie/controls/light-code]
+					m/on-surface)
+			]
+			actors: [
+				on-update: [guie/controls/draw-code face]
+			]
+		]
+		tab-bar: tab-bar [
+			facets: [
+				size: 200x48
+				min-size: 80x48
+				max-size: 4000x48
+				tab-gap: 16
+				mark-high: 3
+				edge-color: (m/outline-variant)
+				mark-color: (m/primary)
+				over-color: (material-look/faint m/on-surface material-look/hover)
+				text-color: (m/on-surface-variant)
+				chosen-color: (m/primary)
+				text-style: 'm-tab
+				chosen-style: 'm-tab
+			]
+		]
+		drop-down: drop-down [
+			facets: [
+				size: 160x40
+				min-size: 72x40
+				max-size: 400x40
+				valign: 'line
+				area-color: (m/surface)
+				content-color: (m/on-surface)
+				edge-color: (m/outline)
+				arrow-color: (m/on-surface-variant)
+				text-style: 'm-drop-down
+				text-room: 60
+				menu-style: 'm-menu-item
+				menu-color: (m/surface-container-high)
+				menu-edge: (m/outline-variant)
+				menu-over: (material-look/layer m/surface-container-high m/on-surface material-look/pressed)
+				menu-chosen: (m/secondary-container)
+				menu-corner: 4
+				menu-pad: 8
+				row-high: 40
+			]
+			draw: [
+				pen edge-color
+				line-width 1
+				fill-pen area-fill
+				box 0.5x0.5 (area-size + 1.5x1.5) 4
+				translate (as-pair area-size/x - 18 area-size/y + 2 / 2)
+				pen arrow-color
+				line-width 2
+				line-cap rounded
+				line -5x-2.5 0x2.5 5x-2.5
+				reset-matrix
+			]
+			actors: [
+				on-draw: [
+					do-style face 'on-say none
+					face/facets/area-fill: material-look/filled face
+						get-facet face 'area-color get-facet face 'content-color
+					arg
+				]
+			]
+		]
+		switch: switch [
+			facets: [
+				size: 300x40
+				max-size: 2000x40
+				valign: 'line
+				text-style: 'm-switch
+				on-color: (m/primary)
+				on-handle: (m/on-primary)
+				off-color: (m/surface-container-highest)
+				off-handle: (m/outline)
+				edge-color: (m/outline)
+			]
+			faced: [
+				track-pen: none
+				handle-fill: none
+				handle-round: 8
+			]
+			draw: [
+				translate (as-pair 0 area-size/y + 2 - 32 / 2)
+				pen track-pen
+				line-width 2
+				fill-pen track-fill
+				box 1x1 51x31 15
+				pen false
+				fill-pen handle-fill
+				circle handle-at handle-round
+				reset-matrix
+			]
+			actors: [
+				on-make: [
+					unless select face/options 'size [
+						set-facet face 'size as-pair 66 + first size-text-face face 2000x100 40
+					]
+				]
+				on-draw: [
+					either face/state/value [
+						face/facets/track-pen: face/facets/track-fill: get-facet face 'on-color
+						face/facets/handle-fill: get-facet face 'on-handle
+						face/facets/handle-at: 36x16
+						face/facets/handle-round: 12
+					][
+						face/facets/track-pen: get-facet face 'edge-color
+						face/facets/track-fill: get-facet face 'off-color
+						face/facets/handle-fill: get-facet face 'off-handle
+						face/facets/handle-at: 16x16
+						face/facets/handle-round: 8
+					]
+					arg
+				]
+			]
+		]
+		outline-button: button [
+			facets: [
+				edge-color: (m/outline)
+				content-color: (m/primary)
+				text-style: 'm-label-outlined
+			]
+			faced: [
+				edge-pen: none
+				layer-fill: none
+			]
+			draw: [
+				pen edge-pen
+				line-width 1
+				fill-pen layer-fill
+				box 0.5x0.5 (area-size + 1.5x1.5) (area-size/y + 2 / 2)
+			]
+			actors: [
+				on-draw: [
+					face/facets/edge-pen: get-facet face 'edge-color
+					face/facets/layer-fill: either zero? material-look/state-amount face [false] [
+						material-look/faint get-facet face 'content-color material-look/state-amount face
+					]
+					arg
+				]
+			]
+		]
+		status-text: status-text [
+			facets: [
+				size: 200x20
+				max-size: 2000x20
+				valign: 'line
+				text-style: 'm-status
+				tones: (compose either look = 'material-dark [
+					[idle (m/outline) good 129.199.132 busy 255.183.77 bad (m/error)]
+				][
+					[idle (m/outline) good 46.125.50 busy 180.95.6 bad (m/error)]
+				])
 			]
 		]
 	]

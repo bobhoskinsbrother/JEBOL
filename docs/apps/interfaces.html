@@ -52,6 +52,44 @@
 
 <p><code>view</code> waits for the window to close; <code>view/no-wait</code> returns the window immediately. <code>get-panel-var window 'entry</code> returns the face named <code>entry</code>. <code>get-face</code> and <code>set-face</code> get and set a face's value, and <code>do-face</code> runs its actions.</p>
 
+<h2 id="controls">Tabs, drop-downs and other controls</h2>
+
+<p>JEBOL adds these styles to the R3 GUI's. They are in every <a href="#looks">look</a>.</p>
+
+<table>
+<tr><td><code>tab-bar ["One" "Two"]</code></td><td>tabs. The value is the number of the one chosen.</td></tr>
+<tr><td><code>drop-down ["One" "Two"]</code></td><td>a choice from a menu. The value is the number of the one chosen.</td></tr>
+<tr><td><code>switch "Text"</code></td><td>on or off</td></tr>
+<tr><td><code>outline-button "Text"</code></td><td>a button that stands out less than <code>button</code></td></tr>
+<tr><td><code>compact-list ["One" "Two"]</code></td><td>a <code>text-list</code> with its rows closer together</td></tr>
+<tr><td><code>code-list</code></td><td>lines of source, coloured, from <code>colour-source</code></td></tr>
+<tr><td><code>status-text "Text"</code></td><td>text after a coloured dot</td></tr>
+</table>
+
+<pre class="language-rebol">window: view/no-wait [
+    tab-bar ["Notes" "Settings"] do [print value]
+    group 2 [
+        label "Size"   size: drop-down ["Small" "Large"] do [print value]
+        label "Sync"   switch "Every hour"
+    ]
+    state: status-text "Not saved"
+    source: code-list []
+]
+state: get-panel-var window 'state
+set-face state "Saved"
+set-face/field state 'good 'tone
+set-face/field get-panel-var window 'size ["Small" "Medium" "Large"] 'list
+set-face/field get-panel-var window 'source colour-source read/string %notes.reb 'list</pre>
+
+<p>A status's <code>tone</code> is <code>idle</code>, <code>good</code>, <code>busy</code> or <code>bad</code>. <code>colour-source</code> takes a string or a block of lines, and does not load it.</p>
+
+<p><code>stylize</code> makes styles of your own. Each is made in every look, from that look's parent style:</p>
+
+<pre class="language-rebol">load-gui
+stylize [
+    wide-button: button [facets: [max-size: 900x40]]
+]</pre>
+
 <h2 id="looks">Colours and looks</h2>
 
 <p>Faces are drawn in Material 3, in colours made from the app's <code>colour:</code> in <code>app.reb</code>, or from Material's baseline purple when there is none. There are four looks:</p>

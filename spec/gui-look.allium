@@ -361,7 +361,6 @@ config {
 -- scroller: outline thumb on surface-container-high, 8 wide, rounded.
 -- text-list: surface-container-low, rows 56 (72 with two lines), 16 each
 --   side, the chosen row secondary-container.
--- drop-down: as field, with the arrow in on-surface-variant.
 -- head-bar: surface-container, title 22/28. info: as field, unfocusable.
 -- doc: body in on-surface-variant, its headings as a title.
 -- REQUEST and ALERT: one surface-container-high window, 24 inside, with the
@@ -374,6 +373,157 @@ invariant EachStyleIsAsTheTableAbove {
         paint_list(style, each state) = table_above(style)
 }
 
+------------------------------------------------------------
+-- The controls R3's GUI lacks
+------------------------------------------------------------
+
+-- Seven styles of JEBOL's own, in modules/jebol-controls.reb, which are in
+-- every look: tab-bar, drop-down, switch, outline-button, compact-list,
+-- code-list and status-text. R3's GUI has none of them. A face of one is
+-- given its value by set-face and gives it to get-face as every other face
+-- does, and does its actions when the user changes it and not when a script
+-- does.
+--
+-- A style's name is a word of the layout dialect, where it can no longer be
+-- an app's own variable: hence tab-bar and status-text, and not tabs and
+-- status, which apps have.
+
+enum Tone {
+    idle | good | busy | bad
+}
+
+-- A tab-bar and a drop-down each choose one of a list of texts. The value is
+-- the number of the one chosen, counted from 1, as a text-list's is. The first
+-- is chosen until another is.
+entity Chooser {
+    style_name: String               -- tab-bar or drop-down
+    texts: List<String>
+    chosen: Integer
+    is_open: Boolean                 -- a drop-down's menu; a tab-bar has none
+}
+
+-- A text after a dot whose colour is its tone.
+entity StatusText {
+    said: String
+    tone: Tone
+}
+
+invariant OneOfTheTextsIsChosen {
+    for chooser in Chooser:
+        count(chooser.texts) = 0
+            or (chooser.chosen >= 1 and chooser.chosen <= count(chooser.texts))
+}
+
+invariant AStatusIsDottedInItsTone {
+    for status in StatusText:
+        dot_colour(status) = tone_colour(status.tone)
+}
+
+-- set-face with a number chooses, and set-face/field with a block and 'list
+-- changes the texts, choosing the first when the number is past their end. A
+-- number outside the texts changes nothing.
+rule AScriptChooses {
+    when: script_sets(chooser, number)
+    requires: number >= 1 and number <= count(chooser.texts)
+
+    ensures: chooser.chosen = number
+}
+
+-- A press on a tab chooses it. A press on the one already chosen does nothing.
+rule ATabIsPressed {
+    when: tab_pressed(chooser, number)
+    requires: chooser.style_name = "tab-bar"
+    requires: number != chooser.chosen
+
+    ensures:
+        chooser.chosen = number
+        actions_done(chooser)
+}
+
+-- A press on a drop-down opens its menu, in the window and over what is
+-- there: below the face when it fits, above when that has more room, never
+-- outside the window, and scrolling when the window is shorter than it. One
+-- menu is open at a time.
+rule ADropDownIsPressed {
+    when: drop_down_pressed(chooser)
+    requires: chooser.style_name = "drop-down"
+    requires: not chooser.is_open
+
+    ensures: chooser.is_open = true
+}
+
+-- A press lifted over a row chooses it. Enter chooses the row the arrow keys
+-- have reached.
+rule AMenuRowIsChosen {
+    when: menu_row_chosen(chooser, number)
+    requires: chooser.is_open
+
+    ensures:
+        chooser.is_open = false
+        if number != chooser.chosen:
+            chooser.chosen = number
+            actions_done(chooser)
+}
+
+-- Escape, a press outside the menu, a resize and the window's closing each
+-- shut the menu and change nothing. The press that shuts it presses nothing
+-- else.
+rule AMenuIsLeft {
+    when: menu_left(chooser)
+    requires: chooser.is_open
+
+    ensures: chooser.is_open = false
+}
+
+-- switch is a check drawn as Material's switch: on or off at once, where a
+-- check is a choice that something else carries out.
+--
+-- outline-button is a button of less weight, so that a screen's one filled
+-- button is its next step.
+--
+-- compact-list is a text-list whose rows are 36 high rather than 56, for a
+-- long list of short texts, such as files.
+--
+-- status-text takes its text from set-face, and its tone from set-face/field
+-- with 'tone.
+--
+-- code-list is a list whose rows are in the fixed-width font and coloured. A
+-- row is a string, or a block of the kind of each piece of text and the piece:
+-- comment, string, literal, definition, keyword or plain, and faint and mark
+-- for what is beside the code, as a line's number and a breakpoint are. Its
+-- colours are the look's.
+--
+-- colour-source gives such rows for the lines of a REBOL source, a string or a
+-- block of lines. It reads the text and never loads it, so a file with an
+-- error in it is coloured too, and joining a row's texts gives back the line.
+invariant ColouringChangesNoText {
+    for line in coloured_lines(source):
+        joined_texts(line) = the_line(source, line)
+}
+
+-- Their Material forms, by the 2021 rules where Material has the control:
+--
+-- tab-bar: 48 high on nothing, a 1 high outline-variant line below; labels in
+--   label type, primary with a 3 high primary bar below when chosen, else
+--   on-surface-variant; 16 each side, and less where the bar is narrower.
+-- drop-down: 40 high, outlined in outline, 4 corners, the text 16 in, a
+--   drawn arrow in on-surface-variant. Its menu is surface-container-high,
+--   4 corners, rows 40, the chosen one secondary-container.
+-- switch: a track 52 by 32, fully round: primary with an on-primary handle
+--   24 across when on; surface-container-highest edged in outline, its handle
+--   16 across in outline, when off.
+-- outline-button: as button, outlined in outline, its label primary.
+-- status-text: a dot 10 across: outline when idle, green when good, amber when
+--   busy, error when bad.
+invariant EachControlIsAsTheTableAbove {
+    for style in jebols_own_styles:
+        paint_list(style, each state) = the_table_above(style)
+}
+
+-- A label, text, button, check or other control in a row with a taller one is
+-- level with the middle of the row's first 56, so with a field's line and with
+-- the first line of an area, in Material.
+--
 -- Spacing: everything on a 4 grid. A panel is 16 inside and 24 from the
 -- window's edge (16 on a compact screen); faces 8 apart. Not yet built:
 -- every control taking at least 48 by 48 on a touch screen, though drawn

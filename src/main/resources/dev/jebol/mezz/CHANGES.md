@@ -343,6 +343,16 @@ differs from Rebol's:
     `guie/looks-of-styles` is STYLIZE as it was. The GUI's words are the
     script's own, so what JEBOL adds goes in a context, where it cannot take
     a name an app has.
+  - **More controls:** `modules/jebol-controls.reb`, JEBOL's own, which
+    LOAD-GUI runs before `jebol-material.reb`, adds the styles `tab-bar`,
+    `drop-down`, `switch`, `outline-button`, `compact-list`, `code-list` and
+    `status-text`, and COLOUR-SOURCE. GUIE/HANDLER offers each event to a
+    drop-down's open menu first. RESET counts `switch` with the other faces
+    that are on or off.
+  - **Layout:** COLLECT-SIZES takes a face's natural size where its maximum is
+    less, as a scroller's -1x-1 for no maximum is; a list was given more width
+    than its panel had. The `valign` facet takes `line` too, the middle of the
+    row's first 56, which Material's labels, texts and buttons have.
 
 BorrowedFilesLoadWholeTest fails if any file stops partway, and its list of
 known stops is empty. A file that stops defines nothing below the line it
