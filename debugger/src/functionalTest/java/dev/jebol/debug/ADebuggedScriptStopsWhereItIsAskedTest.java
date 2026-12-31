@@ -31,6 +31,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +42,8 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     private static final String ENDED = "ended";
     private static final String WENT_ON = "went on";
     private static final String WAITS = "waits";
+    private static final Runnable NOTHING = () -> {
+    };
 
     private static final String CALLS = """
             REBOL []
@@ -115,6 +118,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         }
     });
     private final DebugSession session = debugger.openSession();
+    private final AtomicReference<Runnable> whenHereIsPrinted = new AtomicReference<>(NOTHING);
     private Interpreter interpreter;
     private CompletableFuture<ScriptOutcome> outcome;
 
@@ -153,7 +157,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         write("main.reb", source);
         interpreter = Interpreter.createOn(
                 PlatformUnderTest.current().ports().withFiles(FileSystemPort.rootFileSystem(folder)),
-                OutputPort.discard(),
+                this::actOnPrint,
                 Bounds.standard().withoutTimeLimit()
                         .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY)
                         .add(debugger.breakpointWord()));
@@ -163,6 +167,12 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
             seen.add(ENDED);
             return ended;
         }, work -> new Thread(work).start());
+    }
+
+    private void actOnPrint(String text) {
+        if (text.contains("here")) {
+            whenHereIsPrinted.getAndSet(NOTHING).run();
+        }
     }
 
     private String awaitStop() {
@@ -280,6 +290,95 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         assertThat(goOn()).isEqualTo("breakpoint one:3");
         assertThat(goOn()).isEqualTo("breakpoint one:3");
         assertThat(goOn()).isEqualTo("breakpoint one:3");
+        assertThat(goOn()).isEqualTo(ENDED);
+    }
+
+    private void startThenBreakWhenItPrints(String source, int line) {
+        whenHereIsPrinted.set(() -> breakAt("main.reb", source, at(line)));
+        start(source);
+    }
+
+    @Test
+    @DisplayName("a breakpoint set while the run is in the middle of its line stops it the next time it comes there")
+    void aBreakpointSetOnTheRunningLineWaitsForTheNextArrival() {
+        startThenBreakWhenItPrints("""
+                REBOL []
+                count: 0
+                loop 3 [
+                    print "here" count: count + 1
+                ]
+                """, 4);
+
+        assertThat(stopThenPlace()).isEqualTo("breakpoint main.reb:4");
+        assertThat(evaluate("count")).isEqualTo("1");
+        assertThat(goOn()).isEqualTo("breakpoint main.reb:4");
+        assertThat(evaluate("count")).isEqualTo("2");
+        assertThat(goOn()).isEqualTo(ENDED);
+    }
+
+    @Test
+    @DisplayName("a breakpoint set on a line while it is in a call, or before a block on it runs, waits for the next arrival too")
+    void theRestOfTheRunningLineIsNotAnArrival() {
+        for (String rest : List.of("say count: count + 1", "if say [count: count + 1]", "count: count + (say 1)")) {
+            startThenBreakWhenItPrints(String.format("""
+                    REBOL []
+                    count: 0
+                    say: does [
+                        print "here"
+                        true
+                    ]
+                    loop 2 [
+                        %s
+                    ]
+                    """, rest), 8);
+
+            assertThat(stopThenPlace()).as(rest).isEqualTo("breakpoint main.reb:8");
+            assertThat(evaluate("count")).as(rest).isEqualTo("1");
+            assertThat(goOn()).as(rest).isEqualTo(ENDED);
+            session.setBreakpoints("/main.reb", "", List.of());
+        }
+    }
+
+    @Test
+    @DisplayName("a breakpoint set in the middle of a line with a whole loop on it stops the run at the next round")
+    void aLoopOnOneLineComesRound() {
+        startThenBreakWhenItPrints("""
+                REBOL []
+                count: 0
+                loop 3 [print "here" count: count + 1]
+                """, 3);
+
+        assertThat(stopThenPlace()).isEqualTo("breakpoint main.reb:3");
+        assertThat(evaluate("count")).isEqualTo("1");
+        assertThat(goOn()).isEqualTo("breakpoint main.reb:3");
+        assertThat(evaluate("count")).isEqualTo("2");
+        assertThat(goOn()).isEqualTo(ENDED);
+    }
+
+    @Test
+    @DisplayName("a breakpoint set just before the run comes to its line stops it there, also in a call and on the first line of a file")
+    void aBreakpointSetBeforeItsLineIsNotMissed() {
+        startThenBreakWhenItPrints("""
+                REBOL []
+                next-line: does [
+                    print "here"
+                    a: 1
+                ]
+                next-line
+                """, 4);
+        assertThat(stopThenPlace()).isEqualTo("breakpoint next-line:4");
+        assertThat(goOn()).isEqualTo(ENDED);
+
+        String oneLine = "REBOL [] a: 1 b: 2";
+        write("here.reb", oneLine);
+        session.setBreakpoints("/main.reb", "", List.of());
+        whenHereIsPrinted.set(() -> breakAt("here.reb", oneLine, at(1)));
+        start("""
+                REBOL []
+                do probe %here.reb
+                """);
+        assertThat(stopThenPlace()).isEqualTo("breakpoint here.reb:1");
+        assertThat(evaluate("value? 'a")).isEqualTo("#(false)");
         assertThat(goOn()).isEqualTo(ENDED);
     }
 

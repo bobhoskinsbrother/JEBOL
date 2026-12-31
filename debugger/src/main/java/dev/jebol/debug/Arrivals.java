@@ -15,8 +15,18 @@ import java.util.Optional;
 final class Arrivals {
 
     private final List<Call> outermostFirst = new ArrayList<>();
+    private boolean isForgotten;
 
     boolean note(RunPoint point) {
+        if (!isForgotten) {
+            return noteNext(point);
+        }
+        takeCalls(point.listCalls());
+        noteNext(point);
+        return point.startsLine();
+    }
+
+    private boolean noteNext(RunPoint point) {
         int open = point.countCallsOpen();
         while (outermostFirst.size() > open + 1) {
             outermostFirst.remove(outermostFirst.size() - 1);
@@ -39,9 +49,11 @@ final class Arrivals {
 
     void forget() {
         outermostFirst.clear();
+        isForgotten = true;
     }
 
     void takeCalls(List<PausedCall> newestFirst) {
+        isForgotten = false;
         List<Call> found = new ArrayList<>();
         found.add(new Call(Optional.empty()));
         for (int at = newestFirst.size() - 1; at >= 0; at--) {

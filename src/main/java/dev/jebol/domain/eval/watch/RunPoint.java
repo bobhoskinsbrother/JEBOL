@@ -4,15 +4,19 @@ import dev.jebol.domain.eval.Evaluator;
 import dev.jebol.domain.value.BlockStorage;
 import dev.jebol.domain.value.Context;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 public final class RunPoint {
 
+    private final Evaluator evaluator;
     private final CallsCounted calls;
     private BlockStorage block;
     private int position;
 
     public RunPoint(Evaluator evaluator) {
+        this.evaluator = evaluator;
         this.calls = new CallsCounted(evaluator);
     }
 
@@ -43,5 +47,15 @@ public final class RunPoint {
 
     public Optional<Context> findInnermostCall() {
         return calls.findInnermost();
+    }
+
+    public List<PausedCall> listCalls() {
+        return new PausedRun(evaluator, Optional.empty()).calls();
+    }
+
+    public boolean startsLine() {
+        List<OpenBlock> innermostFirst = new ArrayList<>();
+        evaluator.visitOpenBlocksInnermostFirst(innermostFirst::add);
+        return OpenBlock.startsLine(innermostFirst, position);
     }
 }

@@ -122,6 +122,10 @@ rule WithoutADebuggerNothingIsKept {
 -- The rest of a line that is run after a call on it has returned is not another
 -- arrival, and neither is a block written on the same line.
 --
+-- That holds for a breakpoint set while the run is in the middle of the line too:
+-- the run is on the line already, so it stops the next time it comes there, never
+-- with half of the line evaluated.
+--
 -- A breakpoint stops the run once for each time it comes to the line. A line with
 -- no value on it is moved to the next that has one, and the debugger says which
 -- line that is.

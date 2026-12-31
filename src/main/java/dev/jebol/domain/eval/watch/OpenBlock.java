@@ -6,6 +6,8 @@ import dev.jebol.domain.value.BlockStorage;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.stream.IntStream;
 
 public record OpenBlock(AnyBlockValue code, int position, int readUpTo, Optional<Evaluator.OpenCall> bodyOf) {
 
@@ -35,14 +37,40 @@ public record OpenBlock(AnyBlockValue code, int position, int readUpTo, Optional
         return innermostFirst.stream().skip(from).filter(OpenBlock::hasPlace).findFirst();
     }
 
+    static boolean startsLine(List<OpenBlock> innermostFirst, int position) {
+        OpenBlock running = innermostFirst.get(0);
+        return running.isFirstOnItsLine(position)
+                && (startsCall(innermostFirst, 0) || !isWrittenOnLineOfBlockAround(innermostFirst, position));
+    }
+
+    private boolean isFirstOnItsLine(int reached) {
+        BlockStorage values = code.storage();
+        return IntStream.range(code.index(), reached)
+                .noneMatch(before -> values.lineAt(before) == values.lineAt(reached));
+    }
+
+    private static boolean isWrittenOnLineOfBlockAround(List<OpenBlock> innermostFirst, int position) {
+        OpenBlock running = innermostFirst.get(0);
+        return findNextWithPlace(innermostFirst, 1)
+                .filter(around -> around.file().equals(running.file()))
+                .filter(around -> around.findLineOf(running) == running.code.storage().lineAt(position))
+                .isPresent();
+    }
+
+    private int findLineOf(OpenBlock given) {
+        OptionalInt argument = findArgument(given);
+        return argument.isPresent() ? code.storage().lineAt(argument.getAsInt()) : line();
+    }
+
     private boolean gave(OpenBlock body) {
-        for (int at = position; at < readUpTo && at <= code.storage().length(); at++) {
-            if (code.storage().at(at) instanceof AnyBlockValue argument
-                    && isReadFromSamePlace(argument.storage(), body.code.storage())) {
-                return true;
-            }
-        }
-        return false;
+        return findArgument(body).isPresent();
+    }
+
+    private OptionalInt findArgument(OpenBlock body) {
+        return IntStream.range(position, Math.min(readUpTo, code.storage().length() + 1))
+                .filter(at -> code.storage().at(at) instanceof AnyBlockValue argument
+                        && isReadFromSamePlace(argument.storage(), body.code.storage()))
+                .findFirst();
     }
 
     private static boolean isReadFromSamePlace(BlockStorage argument, BlockStorage body) {
