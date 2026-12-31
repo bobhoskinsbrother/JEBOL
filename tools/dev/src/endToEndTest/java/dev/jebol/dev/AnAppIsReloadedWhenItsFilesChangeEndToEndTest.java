@@ -129,6 +129,43 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
     }
 
     @Test
+    @DisplayName("a changed app.reb starts the app afresh, and says what it names that only a new run brings")
+    void saysWhatNeedsANewRun() throws Exception {
+        save("app.reb", """
+                title: "Counts"
+                """);
+        start(elsewhere, "-q", app.toString());
+        assertSaid("hello 0");
+
+        save("app.reb", """
+                title: "Counts"
+                requires: [postgres]
+                """);
+
+        assertSaid(
+                "app.reb has changed: start this again for the app to have the extensions, product and icon it names.",
+                "changed: app.reb", "hello 0");
+    }
+
+    @Test
+    @DisplayName("a changed title needs no new run, so nothing but the change is said")
+    void saysNothingOfWhatARestartBrings() throws Exception {
+        save("app.reb", """
+                title: "Counts"
+                requires: [sqlite postgres]
+                """);
+        start(elsewhere, "-q", app.toString());
+        assertSaid("hello 0");
+
+        save("app.reb", """
+                title: "Counts more"
+                requires: [sqlite  postgres]
+                """);
+
+        assertSaid("changed: app.reb", "hello 0");
+    }
+
+    @Test
     @DisplayName("a script that does not load leaves the app as it was, and mending it starts the app afresh")
     void carriesOnWhileAScriptIsBroken() throws Exception {
         start(elsewhere, "-q", app.toString());

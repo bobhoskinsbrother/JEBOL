@@ -22,10 +22,11 @@ java -jar jebol-devtools.jar run --web my-app       # in the browser
 java -jar jebol-devtools.jar run --android my-app   # on a phone
 java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac</pre>
 
-<p>The app runs with the product and extensions its <a href="packaging.html"><code>app.reb</code></a> names. What it writes goes in <code>build/jebol/run/files</code>, not among its own files.</p>
+<p>The app runs with the product and extensions its <a href="packaging.html"><code>app.reb</code></a> names. An extension is there once <code>requires</code> lists it, with no jar to add: after a change to <code>requires</code>, <code>product</code> or <code>icon</code>, stop the app and run it again. What it writes goes in <code>build/jebol/run/files</code>, not among its own files.</p>
 
 <table>
 <tr><td><code>--screen=web</code></td><td>runs the app here, and shows its windows on a page</td></tr>
+<tr><td><code>--page-port number</code></td><td>with <code>--screen=web</code>, shows the page on this port, so it can be used <a href="#another-computer">from another computer</a></td></tr>
 <tr><td><code>--port number</code></td><td>serves the app on this port, instead of any free one</td></tr>
 <tr><td><code>--debug-port number</code></td><td>lets an editor connect and <a href="../debugging/index.html">debug the app</a></td></tr>
 </table>
@@ -103,6 +104,21 @@ java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac
 <p>The app closes when you stop, and stays installed. Opened from its icon or a notification, it runs the files it was made with.</p>
 
 <p>To debug it there, add <a href="../debugging/index.html#simulator"><code>--debug-port</code></a>.</p>
+
+<h2 id="another-computer">From another computer</h2>
+
+<p>The dev tools and the app can run on one computer and be used from the browser of another, over SSH. On the computer that has the app's files:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar open --screen=web --port 8460 my-app       # the dev tools' window
+java -jar jebol-devtools.jar run --screen=web --page-port 8461 my-app   # or the app alone</pre>
+
+<p>Each prints the address of its page. On the computer with the browser, forward both ports, and leave this running:</p>
+
+<pre class="language-bash">ssh -L 8460:127.0.0.1:8460 -L 8461:127.0.0.1:8461 you@the-other-computer</pre>
+
+<p>Then open the address. To run the app from the dev tools' window, choose Page in <em>Run in</em> and 8461 as its port. The app's address is under <em>Output</em>, and is a new one each time you press Run.</p>
+
+<p>A page can be loaded again, or lose its connection for a while, and its windows are still there. When you close the page, they close five seconds later.</p>
 
 <h2 id="served">What is served</h2>
 

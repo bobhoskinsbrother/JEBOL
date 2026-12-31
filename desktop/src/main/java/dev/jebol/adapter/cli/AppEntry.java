@@ -26,6 +26,7 @@ public final class AppEntry {
     private static final String IDENTITY_FIELD = "id";
     private static final String COLOUR_FIELD = "colour";
     private static final String LOOK_FIELD = "look";
+    private static final List<String> FIELDS_LAID_OUT_BEFORE_RUN = List.of("requires", "product", "icon");
 
     private AppEntry() {
     }
@@ -52,6 +53,11 @@ public final class AppEntry {
                     + named + ", which is not there");
         }
         return entry;
+    }
+
+    public static List<Optional<Value>> readFieldsLaidOutBeforeRun(Path app) {
+        Path declaration = app.resolve(DECLARATION);
+        return FIELDS_LAID_OUT_BEFORE_RUN.stream().map(name -> field(declaration, name)).toList();
     }
 
     static DeclaredApp declaredApp(Path app) {

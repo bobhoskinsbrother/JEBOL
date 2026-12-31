@@ -12,6 +12,7 @@ import dev.jebol.debug.dap.ConnectedEditors;
 import dev.jebol.debug.dap.RunElsewhere;
 import dev.jebol.debug.dap.RunFollower;
 import dev.jebol.debug.dap.RunningCopy;
+import dev.jebol.domain.value.Value;
 
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -32,6 +33,7 @@ public final class DevTools {
 
     private static final int FAILED = 1;
     private static final int MISUSED = 2;
+    private static final String DECLARATION_CHANGED = "app.reb has changed: ";
 
     private DevTools() {
     }
@@ -281,7 +283,7 @@ public final class DevTools {
 
     private static void reload(List<String> names, ChangedScripts scripts, String howToDeclare, Consumer<String> say) {
         if (names.contains(PackagedApp.DECLARATION)) {
-            say.accept("app.reb has changed: " + howToDeclare);
+            say.accept(DECLARATION_CHANGED + howToDeclare);
         }
         List<String> given = names.stream().filter(Predicate.not(PackagedApp.DECLARATION::equals)).toList();
         if (!given.isEmpty()) {
@@ -338,9 +340,20 @@ public final class DevTools {
         DevSession session = new DevSession(() -> prepareRun(command, server, runner), problemsIn(server), say,
                 whenAppEnds);
         session.checkEntry(command.findEntry());
-        server.reportChangesTo(session::filesChanged);
+        List<Optional<Value>> laidOut = readFieldsLaidOut(command);
+        server.reportChangesTo(names -> {
+            if (names.contains(AppEntry.DECLARATION) && !readFieldsLaidOut(command).equals(laidOut)) {
+                say.accept(DECLARATION_CHANGED
+                        + "start this again for the app to have the extensions, product and icon it names.");
+            }
+            session.filesChanged(names);
+        });
         runner.whenOperatorStops(session::stop);
         return session;
+    }
+
+    private static List<Optional<Value>> readFieldsLaidOut(DevCommand command) {
+        return command.appFolder().map(AppEntry::readFieldsLaidOutBeforeRun).orElse(List.of());
     }
 
     private static Function<String, Optional<String>> problemsIn(DevServer server) {

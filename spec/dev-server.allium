@@ -309,6 +309,17 @@ rule AScriptThatDoesNotLoadStopsNothing {
     ensures: prints_the_error_with(path, the_line_it_is_on)
 }
 
+-- The extensions, the product and the icon app.reb names are laid out before
+-- the command starts the app, so starting the app afresh does not bring them.
+rule AChangedDeclarationNeedsANewRunHere {
+    when: a_file_changes(session, path)
+    requires: not serves_a_site(session.server) and not serves_a_phone(session.server)
+    requires: path = "app.reb"
+    requires: names_other_extensions_product_or_icon_than_at_the_start(session)
+
+    ensures: says_what_only_a_new_run_brings()
+}
+
 -- The app's own script is read when the session starts, so one that is broken
 -- from the start is known to be, and saving another file does not start it.
 rule AnEntryThatDoesNotLoadIsKnownFromTheStart {
