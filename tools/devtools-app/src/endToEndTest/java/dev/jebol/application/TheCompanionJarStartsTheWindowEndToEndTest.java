@@ -9,6 +9,7 @@ import dev.jebol.devtools.AnAppBeingWritten;
 import dev.jebol.devtools.TheDevtoolsJar;
 import dev.jebol.devtools.llm.AnLlmsProgram;
 import dev.jebol.testing.RunsOn;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -80,6 +81,17 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
 
     @TempDir
     Path scratch;
+
+    @AfterEach
+    void endWhatStillRunsFromScratch() throws Exception {
+        List<ProcessHandle> left = ProcessHandle.allProcesses()
+                .filter(each -> each.info().commandLine().filter(line -> line.contains(scratch.toString())).isPresent())
+                .toList();
+        left.forEach(ProcessHandle::destroyForcibly);
+        for (ProcessHandle each : left) {
+            each.onExit().get(10, TimeUnit.SECONDS);
+        }
+    }
 
     private Path copyJar(String property, String name) throws IOException {
         return Files.copy(Path.of(System.getProperty(property)), scratch.resolve(name));
