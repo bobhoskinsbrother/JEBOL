@@ -10,6 +10,34 @@ git history.
 
 ---
 
+### 41. Tell the LLM which changed lines have not run
+
+The owner, 2026-12-31: faster compilers solve the wrong problem. The problem is how to get
+faster, correct feedback to the LLM, that a person can watch if they need to.
+
+A test says that something is wrong, and the debugger says why. Neither says anything of
+code that no test or click has reached. A misspelt word in it is not seen until it runs,
+and a misspelt set-word is never an error: `cuont: count + 1` makes a new word, and the
+count stays as it was.
+
+After a save, `check_app` says which of the changed lines have not run since, by file and
+line, so that the LLM knows what to try next. The dev tools' window marks the same lines.
+It is a fact about the run and never a guess.
+
+**First, find out whether it is needed.** Give a small model, such as Haiku, a short brief
+for a small app, with no hints about REBOL, and note:
+
+- each wrong turn, what showed it, and how many rounds it took to put right
+- the time from a save to the LLM knowing, correctly, whether the change worked
+- each fault that nothing showed
+
+**Not a linter.** The owner, 2026-12-31: REBOL is too dynamic for one to give much. Only
+running a block says whether it is code, data or a dialect, and a program can make words and
+code as it goes. A linter would be sometimes wrong, and the LLM would then change good code.
+
+**Done when** the trial is written up, and `check_app` names the changed lines that have
+not run, or the trial has shown that it need not.
+
 ### 38. Money in every currency
 
 The owner, 2026-12-28: money that is only ever American is wrong, and it is put right in
