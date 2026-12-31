@@ -116,6 +116,24 @@ rule AnotherServiceCannotReplaceTheConnectionFile {
     ensures: startup_fails_without_overwriting_the_running_services_port_or_keys()
 }
 
+rule AServiceTakesThePlaceOfOneThatWasKilled {
+    when: ListenerStarted(workbench)
+    requires: the_connection_file_names_a_service_that_is_gone()
+
+    ensures: a_file_whose_port_is_closed_or_belongs_to_another_program_is_replaced()
+    ensures: an_empty_file_is_replaced()
+    ensures: a_service_that_listens_but_does_not_answer_in_time_is_left_alone()
+    ensures: the_new_service_has_fresh_keys_and_a_private_folder(workbench)
+}
+
+rule AKilledServiceDoesNotStopTheTools {
+    when: ServiceRequestCalledFromTerminal(folder, name, arguments, format)
+    requires: the_connection_file_names_a_service_that_is_gone()
+
+    ensures: another_service_is_started_and_answers_the_request(name)
+    ensures: tools_that_only_join_a_running_service_work_without_one(folder)
+}
+
 rule AServiceAcceptsOnlyLocalAuthorisedConnections {
     when: ConnectionRequested(workbench, path, origin)
     requires: local_request_with_matching_origin_or_no_origin(origin) or local_request_with_trusted_browser_origin_and_owner_key(origin, path)

@@ -19,16 +19,36 @@ owner-link: make object! [
         to url! ajoin ["ws://127.0.0.1:" number "/" key]
     ]
 
-    connect: func [/at address [url!] /local deadline version permissions] [
+    await-message: func [/local deadline] [
+        deadline: now/precise + usual-wait
+        while [all [empty? heard not lost? now/precise < deadline]] [wait [socket 0.05]]
+        take heard
+    ]
+
+    greet: func [address [url!]] [
+        disconnect
+        lost?: false
+        if error? try [socket: open address] [
+            lost?: true
+            return none
+        ]
+        attach socket
+        await-message
+    ]
+
+    is-service-gone: func [/local address gone] [
+        address: local-address
+        if string? address [return false]
+        gone: all [not greet address lost?]
+        disconnect
+        true? gone
+    ]
+
+    connect: func [/at address [url!] /local version permissions] [
         disconnect
         address: either at [address] [local-address]
         if string? address [return address]
-        lost?: false
-        if error? try [socket: open address] [return "Cannot reach the service. Check the URL and owner key."]
-        attach socket
-        deadline: now/precise + usual-wait
-        while [all [empty? heard not lost? now/precise < deadline]] [wait [socket 0.05]]
-        unless version: take heard [
+        unless version: greet address [
             disconnect
             return "Cannot reach the service. Check the URL and owner key."
         ]
@@ -40,8 +60,7 @@ owner-link: make object! [
             disconnect
             return "The dev tools' service did not answer with a compatible message version."
         ]
-        while [all [empty? heard not lost? now/precise < deadline]] [wait [socket 0.05]]
-        permissions: take heard
+        permissions: await-message
         unless permissions = [permissions all] [
             disconnect
             return "The service requires an owner key."
@@ -49,7 +68,21 @@ owner-link: make object! [
         true
     ]
 
+    notice-refusal: closure [port /local beneath awake] [
+        unless all [object? port/extra port? beneath: select port/extra 'connection] [exit]
+        awake: :beneath/awake
+        beneath/awake: func [event] [
+            if all [
+                find [close error] event/type
+                not port/extra/handshake
+                same? port owner-link/socket
+            ] [owner-link/lost?: true]
+            awake event
+        ]
+    ]
+
     attach: closure [port /local awake] [
+        notice-refusal port
         awake: :port/awake
         port/awake: func [event /local message] [
             unless same? port owner-link/socket [return true]

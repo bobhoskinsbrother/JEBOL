@@ -16,7 +16,9 @@ import dev.jebol.devtools.llm.AppInHand.Wait;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -28,14 +30,27 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class LocalService implements WebSocket.Listener, AutoCloseable {
+public final class LocalService implements WebSocket.Listener, AutoCloseable {
 
     record RunningApp(int port, String place, String address, boolean external) {
     }
 
+    private static final class ServiceGone extends ToolFailed {
+
+        private static final long serialVersionUID = 1L;
+
+        private ServiceGone() {
+            super(UNREACHABLE);
+        }
+    }
+
+    private static final String UNREACHABLE = "cannot connect to the dev tools' service";
+    private static final Duration LONGEST_HANDSHAKE = Duration.ofSeconds(10);
+    private static final int REFUSED_BY_THE_SERVICE = 403;
     private static final Pattern FAILED_STEP = Pattern.compile("^The steps failed at position (\\d+): ");
 
     private final StringBuilder partial = new StringBuilder();
@@ -51,10 +66,50 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
     private LocalService(URI address, Path app) {
         this.app = app.toAbsolutePath().normalize();
         try {
-            socket = http.newWebSocketBuilder().buildAsync(address, this).join();
+            socket = http.newWebSocketBuilder().connectTimeout(LONGEST_HANDSHAKE).buildAsync(address, this).join();
         } catch (CompletionException unavailable) {
             http.shutdownNow();
-            throw new ToolFailed("cannot connect to the dev tools' service");
+            if (isServiceGone(unavailable.getCause())) {
+                throw new ServiceGone();
+            }
+            throw new ToolFailed(UNREACHABLE);
+        }
+    }
+
+    private static boolean isServiceGone(Throwable cause) {
+        if (cause instanceof WebSocketHandshakeException refused) {
+            return refused.getResponse().statusCode() != REFUSED_BY_THE_SERVICE;
+        }
+        return cause instanceof IOException && !(cause instanceof HttpTimeoutException);
+    }
+
+    public static boolean isRunning() {
+        return withService("owner", 3, Path.of(""), service -> {
+            service.close();
+            return Optional.of(service);
+        }).isPresent();
+    }
+
+    private static <T> Optional<T> withService(String role, int keyAt, Path app,
+                                               Function<LocalService, Optional<T>> use) {
+        Path file = Workbench.connectionFile();
+        if (!hasContent(file)) {
+            return Optional.empty();
+        }
+        LocalService service;
+        try {
+            service = new LocalService(readAddress(file, role, keyAt), app);
+        } catch (ServiceGone gone) {
+            return Optional.empty();
+        }
+        return use.apply(service);
+    }
+
+    private static boolean hasContent(Path file) {
+        try {
+            return Files.size(file) > 0;
+        } catch (IOException missing) {
+            return false;
         }
     }
 
@@ -74,33 +129,33 @@ final class LocalService implements WebSocket.Listener, AutoCloseable {
     }
 
     static Optional<LocalService> connect(Path app) {
-        Path file = Workbench.connectionFile();
-        if (!Files.isRegularFile(app.resolve("app.reb")) || Files.notExists(file)) {
+        if (!Files.isRegularFile(app.resolve("app.reb"))
+                || findRun(app).filter(RunningApp::external).isPresent()) {
             return Optional.empty();
         }
-        if (findRun(app).filter(RunningApp::external).isPresent()) {
-            return Optional.empty();
-        }
-        LocalService service = new LocalService(readAddress(file, "llm", 5), app);
+        return withService("llm", 5, app, service -> service.openApp(app));
+    }
+
+    private Optional<LocalService> openApp(Path folder) {
         try {
-            service.checkVersion();
-            service.ask("open-app " + absoluteFile(app));
-            service.joined = true;
-            return Optional.of(service);
+            checkVersion();
+            ask("open-app " + absoluteFile(folder));
+            joined = true;
+            return Optional.of(this);
         } catch (RuntimeException failed) {
-            service.close();
+            close();
             throw failed;
         }
     }
 
     static Optional<RunningApp> findRun(Path app) {
-        Path file = Workbench.connectionFile();
-        if (Files.notExists(file)) {
-            return Optional.empty();
-        }
-        try (LocalService service = new LocalService(readAddress(file, "owner", 3), app)) {
-            service.checkVersion();
-            List<Value> answer = service.ask("get-registered-run " + absoluteFile(service.app), Duration.ZERO);
+        return withService("owner", 3, app, LocalService::findRegisteredRun);
+    }
+
+    private Optional<RunningApp> findRegisteredRun() {
+        try (this) {
+            checkVersion();
+            List<Value> answer = ask("get-registered-run " + absoluteFile(app), Duration.ZERO);
             if (answer.size() == 2) {
                 return Optional.empty();
             }

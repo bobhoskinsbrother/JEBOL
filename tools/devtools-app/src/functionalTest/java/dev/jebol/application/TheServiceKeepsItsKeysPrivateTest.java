@@ -9,9 +9,14 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntryType;
@@ -109,9 +114,74 @@ class TheServiceKeepsItsKeysPrivateTest {
                 Files.createDirectory(scratch.resolve("other"))).load("service.reb");
         assertThat(second.answerTo("""
                 own-folder: dirize clean-path %../data/
+                owner-link/usual-wait: 0:00:01
                 all [string? service-socket/start none? service-socket/server]
                 """)).isEqualTo("#(true)");
         assertThat(Files.readAllBytes(file)).isEqualTo(before);
+    }
+
+    private void endServiceLeaving(String connection) throws IOException {
+        app.answerTo("service-socket/close-listener");
+        Files.createDirectory(file.getParent());
+        Files.writeString(file, connection);
+    }
+
+    @Test
+    @DisplayName("a service takes the place of one that was killed before it could remove its file")
+    void replacesAServiceThatWasKilled() throws IOException {
+        String before = Files.readString(file);
+        endServiceLeaving(before);
+
+        assertThat(app.answerTo("service-socket/start")).isEqualTo("#(true)");
+
+        assertThat(Files.readString(file)).contains("port").isNotEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("a service takes the place of one whose port another program has now")
+    void replacesAServiceWhosePortWasReused() throws Exception {
+        try (ServerSocket another = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            String before = Files.readString(file)
+                    .replaceFirst("port \\d+", "port " + another.getLocalPort());
+            endServiceLeaving(before);
+            CompletableFuture<Void> refusing = CompletableFuture.runAsync(() -> refuseOneRequest(another));
+
+            assertThat(app.answerTo("service-socket/start")).isEqualTo("#(true)");
+
+            refusing.get(5, TimeUnit.SECONDS);
+            assertThat(Files.readString(file)).contains("port").isNotEqualTo(before);
+        }
+    }
+
+    private static void refuseOneRequest(ServerSocket listening) {
+        try (Socket asking = listening.accept()) {
+            asking.getInputStream().read();
+            asking.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .getBytes(StandardCharsets.US_ASCII));
+        } catch (IOException gone) {
+            throw new UncheckedIOException(gone);
+        }
+    }
+
+    @Test
+    @DisplayName("a service takes the place of one whose file was emptied by a power cut")
+    void replacesAnEmptyFile() throws IOException {
+        endServiceLeaving("");
+
+        assertThat(app.answerTo("service-socket/start")).isEqualTo("#(true)");
+
+        assertThat(Files.readString(file)).contains("port");
+    }
+
+    @Test
+    @DisplayName("a service that stops leaves the file of the one that took its place")
+    void leavesItsSuccessorsFile() throws IOException {
+        String successors = Files.readString(file).replaceAll("[0-9A-Fa-f]{64}", "a".repeat(64));
+        Files.writeString(file, successors);
+
+        app.answerTo("service-socket/close-listener");
+
+        assertThat(file).content().isEqualTo(successors);
     }
 
     @Test

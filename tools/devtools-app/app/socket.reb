@@ -1,6 +1,7 @@
 Rebol [title: "Local web socket clients of the dev tools' service"]
 
 import 'httpd
+do %owner-link.reb
 
 service-socket: make object! [
     server: none
@@ -54,10 +55,35 @@ service-socket: make object! [
         status = 0
     ]
 
+    is-abandoned: func [folder /local file] [
+        file: folder/connection.reb
+        loop 100 [
+            if exists? file [break]
+            wait 0.05
+        ]
+        any [not exists? file empty? read file owner-link/is-service-gone]
+    ]
+
+    remove-folder: func [folder] [
+        foreach file [%connection.reb %starting.reb] [
+            if exists? folder/:file [delete folder/:file]
+        ]
+        delete folder
+    ]
+
+    has-successor: func [/local file] [
+        file: private-folder/connection.reb
+        all [
+            exists? file
+            not find to string! read file next owner-path
+        ]
+    ]
+
     start: func [/local folder owner viewer port problem] [
         if server [return "The service is already listening."]
         make-dir/deep own-folder
         folder: join own-folder %service/
+        if all [exists? folder is-abandoned folder] [remove-folder folder]
         unless claim-folder folder [return "The service folder is already in use or cannot be secured."]
         private-folder: folder
         if error? problem: try [
@@ -225,13 +251,10 @@ service-socket: make object! [
             close server
         ]
         server: none
-        owner-path: viewer-path: none
         if private-folder [
-            foreach file [%connection.reb %starting.reb] [
-                if exists? private-folder/:file [delete private-folder/:file]
-            ]
-            delete private-folder
+            unless has-successor [remove-folder private-folder]
             private-folder: none
         ]
+        owner-path: viewer-path: none
     ]
 ]

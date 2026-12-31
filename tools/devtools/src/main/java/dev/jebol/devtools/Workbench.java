@@ -1,5 +1,7 @@
 package dev.jebol.devtools;
 
+import dev.jebol.devtools.llm.LocalService;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -154,7 +156,7 @@ public final class Workbench {
             Carried.copyFolder("workbench", runtime.resolve("app"));
             Files.createFile(ready);
         }
-        if (Files.notExists(connectionFile())) {
+        if (!LocalService.isRunning()) {
             startService(java, runtime, tools, data.resolve("service.log"));
         }
         return runtime;
@@ -181,22 +183,35 @@ public final class Workbench {
             throws IOException, InterruptedException {
         List<String> command = starting(java, runtime, false, 0);
         command.addAll(List.of("serve.reb", tools.toString()));
+        String ended = readConnection();
         Process service = launching(command, runtime).redirectOutput(log.toFile()).start();
+        boolean started = false;
         try {
             service.getOutputStream().close();
             long deadline = System.nanoTime() + SERVICE_START.toNanos();
-            while (Files.notExists(connectionFile()) && System.nanoTime() < deadline) {
-                if (service.waitFor(50, TimeUnit.MILLISECONDS)) {
+            while (!started && System.nanoTime() < deadline) {
+                boolean exited = service.waitFor(50, TimeUnit.MILLISECONDS);
+                String connection = readConnection();
+                started = !connection.isEmpty() && !connection.equals(ended);
+                if (exited) {
                     break;
                 }
             }
-            if (!Files.isRegularFile(connectionFile())) {
+            if (!started) {
                 throw new PackagingRefused("the dev tools' service could not start: " + Files.readString(log).strip());
             }
         } finally {
-            if (!Files.isRegularFile(connectionFile())) {
+            if (!started) {
                 service.destroy();
             }
+        }
+    }
+
+    private static String readConnection() {
+        try {
+            return Files.readString(connectionFile());
+        } catch (IOException missing) {
+            return "";
         }
     }
 

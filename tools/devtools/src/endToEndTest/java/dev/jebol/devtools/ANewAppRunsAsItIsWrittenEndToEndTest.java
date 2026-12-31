@@ -171,10 +171,11 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
         try (BufferedReader told = testing.inputReader(StandardCharsets.UTF_8)) {
             StringBuilder said = new StringBuilder();
             String line = told.readLine();
-            while (!ADDRESS.matcher(line).find()) {
+            while (line != null && !ADDRESS.matcher(line).find()) {
                 said.append(line).append("\n");
                 line = told.readLine();
             }
+            assertThat(line).as("the address, after %s", said).isNotNull();
             Matcher address = ADDRESS.matcher(line);
             assertThat(address.find()).isTrue();
             try (AnOperatorAtThePage operator =

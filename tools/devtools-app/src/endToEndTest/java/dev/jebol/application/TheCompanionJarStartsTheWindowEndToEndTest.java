@@ -677,6 +677,39 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
     }
 
     @Test
+    @DisplayName("once the service was killed, an app's tests still run and the next request starts another service")
+    void goesOnAfterTheServiceWasKilled() throws Exception {
+        Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
+        Path app = createNotes(tools, scratch.resolve("create.log"));
+        Process service = startCompanion("--service").redirectOutput(scratch.resolve("killed.log").toFile()).start();
+        Path file;
+        String killed;
+        try {
+            file = connectionFile(service);
+            killed = Files.readString(file);
+        } finally {
+            List<ProcessHandle> all = Stream.concat(service.descendants(), Stream.of(service.toHandle())).toList();
+            all.forEach(ProcessHandle::destroyForcibly);
+            for (ProcessHandle each : all) {
+                each.onExit().get(10, TimeUnit.SECONDS);
+            }
+        }
+        assertThat(file).content().isEqualTo(killed);
+
+        TerminalAnswer tested = inTerminal(tools, app, "test");
+        assertThat(tested.text()).contains("1 passed, 0 failed");
+        assertThat(tested.status()).isZero();
+
+        try {
+            TerminalAnswer listed = inTerminal(tools, app, "get-changes", "--rebol");
+            assertThat(listed.status()).as(listed.text()).isZero();
+            assertThat(Files.readString(file)).isNotEqualTo(killed);
+        } finally {
+            assertThat(inTerminal(tools, scratch, "stop-service", "--rebol").text()).contains("succeeded");
+        }
+    }
+
+    @Test
     @DisplayName("a foreground terminal app keeps its input and shares its running debugger with the service")
     void sharesAForegroundRun() throws Exception {
         Path tools = copyJar("jebol.devtoolsJar", "jebol-devtools.jar");
