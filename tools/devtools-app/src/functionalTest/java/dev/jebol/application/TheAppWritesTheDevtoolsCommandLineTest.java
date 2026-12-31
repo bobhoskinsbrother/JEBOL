@@ -75,6 +75,15 @@ class TheAppWritesTheDevtoolsCommandLineTest {
     }
 
     @Test
+    @DisplayName("the port of a run on a page is the page's own, so one SSH tunnel serves every run")
+    void thePortOfAPageIsItsOwn() {
+        assertThat(app.answerTo("""
+                make-run-words make map! [folder %my-app place page device "" port "8461" debugged #(false)]
+                """)).isEqualTo("""
+                ["run" "--screen=web" "--page-port" "8461" "my-app"]""");
+    }
+
+    @Test
     @DisplayName("a package is asked for with its platforms, as a service and as a release")
     void aPackageIsAskedFor() {
         assertThat(app.answerTo("""

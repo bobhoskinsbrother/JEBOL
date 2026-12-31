@@ -104,7 +104,7 @@ make-run-words: func [asked [map!] /local words] [
         ios [append words "--ios"]
     ]
     add-value words "--device" asked/device
-    add-value words "--port" asked/port
+    add-value words either asked/place = 'page ["--page-port"] ["--port"] asked/port
     if asked/debugged [append words reduce ["--debug-port" "0"]]
     append words to-local-file asked/folder
 ]
