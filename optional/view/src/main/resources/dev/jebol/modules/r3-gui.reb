@@ -2129,6 +2129,22 @@ return true
 ]
 tail? system/view/screen-gob
 ]
+hand-on-gui-events
+]
+hand-on-gui-events: closure [
+"Has the standard event port, which every WAIT serves, give the GUI what is the GUI's."
+/local standard
+] [
+standard: get in system/ports/event 'awake
+system/ports/event/awake: func [event /local data] [
+either event/window [
+data: event/window/data
+either all [object? data select data 'handler] [gui-event-port/awake event] [standard event]
+] [
+gui-event-port/awake event
+standard event
+]
+]
 ]
 --- "R3 GUI - Event: main handler"
 gui-events: context [

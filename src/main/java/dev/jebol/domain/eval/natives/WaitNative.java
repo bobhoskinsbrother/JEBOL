@@ -45,6 +45,8 @@ import java.util.function.UnaryOperator;
 
 public class WaitNative extends PortWakingNative {
 
+    private static final String ONLY = "only";
+
     private static final long SCREEN_POLL_MILLISECONDS = 10;
 
     private static final long PAUSE_SLICE_MILLISECONDS = 50;
@@ -66,7 +68,7 @@ public class WaitNative extends PortWakingNative {
 
     @Override
     public Set<String> refinementsDeclaredApart() {
-        return Set.of("all", "only");
+        return Set.of("all", ONLY);
     }
 
     @Override
@@ -92,7 +94,7 @@ public class WaitNative extends PortWakingNative {
             }
             Optional<Long> milliseconds = findHowLongToWaitAmong(waitedOn);
             return milliseconds.isPresent() || waitedOn.isEmpty() || namesPort(waitedOn)
-                    ? waitForFirstToWakeWithin(waitedOn, milliseconds, evaluator)
+                    ? waitForFirstToWakeWithin(waitedOn, milliseconds, refinements.contains(ONLY), evaluator)
                     : waitUntilStopped(evaluator);
         };
     }
@@ -102,28 +104,39 @@ public class WaitNative extends PortWakingNative {
     }
 
     private Value waitUntilStopped(Evaluator evaluator) {
-        Optional<PortValue> eventPort = findEventPortAmong(List.of(evaluator.findHostPort("event")));
-        long slice;
         do {
             evaluator.deliverWhatWasPosted();
             findWhicheverPortWoke(List.of(), evaluator);
-            eventPort.ifPresent(port -> doesQueuedEventWake(port, evaluator));
-            slice = doesScreenStillHaveSomethingToSay(evaluator)
-                    ? SCREEN_POLL_MILLISECONDS
-                    : PAUSE_SLICE_MILLISECONDS;
-        } while (sleepWithoutBeingInterrupted(slice, true, evaluator));
+            serveWindows(evaluator);
+        } while (sleepWithoutBeingInterrupted(pollMilliseconds(evaluator), true, evaluator));
         return NoneValue.none();
     }
 
-    private Value waitForFirstToWakeWithin(List<Value> waitedOn, Optional<Long> milliseconds, Evaluator evaluator) {
+    private void serveWindows(Evaluator evaluator) {
+        findEventPortAmong(List.of(evaluator.findHostPort("event")))
+                .ifPresent(port -> doesQueuedEventWake(port, evaluator));
+    }
+
+    private long pollMilliseconds(Evaluator evaluator) {
+        return doesScreenStillHaveSomethingToSay(evaluator) ? SCREEN_POLL_MILLISECONDS : PAUSE_SLICE_MILLISECONDS;
+    }
+
+    private Value waitForFirstToWakeWithin(List<Value> waitedOn, Optional<Long> milliseconds, boolean isOnlyThese,
+                                           Evaluator evaluator) {
         boolean untilWoken = milliseconds.isEmpty() && namesPort(waitedOn);
         long left = milliseconds.map(asked -> Math.max(0, asked)).orElse(0L);
         while (true) {
             evaluator.deliverWhatWasPosted();
+            if (isOnlyThese) {
+                evaluator.ports().screen().offerShown();
+            } else {
+                serveWindows(evaluator);
+            }
             if (findWhicheverPortWoke(waitedOn, evaluator) instanceof PortValue woken) {
                 return woken;
             }
-            long slice = untilWoken ? PAUSE_SLICE_MILLISECONDS : Math.min(PAUSE_SLICE_MILLISECONDS, left);
+            long longest = pollMilliseconds(evaluator);
+            long slice = untilWoken ? longest : Math.min(longest, left);
             long started = System.nanoTime();
             if ((!untilWoken && left <= 0) || !sleepWithoutBeingInterrupted(slice, untilWoken, evaluator)) {
                 return NoneValue.none();

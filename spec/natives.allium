@@ -4384,6 +4384,22 @@ rule AWaitWithNoPortToWakeItLetsTimePass {
         -- not happen, and the wait ends there rather than failing.
 }
 
+-- Rebol's awake for the system port processes every event, whichever ports
+-- WAIT was given, unless WAIT was given /ONLY. So a script that opens a window
+-- and then waits for time in a loop has the window painted and hears what is
+-- done in it. Windows report to system/ports/event, which hands on to the
+-- GUI's own port what is done in the GUI's windows.
+rule EveryWaitServesTheWindows {
+    when: EvaluateCall(wait, waited_on)
+
+    ensures:
+        the_windows_are_painted_while_it_waits()
+        if not has_refinement(only): what_is_done_in_the_windows_is_handled_while_it_waits()
+
+    @guidance
+        -- What is handled does not shorten the wait.
+}
+
 -- Bytes that came back are put in the port's DATA rather than answered, and
 -- added to what is there rather than replacing it. A protocol reads a header
 -- and then a body out of the same buffer, and it decides when it has enough --

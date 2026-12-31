@@ -275,7 +275,8 @@ differs from Rebol's:
   - **To run on 3.22:** a REBOL header replaces the block and its A70 version
     check; the face object's trailing set-word is given none; GET-FACET
     converts a set-word before SET, which refuses one;
-    `system/view/event-port` is the word `gui-event-port`, and a port's LOCALS
+    `system/view/event-port` is the word `gui-event-port`, to which
+    `system/ports/event` hands on what is the GUI's, and a port's LOCALS
     is its EXTRA; the show queue is shown a gob at a time, because 3.22's SHOW
     of a block shows nothing; the key dispatcher and the text face take CONTROL
     events as they take KEY, since 3.22 reports named keys that way; the eight
