@@ -7,32 +7,55 @@ final class StartScript {
     private static final String OWN_FOLDER = """
             $(CDPATH= cd -- "$(dirname -- "$0")" && pwd)""";
     private static final String JAVA_OF_ITS_CALLER = """
-            ${JAVA_HOME:?has to name a Java 25}/bin/java""";
+            java=${JAVA_HOME:?has to name a Java 25}/bin/java""";
+    private static final String JAVA_OF_UBUNTU = """
+            for java in /usr/lib/jvm/java-25-openjdk-*/bin/java; do
+                [ -x "$java" ] && break
+            done""";
+    private static final String TYPED = "-Djebol.started=typed ";
+    private static final String STARTED_FROM_A_MENU = "";
 
     private StartScript() {
     }
 
     static String besideTheApp(AppDeclaration declaration) {
-        return write(declaration, OWN_FOLDER, JAVA_OF_ITS_CALLER);
+        String chooseArguments = """
+                if [ "$(uname)" = Darwin ]; then
+                    set -- %s %s "-Xdock:icon=$here/%s" %s "$@"
+                else
+                    set -- %s "$@"
+                fi""".formatted(PackageMac.MAC_GESTURES_EXPORTED, quote("-Xdock:name=" + declaration.title()),
+                DesktopPackage.APP_ICON_FILE, DesktopPackage.MAIN_CLASS, DesktopPackage.MAIN_CLASS);
+        return write(declaration, OWN_FOLDER, chooseArguments, JAVA_OF_ITS_CALLER, TYPED);
     }
 
-    private static String write(AppDeclaration declaration, String folder, String java) {
+    static String typedOnLinux(AppDeclaration declaration, String installed) {
+        return write(declaration, installed, startMainClass(), JAVA_OF_UBUNTU, TYPED);
+    }
+
+    static String fromLinuxMenu(AppDeclaration declaration, String installed) {
+        return write(declaration, installed, startMainClass(), JAVA_OF_UBUNTU, STARTED_FROM_A_MENU);
+    }
+
+    private static String startMainClass() {
+        return """
+                set -- %s "$@"
+                """.formatted(DesktopPackage.MAIN_CLASS).stripTrailing();
+    }
+
+    private static String write(AppDeclaration declaration, String folder, String chooseArguments, String findJava,
+                                String started) {
         String properties = LaunchProperties.list(declaration).stream().map(StartScript::quoteWithFolder)
                 .collect(Collectors.joining(" \\\n    "));
         return """
                 #!/bin/sh
                 here=%s
-                if [ "$(uname)" = Darwin ]; then
-                    set -- %s %s "-Xdock:icon=$here/%s" %s "$@"
-                else
-                    set -- %s "$@"
-                fi
-                exec "%s" \\
-                    -Djebol.started=typed \\
+                %s
+                %s
+                exec "$java" %s\\
                     %s \\
                     -cp "$here/*" "$@"
-                """.formatted(folder, PackageMac.MAC_GESTURES_EXPORTED, quote("-Xdock:name=" + declaration.title()),
-                DesktopPackage.APP_ICON_FILE, DesktopPackage.MAIN_CLASS, DesktopPackage.MAIN_CLASS, java, properties);
+                """.formatted(folder, chooseArguments, findJava, started, properties);
     }
 
     private static String quoteWithFolder(String property) {

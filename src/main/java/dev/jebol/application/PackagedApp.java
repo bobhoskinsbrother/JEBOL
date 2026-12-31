@@ -11,7 +11,8 @@ public final class PackagedApp {
     private static final String SEPARATOR = "/";
     private static final Set<String> NOT_THE_APPS = Set.of(DECLARATION, "tests", "build", ".gradle", "gradle",
             "gradlew", "gradlew.bat", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
-            "gradle.properties", "local.properties", "android-signing.properties", "ios-signing.properties", ".git",
+            "gradle.properties", "local.properties", "android-signing.properties", "ios-signing.properties",
+            "apt-signing.properties", ".git",
             ".gitignore", ".idea", ".jebol", ".mcp.json", ".kotlin", "web", "android", "ios", "linux", "macos", "windows");
     private static final List<String> KEY_ENDINGS =
             List.of(".jks", ".keystore", ".p12", ".pfx", ".p8", ".mobileprovision");

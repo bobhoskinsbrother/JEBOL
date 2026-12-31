@@ -5,6 +5,7 @@ sessions: make object! [
     exclusions: [
         "build/**" ".git/**" ".gradle/**" ".kotlin/**" "node_modules/**" ".jebol/**"
         ".mcp.json" ".env" ".env.*" "android-signing.properties" "ios-signing.properties"
+        "apt-signing.properties"
         "*.jks" "*.keystore" "*.p12" "*.pem" "*.key" "*.p8"
     ]
 

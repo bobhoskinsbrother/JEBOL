@@ -52,6 +52,8 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
                 "Make the app's server package with jpackage: an installer that starts the app with the machine");
         registerPackage(project, "packageBrew", Packaging.BREW,
                 "Make the app's archive and formula for Homebrew, which runs it on its own Java");
+        registerPackage(project, "packageApt", Packaging.APT,
+                "Make the app's signed APT repository, whose package runs on Ubuntu's own Java");
         project.getTasks().register("runApp", RunApp.class, task -> {
             describe(task, "Run the app and start it again as its files are saved: in windows, with --web on its own page, "
                     + "with --android on a phone, or with --ios in the simulator");

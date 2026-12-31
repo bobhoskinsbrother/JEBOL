@@ -202,6 +202,17 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
     }
 
     @Test
+    @DisplayName("package --apt says every field app.reb lacks for it, and makes nothing")
+    void aptNeedsItsFields() {
+        ATestApp.smallestIn(here);
+
+        assertThat(run("package", "--apt")).isEqualTo(1);
+
+        assertThat(readRefusal()).contains("APT", "command: notes", "repository: https://").doesNotContain("downloads:");
+        assertThat(here.resolve("build")).doesNotExist();
+    }
+
+    @Test
     @DisplayName("package makes a site in the app's build folder, from the folder it is run in or one that is named")
     void packagesASite() {
         ATestApp.smallestIn(here.resolve("notes"));

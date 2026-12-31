@@ -30,5 +30,6 @@ public record AppDeclaration(
         Optional<Path> iconForeground,
         Optional<String> command,
         Optional<String> downloads,
+        Optional<String> repository,
         Optional<String> licence) {
 }

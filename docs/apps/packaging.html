@@ -86,12 +86,13 @@ entry:     %main.reb</pre>
 
 <p>An app can also be installed, upgraded and removed as a command, by a package manager. Say in <code>app.reb</code> what the command is called and where people will download it:</p>
 
-<pre class="language-rebol">command:   notes
-downloads: https://example.com/notes/:version/
-website:   https://example.com/notes
-licence:   "MIT"</pre>
+<pre class="language-rebol">command:    notes
+downloads:  https://example.com/notes/:version/
+repository: https://example.com/apt/
+website:    https://example.com/notes
+licence:    "MIT"</pre>
 
-<p><code>command</code>: two or more small letters, digits and single hyphens, starting with a letter. <code>downloads</code>: the https address of the folder you put the files in; <code>:version</code> in it stands for the app's version. <code>licence</code>: its <a href="https://spdx.org/licenses/">SPDX</a> name.</p>
+<p><code>command</code>: two or more small letters, digits and single hyphens, starting with a letter. <code>downloads</code>: the https address of the folder you put the files in; <code>:version</code> in it stands for the app's version. <code>repository</code>: the https address of the app's own APT repository, which is the same for every version. <code>licence</code>: its <a href="https://spdx.org/licenses/">SPDX</a> name.</p>
 
 <p>The packages are made only when you ask for them by name. The tools write the files, and you publish them.</p>
 
@@ -105,6 +106,18 @@ licence:   "MIT"</pre>
 <p>People then install it, with your GitHub name in place of <code>you</code>:</p>
 <pre class="language-bash">brew install you/apps/notes</pre>
 <p>Homebrew brings the Java 25 it runs on. For a new version, change <code>version</code>, make the package again and publish both files; <code>brew upgrade</code> then finds it. <code>brew uninstall notes</code> removes the app and leaves the files it wrote.</p>
+</div>
+<div data-tab="APT">
+<p><code>package --apt</code>, on any system with <code>gpg</code>, for Ubuntu 22.04 and later. It needs <code>command</code>, <code>repository</code> and a key of yours to sign with. Make one, once:</p>
+<pre class="language-bash">gpg --quick-generate-key "Example Ltd &lt;dev@example.com&gt;" ed25519 sign never</pre>
+<p>Name it in <code>apt-signing.properties</code>, beside <code>app.reb</code>, or in <code>JEBOL_APT_KEY</code>:</p>
+<pre class="language-properties">key=dev@example.com</pre>
+<p>It writes a repository to <code>build/jebol/apt/repository/</code>. Put all of its files where <code>repository</code> says; any host of static files will do. Each app needs a folder of its own. People then install the app:</p>
+<pre class="language-bash">sudo curl -fsSo /etc/apt/sources.list.d/notes.sources https://example.com/apt/notes.sources
+sudo apt update
+sudo apt install notes</pre>
+<p>APT brings the Java 25 it runs on. For a new version, change <code>version</code>, make the package again and put its files in the same place; <code>apt upgrade</code> then finds it. Keep the key: people who have installed the app get upgrades signed with it alone. <code>apt remove notes</code> removes the app and leaves the files it wrote.</p>
+<p>The app is also in the desktop's menu, as <code>linux/app.desktop</code> says. Delete that file if the app is only a command.</p>
 </div>
 </div>
 
@@ -157,7 +170,7 @@ plugins {
 <tr><td><code>package --linux</code>, <code>--mac</code>, <code>--windows</code></td><td><code>packageDeb</code>, <code>packageMac</code>, <code>packageWindows</code></td></tr>
 <tr><td><code>package --web</code>, <code>--android</code>, <code>--ios</code></td><td><code>packageWeb</code>, <code>packageAndroid</code>, <code>packageIos</code></td></tr>
 <tr><td><code>package --service</code></td><td><code>packageService</code></td></tr>
-<tr><td><code>package --brew</code></td><td><code>packageBrew</code></td></tr>
+<tr><td><code>package --brew</code>, <code>--apt</code></td><td><code>packageBrew</code>, <code>packageApt</code></td></tr>
 <tr><td><code>--release</code></td><td><code>-Pjebol.release=true</code></td></tr>
 </table>
 

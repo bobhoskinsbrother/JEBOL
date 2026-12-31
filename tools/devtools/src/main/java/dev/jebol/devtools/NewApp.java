@@ -176,6 +176,7 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
                 /android/.kotlin/
                 android-signing.properties
                 ios-signing.properties
+                apt-signing.properties
                 *.jks
                 *.keystore
                 *.p12

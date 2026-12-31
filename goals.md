@@ -152,7 +152,9 @@ downloaded from GitHub before it goes to any system's store.
       alone. Others' unsigned programs are in the repository.
     - **Ubuntu:** 22.04, 24.04, 25.10 and 26.04 have `openjdk-25`.
     - **APT:** the `.deb` files are beside the index, on the same host, and cannot be on
-      GitHub Releases.
+      GitHub Releases. Their address cannot have `:version` in it, as APT looks for an
+      upgrade where it found the last version, so `app.reb` has a fourth new field,
+      `repository: https://example.com/apt/`.
   - **APT's and Homebrew's packages name Java 25 as a dependency** and carry none, so
     each is a few megabytes, runs on any processor and is made on any system.
     WinGet's carries its own.

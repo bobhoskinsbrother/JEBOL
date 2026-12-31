@@ -39,7 +39,7 @@ public final class DevtoolsCommand {
                                                     [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
                                                      [--file name] [--name "one test"] [--results file] [folder]
-                   java -jar jebol-devtools.jar package [platforms] [--brew] [--service] [--release] [--check] [folder]
+                   java -jar jebol-devtools.jar package [platforms] [--brew] [--apt] [--service] [--release] [--check] [folder]
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
                    java -jar jebol-devtools.jar manual [page]
@@ -62,11 +62,13 @@ public final class DevtoolsCommand {
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
                          package: those to make, or each the app has a folder for that this machine can make
+              managers   --brew and --apt, made only when named: the app as a command that Homebrew or APT installs
               folder     the app's, or the one this is run in""";
 
     private static final String ALL_DESKTOPS = "--desktop";
     private static final String SERVICE = "--service";
-    private static final Map<String, Packaging> PACKAGE_MANAGERS = Map.of("--brew", Packaging.BREW);
+    private static final Map<String, Packaging> PACKAGE_MANAGERS = Map.of("--brew", Packaging.BREW,
+            "--apt", Packaging.APT);
     private static final String RELEASE = "--release";
     private static final String CHECK = "--check";
     private static final String TITLE = "--title";

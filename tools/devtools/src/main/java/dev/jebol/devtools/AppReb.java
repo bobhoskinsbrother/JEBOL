@@ -38,11 +38,12 @@ public final class AppReb {
 
     private static final List<String> FIELDS = List.of("title", "id", "version", "build", "icon", "summary",
             "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "product", "files",
-            "entry", "icon-foreground", "command", "downloads", "licence");
+            "entry", "icon-foreground", "command", "downloads", "repository", "licence");
 
     private static final Pattern IDENTITY_PART = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
     private static final Pattern PACKAGE_NAME = Pattern.compile("(?=..)[a-z][a-z0-9]*(-[a-z0-9]+)*");
     private static final Pattern HTTPS_ADDRESS = Pattern.compile("https://[^/:]+(:[0-9]+)?(/.*)?");
+    private static final Pattern LASTING_ADDRESS = Pattern.compile("(?!.*:version)" + HTTPS_ADDRESS.pattern());
     private static final int LONGEST_WINDOWS_APP_USER_MODEL_ID = 129;
 
     private static final String A_STRING = "a string!";
@@ -145,10 +146,12 @@ public final class AppReb {
                 "two or more small letters, digits and single hyphens, starting with a letter");
         Optional<String> downloads = textMatching("downloads", "a url!", UrlValue.class, AnyStringValue::form, HTTPS_ADDRESS,
                 "an https address, like https://example.com/notes/:version/");
+        Optional<String> repository = textMatching("repository", "a url!", UrlValue.class, AnyStringValue::form, LASTING_ADDRESS,
+                "an https address without :version, like https://example.com/apt/");
         Optional<String> licence = optionalText("licence");
         return new AppDeclaration(directory, title, identity, version, build, icon, summary, publisher, contact,
                 website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, product, files,
-                entry, iconForeground, command, downloads, licence);
+                entry, iconForeground, command, downloads, repository, licence);
     }
 
     private <T extends Value> Optional<String> textMatching(String field, String expected, Class<T> type,

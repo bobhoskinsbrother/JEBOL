@@ -430,6 +430,22 @@ class AppRebIsReadTest {
     }
 
     @Test
+    @DisplayName("an APT repository is at an https address of its own")
+    void aRepositoryIsRead() {
+        assertThat(declared(smallestWith("repository: https://example.com/apt/\n")).repository())
+                .contains("https://example.com/apt/");
+        assertThat(declared(ATestApp.smallestIn(directory)).repository()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"http://example.com/apt/", "https://example.com/apt/:version/"})
+    @DisplayName("a repository without https, or at an address that changes with the version, is malformed")
+    void aRepositoryStaysWhereItIs(String address) {
+        assertThat(refused(smallestWith("repository: " + address + "\n"))).extracting(FieldFault::describe).containsExactly(
+                "repository: expected an https address without :version, like https://example.com/apt/");
+    }
+
+    @Test
     @DisplayName("a command or downloads in quotes is the wrong type, and a licence may not be empty")
     void whatAPackageManagerNeedsIsChecked() {
         assertThat(refused(smallestWith("""

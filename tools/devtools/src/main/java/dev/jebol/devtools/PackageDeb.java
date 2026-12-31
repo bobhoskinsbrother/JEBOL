@@ -44,7 +44,7 @@ public class PackageDeb extends DesktopPackage {
         }
     }
 
-    private static boolean isStartedByDBus(Map<Service, String> uses) {
+    static boolean isStartedByDBus(Map<Service, String> uses) {
         return uses.containsKey(Service.NOTIFICATIONS);
     }
 

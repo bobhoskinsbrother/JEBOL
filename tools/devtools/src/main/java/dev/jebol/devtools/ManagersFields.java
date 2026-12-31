@@ -11,6 +11,8 @@ record ManagersFields(AppDeclaration declaration) {
         COMMAND(AppDeclaration::command, "command: notes", "the word that starts the app once it is installed"),
         DOWNLOADS(AppDeclaration::downloads, "downloads: https://example.com/notes/:version/",
                 "where you put what is downloaded"),
+        REPOSITORY(AppDeclaration::repository, "repository: https://example.com/apt/",
+                "the address the app's APT repository is always at"),
         WEBSITE(AppDeclaration::website, "website: https://example.com/notes", "the app's page, which people are shown"),
         LICENCE(AppDeclaration::licence, "licence: {MIT}", "the licence the app is given out under");
 
@@ -40,7 +42,14 @@ record ManagersFields(AppDeclaration declaration) {
     }
 
     String addressOf(String file) {
-        String folder = declaration.downloads().orElseThrow().replace(":version", declaration.version());
-        return folder + (folder.endsWith("/") ? "" : "/") + file;
+        return asFolder(declaration.downloads().orElseThrow().replace(":version", declaration.version())) + file;
+    }
+
+    String repositoryAddress() {
+        return asFolder(declaration.repository().orElseThrow());
+    }
+
+    private static String asFolder(String address) {
+        return address.endsWith("/") ? address : address + "/";
     }
 }

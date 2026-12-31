@@ -119,6 +119,7 @@ value AppDeclaration {
     icon_foreground: String?         -- file!, a square PNG for Android
     command: String?                 -- word!, what a package manager installs
     downloads: String?               -- url!, the folder its downloads are in
+    repository: String?              -- url!, the folder its APT repository is in
     licence: String?                 -- string!, as SPDX names it: "MIT"
 }
 
@@ -247,6 +248,18 @@ rule TheDownloadsAreAtAnHttpsAddress {
 
     ensures: FieldFault.created(field: "downloads", fault: malformed,
         expected: "an https address, like https://example.com/notes/:version/")
+}
+
+-- APT looks for an upgrade where it found the version before, so a repository's
+-- address is the same for every version.
+rule TheRepositoryStaysWhereItIs {
+    when: a_task_reads(app_reb)
+    requires: has_field(app_reb, "repository")
+    requires: not is_an_https_address_with_a_host(repository_of(app_reb))
+        or names_the_version(repository_of(app_reb))
+
+    ensures: FieldFault.created(field: "repository", fault: malformed,
+        expected: "an https address without :version, like https://example.com/apt/")
 }
 
 rule ALicenceIsNotEmpty {
@@ -566,6 +579,50 @@ rule TheHomebrewPackage {
     ensures: carries_no_secret(archive)
 }
 
+-- APT's is a repository's whole folder, for any host of static files: the
+-- package, its index, the list of the index's checksums signed with the maker's
+-- key, and the one file a user installs, which says where the repository is and
+-- carries the public key. The package runs on any processor and on the system's
+-- own Java 25, and an app of R3's Core product needs only its headless part.
+rule TheAptPackage {
+    when: an_apt_package_is_made(declaration, deb, repository)
+
+    ensures: deb.name = declaration.command
+    ensures: deb.architecture = "all"
+    ensures:
+        if declaration.product = core:
+            deb.depends_on = {"openjdk-25-jre-headless"}
+        else:
+            deb.depends_on = {"openjdk-25-jre"}
+    ensures: every_file_is_roots(deb)
+    ensures: carries_no_java(deb)
+    ensures: carries_no_secret(deb)
+    ensures: repository.index_has(sha256(deb), size_of(deb))
+    ensures: repository.signed_list_has(sha256(repository.index), size_of(repository.index))
+    ensures: repository.sources.address = declaration.repository
+    ensures: repository.sources.key = public_part_of(the_makers_key())
+}
+
+-- The key is one of the maker's in gpg, which apt-signing.properties or
+-- JEBOL_APT_KEY names. APT refuses a repository that is not signed, so with no
+-- key nothing is made.
+rule AnAptPackageIsSigned {
+    when: a_package_is_asked_for(apt, declaration)
+    requires: not names_a_key_gpg_has(declaration)
+
+    ensures: the_task_fails_giving(gpg_command())
+    ensures: nothing_is_made()
+}
+
+-- Its desktop entry is the one in the linux/ project, so the app is in the menu
+-- as its .deb with a Java of its own is.
+rule AnAptPackageIsInTheMenu {
+    when: an_apt_package_is_made(declaration, deb, repository)
+    requires: has_a_desktop_entry(linux_project_of(declaration))
+
+    ensures: the_menu_starts(deb, declaration)
+}
+
 -- The command starts the app wherever it is typed, with the words typed after it.
 rule TheInstalledCommandStartsTheApp {
     when: an_installed_command_is_typed(command, words)
@@ -730,7 +787,8 @@ rule ACarriedScriptIsNeverReplaced {
 -- A key or a password kept in the app's folder never reaches a package, which
 -- anyone may open, or a site, which anyone may read: the key that
 -- android-signing.properties names, a .jks, .keystore, .p12, .pfx, .p8 or
--- .mobileprovision file, and .env and what begins .env. in any folder.
+-- .mobileprovision file, and .env and what begins .env. in any folder. Nor does a
+-- file that names a key: those for Android, iOS and APT.
 rule ASecretIsNotPackaged {
     when: made: Package.created
 

@@ -21,7 +21,7 @@ class APackageCarriesTheAppsOwnFilesTest {
     @ParameterizedTest
     @ValueSource(strings = {"app.reb", "build/jebol/web/site/main.reb", "build.gradle.kts", "settings.gradle", "gradlew",
             "gradle/wrapper/gradle-wrapper.jar", ".git/config", ".gradle/one", "local.properties",
-            "android-signing.properties", "ios-signing.properties", "web/index.html", "web/files/main.reb",
+            "android-signing.properties", "ios-signing.properties", "apt-signing.properties", "web/index.html", "web/files/main.reb",
             "android/files/main.reb", "ios/Info.plist", "linux/one", "macos/one", "windows/one", "tests/notes.reb"})
     @DisplayName("what says how to package it, what was made from it and its tests are not")
     void leavesOutTheBuild(String name) {
