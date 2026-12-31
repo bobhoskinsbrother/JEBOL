@@ -744,7 +744,15 @@ rule AnExpiredTestOrPackageCommandStops {
     requires: command.status = running
 
     ensures: StopAsked(command)
-    ensures: the_request_fails_with_a_timeout(command)
+    ensures: the_request_fails_saying_that_its_time_ran_out_and_how_much_it_had(command)
+}
+
+rule TestsEndThemselvesBeforeTheirCommandIsStopped {
+    when: TimeForTestsRanOut(command)
+    requires: command.kind = testing
+
+    ensures: the_tests_were_given_the_requests_time_and_the_command_longer_to_report(command)
+    ensures: the_answer_has_the_tests_done_so_far_and_says_that_the_time_ran_out(command)
 }
 
 rule StatusBelongsToTheRequestingClient {
@@ -1608,6 +1616,7 @@ surface TheRunningCommand {
         ReportReceived(command, report)
         PackageMade(command, platform, path)
         DeadlineReached(command)
+        TimeForTestsRanOut(command)
         PortPrinted(command, port)
         StopAsked(command)
 }

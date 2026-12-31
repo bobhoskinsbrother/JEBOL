@@ -239,6 +239,14 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
 
         assertThat(Message.read(Files.readString(results)).parts("tests")).singleElement()
                 .satisfies(each -> assertThat(each.text("name")).contains("it counts from none"));
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "one that is slow" [expect/within [count = 1] 60]
+                """);
+        assertThat(app.ask("test", "--within", "3", "--results", results.toString()))
+                .contains("0 passed, 0 failed, 1 not run", "The 3 seconds for the tests ran out in tests/first.reb");
+        assertThat(Message.read(Files.readString(results)).text("timeRanOut").orElseThrow())
+                .startsWith("The 3 seconds for the tests ran out");
         awaitSaid("ready");
         assertThat(debugPort()).isPositive();
         assertThat(opened.isAlive()).isTrue();

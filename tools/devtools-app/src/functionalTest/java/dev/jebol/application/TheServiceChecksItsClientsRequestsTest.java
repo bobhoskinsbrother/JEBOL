@@ -2051,6 +2051,50 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("tests are told how long they have, and their own report says that the time ran out")
+    void reportsThatTheTimeForTestsRanOut() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [82 run-tests with-results timeout 5]
+                job: first commands/active
+                time-to-report: difference job/deadline now/precise
+                make-dir/deep first split-path job/results
+                write job/results {{"passed": 1, "failed": 0, "timeRanOut": "The 5 seconds ran out.", "notRun": ["tests/b.reb"],
+                    "tests": [{"file": "tests/a.reb", "name": "one", "passed": true}]}}
+                job/look: does [
+                    job/process: none
+                    job/ended: 1
+                    copy ""
+                ]
+                commands/poll
+                all [
+                    equal? "5" select started/1 "--within"
+                    time-to-report > 0:00:10
+                    equal? last owner-inbox [82 succeeded passed 1 failed 0 skipped 1 time-ran-out "The 5 seconds ran out."
+                        results [[test-passed %tests/a.reb name "one"]]]
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("a command that is stopped because its time ran out says so, with the time it was given")
+    void saysWhichTimeRanOut() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [83 run-tests timeout 5]
+                submit owner-client [84 package-app timeout 7]
+                foreach job commands/active [job/deadline: now/precise - 0:00:01]
+                commands/poll
+                all [
+                    find/only owner-inbox [83 failed reason
+                        "The tests were stopped, because the 5 seconds they were given ran out. That says nothing of whether they pass."]
+                    find/only owner-inbox [84 failed reason "Packaging was stopped, because the 7 seconds it was given ran out."]
+                    equal? ended [1 2]
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("package output and the finished files reach both viewers and answer the original number")
     void reportsPackages() {
         recordCommands();

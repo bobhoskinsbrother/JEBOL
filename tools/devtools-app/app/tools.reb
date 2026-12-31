@@ -121,6 +121,7 @@ make-test-words: func [asked [map!] /local words] [
     words: reduce ["test" "--results" to-local-file asked/results]
     if asked/file [append words reduce ["--file" to-local-file asked/file]]
     add-value words "--name" asked/name
+    if asked/timeout [append words reduce ["--within" form asked/timeout]]
     switch asked/place [
         page browser [append words "--web"]
         android [append words "--android"]

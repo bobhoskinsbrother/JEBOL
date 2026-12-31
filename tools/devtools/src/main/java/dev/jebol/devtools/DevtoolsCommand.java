@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -38,7 +39,8 @@ public final class DevtoolsCommand {
                                                     [--port number] [--page-port number]
                                                     [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
-                                                     [--file name] [--name "one test"] [--results file] [folder]
+                                                     [--file name] [--name "one test"] [--within seconds]
+                                                     [--results file] [folder]
                    java -jar jebol-devtools.jar package [platforms] [--brew] [--apt] [--service] [--release] [--check] [folder]
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
@@ -84,6 +86,7 @@ public final class DevtoolsCommand {
     private static final String DEVICE = "--device";
     private static final String ONLY_FILE = "--file";
     private static final String ONLY_NAME = "--name";
+    private static final String WITHIN = "--within";
     private static final String RESULTS = "--results";
     private static final String ON = "--on";
     private static final String OFF = "--off";
@@ -234,20 +237,29 @@ public final class DevtoolsCommand {
 
     private boolean testApp(List<String> words) {
         CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS),
-                Set.of(DEVICE, ONLY_FILE, ONLY_NAME, RESULTS));
+                Set.of(DEVICE, ONLY_FILE, ONLY_NAME, WITHIN, RESULTS));
         List<String> places = PLACES_TO_TEST.entrySet().stream().filter(place -> given.has(place.getKey()))
                 .map(Map.Entry::getValue).toList();
         if (places.size() > 1) {
             throw new PackagingRefused("test the app in one place at a time");
         }
+        Optional<Duration> within = given.valueOf(WITHIN).map(DevtoolsCommand::readSeconds);
         Path app = findAppNamed(given);
         try {
             List<String> testRunner = List.of(findJava(), "-D" + SERVICE_MANAGED + "=true", "-jar", findThisJar().toString());
             return new TestedApp(app, places.stream().findFirst(), given.valueOf(DEVICE), testRunner, out::println)
-                    .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME), given.valueOf(RESULTS).map(here::resolve));
+                    .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME), within,
+                            given.valueOf(RESULTS).map(here::resolve));
         } catch (TestedApp.Refused refused) {
             throw new PackagingRefused(refused.getMessage());
         }
+    }
+
+    private static Duration readSeconds(String given) {
+        if (!given.matches("\\d{1,6}")) {
+            throw new PackagingRefused(WITHIN + " takes a whole number of seconds, not " + given);
+        }
+        return Duration.ofSeconds(Long.parseLong(given));
     }
 
     private void chooseForLlm(List<String> words) {

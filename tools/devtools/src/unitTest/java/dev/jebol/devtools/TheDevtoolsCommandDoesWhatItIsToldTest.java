@@ -121,6 +121,7 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
             "new my notes, one folder at a time",
             "run, there is no app.reb in",
             "package --web, there is no app.reb in",
+            "test --within soon, '--within takes a whole number of seconds, not soon'",
     })
     @DisplayName("what it cannot do is refused in a sentence, and nothing is written")
     void refusesInWords(String options, String why) throws IOException {

@@ -47,7 +47,7 @@
 <table>
 <tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words. The code can do whatever you can.</td></tr>
 <tr><td><code>run_script</code></td><td>Runs a script nobody has vouched for, with only what the LLM names: <code>read</code> or <code>write</code> in one folder, <code>clock</code>, <code>network</code>, or nothing. It says which services the script asked for. It never gives a script other programs or the environment.</td></tr>
-<tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes. For a function of the language it also says whether Rebol 3 has it, and how JEBOL's differs.</td></tr>
+<tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes. For a function of the language it also says whether Rebol 3 has it, and how JEBOL's differs. For an <a href="../extensions/index.html">extension</a>, such as <code>sqlite</code>, it says how an app uses it and on which platforms.</td></tr>
 <tr><td><code>dialect</code></td><td>Describes a dialect, <code>layout</code>, <code>draw</code>, <code>shape</code>, <code>text</code> or <code>effect</code>: each command, the types it takes, what it does and an example. For <code>layout</code> this computer needs a display.</td></tr>
 <tr><td><code>match</code></td><td>Reads a layout or a drawing without showing it, and says what each part was read as, or the line where it stops and why.</td></tr>
 </table>
@@ -90,8 +90,9 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 <li>An answer is always about the files as they are now. <code>check_app</code> can be called as soon as a file is saved.</li>
 <li>An app that waits for its user is answered for at once. One that is busy is answered for after 3 seconds, unless the LLM asks for longer.</li>
 <li>An error that nothing catches stops the app where it happens, with its values still there to look at. So does a layout that <code>view</code> cannot read, and the line in the layout is told.</li>
-<li>Breakpoints are kept when the app starts again.</li>
+<li>What <code>use_app</code> and <code>evaluate</code> change in the app stays changed until it starts again. It does so when a file is saved, and for each file of tests that <code>test_app</code> runs. Breakpoints are kept.</li>
 <li>The tests that failed the last time run first. If the app stops at an error or a breakpoint in a test, it is left there for the LLM to look into.</li>
+<li>The tests have 2 minutes, unless the LLM asks for longer. When the time runs out, the answer says in which test, how the others went, and which were not run.</li>
 <li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
 <li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
 </ul>

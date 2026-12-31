@@ -44,4 +44,21 @@ class EachExtensionSaysWhereItIsAvailableTest {
                 "requires: sqlite is not available on iOS, only on the web, Android, Linux, macOS and Windows");
         assertThat(KnownExtensions.explainMissing(List.of("sqlite", "postgres"), Platform.LINUX)).isEmpty();
     }
+
+    @Test
+    @DisplayName("an extension is described with how to use it, where it is available and its page of the manual, and another word is none")
+    void oneIsDescribed() {
+        assertThat(KnownExtensions.describe("sqlite")).contains("""
+                sqlite is an extension of JEBOL, for the web, Android, Linux, macOS and Windows. A script uses it with \
+                import 'sqlite, and app.reb lists it in requires: [sqlite] for the app's packages. Where it is missing, \
+                import names the jar to add. Its page of the manual is jebol://manual/extensions/sqlite.""");
+        assertThat(KnownExtensions.describe("append")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("each extension has the page of the manual that its description names")
+    void eachHasItsPage() {
+        assertThat(KnownExtensions.names())
+                .allMatch(name -> Manual.carried().find("extensions/" + name).isPresent());
+    }
 }

@@ -1,6 +1,7 @@
 package dev.jebol.devtools.llm;
 
 import dev.jebol.debug.dap.Message;
+import dev.jebol.devtools.KnownExtensions;
 import dev.jebol.devtools.Manual;
 import dev.jebol.devtools.llm.AppInHand.Wait;
 import dev.jebol.devtools.llm.AppTester.Asked;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -32,7 +34,9 @@ public final class LlmsTools implements AutoCloseable {
             in its folder tests. Write one for what you change, in the same steps as use_app takes.
             When you are not sure what a word of the language does, ask word, or try it with evaluate. Ask dialect
             before you write a layout for VIEW or a block for DRAW, and match when one does not show what you wrote.
-            The manual's pages are this server's resources: jebol://manual/language/index is the language.""";
+            The manual's pages are this server's resources: jebol://manual/language/index is the language.
+            An app can use these extensions, by name, as in import 'sqlite: %s. None shows in system/schemes before it is
+            imported, so ask word about one: it says where it is available, and jebol://manual/extensions/index has each.""";
     private static final String NEW_APP = "new_app";
     private static final Map<String, Ability> NEEDED = Map.ofEntries(
             Map.entry("run_app", Ability.RUN), Map.entry("check_app", Ability.RUN), Map.entry("stop_app", Ability.RUN),
@@ -90,7 +94,11 @@ public final class LlmsTools implements AutoCloseable {
 
     public void serve(InputStream arriving, OutputStream leaving, String version) throws IOException {
         Runtime.getRuntime().addShutdownHook(new Thread(this::close));
-        new ToolServer(version, INSTRUCTIONS, listAsAllowed(), Manual.carried()).serve(arriving, leaving);
+        new ToolServer(version, writeInstructions(), listAsAllowed(), Manual.carried()).serve(arriving, leaving);
+    }
+
+    private static String writeInstructions() {
+        return INSTRUCTIONS.formatted(String.join(", ", new TreeSet<>(KnownExtensions.names())));
     }
 
     private List<Tool> list() {
@@ -139,19 +147,25 @@ public final class LlmsTools implements AutoCloseable {
                         Clicks, types and looks in the app's windows, as REBOL steps: \
                         click "Add"  fill entry "Ada"  type "text"  press 'enter  drag 'volume 200x40  \
                         expect [sees "Hello, Ada"]. A face is named by its word, its words, the row of a list, or \
-                        a place such as 40x20. expect waits until its code is true, for 3 seconds or \
-                        expect/within [..] 10; in it, sees, value-of and face look at the windows, and the app's own \
-                        words are there. The answer has the windows after the last step, or what went wrong at which \
-                        line. After a save, leave steps out to do those of the run before again.""")
+                        a place such as 40x20. expect runs its code again and again until it is true, for 3 seconds or \
+                        expect/within [..] 10, so in it only look: code that changes or sends something would do so \
+                        each time, and goes in a step of its own before the expect. In it, sees, value-of and face \
+                        look at the windows, and the app's own words are there. The app goes on from how it is: what \
+                        earlier steps, tests and evaluate changed in it stays changed. The answer has the windows \
+                        after the last step, or what went wrong at which line. After a save, leave steps out to do \
+                        those of the run before again.""")
                         .taking(Argument.text("steps", "The steps. Those done in the run before if left out").orLeftOut())
                         .taking(Argument.wholeNumber("wait", "The most seconds the steps may take, "
                                 + USUAL_WAIT_FOR_STEPS + " if left out").orLeftOut())
                         .doing(this::useApp),
                 Tool.named("test_app", "Test the app", """
                         Runs the app's tests in the app that is open: scripts in its folder tests, with a \
-                        test "a note is added" [steps] for each, the steps being those of use_app. Each file has the \
-                        app started afresh, and the files that failed the last time come first. An app that stops at \
-                        an error or a breakpoint is left there to look into.""")
+                        test "a note is added" [steps] for each, the steps being those of use_app. The app starts \
+                        afresh for each file, so nothing that evaluate, use_app or another file set in it is left. The \
+                        tests of one file go on in the same app, each from where the one before it ended. Files the \
+                        app wrote, and programs it did not start itself, such as a server, stay as they were. \
+                        Afterwards the app is as the last test left it. The files that failed the last time come \
+                        first. An app that stops at an error or a breakpoint is left there to look into.""")
                         .taking(Argument.text("file", "Only the tests of this file").orLeftOut())
                         .taking(Argument.text("name", "Only the test of this name").orLeftOut())
                         .taking(Argument.wholeNumber("wait", "The most seconds for them all, "
@@ -190,7 +204,9 @@ public final class LlmsTools implements AutoCloseable {
                         .doing(this::look),
                 Tool.named("evaluate", "Run REBOL code", """
                         Runs code and gives its value, what it printed, or its error. In the app where it is stopped, if \
-                        it is; otherwise in a session of its own, which keeps the words it defines.""")
+                        it is; otherwise in a session of its own, which keeps the words it defines and has none of the \
+                        app's. What it changes in the app stays changed until the app starts again, which it does at a \
+                        save and for each file of test_app.""")
                         .taking(Argument.text("code", "The REBOL code"))
                         .taking(call)
                         .taking(Argument.oneOf("in", "app, to run it in the app that is going on, which is held for as "
@@ -229,7 +245,8 @@ public final class LlmsTools implements AutoCloseable {
                         .doing(this::packageApp),
                 Tool.named("word", "Describe a word", """
                         What a word of the language is: its kind, the values and refinements it takes, its help, and \
-                        for a function of the language whether Rebol 3 has it and how it differs there.""")
+                        for a function of the language whether Rebol 3 has it and how it differs there. Of an \
+                        extension, such as sqlite, how an app uses it and where it is available.""")
                         .taking(Argument.text("name", "The word, such as append")).onlyReading()
                         .doing(this::describeWord),
                 Tool.named("dialect", "Describe a dialect", """
@@ -313,7 +330,8 @@ public final class LlmsTools implements AutoCloseable {
         TestReport tested = telling("runs the tests", () -> used.test(new Asked(given.text("file"), given.text("name"),
                 Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)))));
         tell(tested.describeCounts());
-        String report = tested.describe();
+        String report = tested.describe()
+                + (tested.hasRunOutOfTime() ? "\n\n" + TestReport.HOW_TO_GIVE_MORE_TIME : "");
         return NewestSave.describe(used.app().folder()).map(since -> report + "\n\nThis was " + since + ".")
                 .orElse(report);
     }
@@ -526,6 +544,11 @@ public final class LlmsTools implements AutoCloseable {
         if (!ONE_WORD.matcher(name).matches()) {
             throw new ToolFailed("name is one word, such as append");
         }
+        String said = describeInLanguage(name);
+        return KnownExtensions.describe(name).map(extension -> extension + "\n\n" + said).orElse(said);
+    }
+
+    private String describeInLanguage(String name) {
         Optional<LocalService> connected = connectService();
         if (connected.isPresent()) {
             return connected.get().describeWord(name);

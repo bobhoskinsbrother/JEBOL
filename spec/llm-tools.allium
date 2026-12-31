@@ -399,6 +399,16 @@ rule AStepThatCannotBeDoneEndsTheSteps {
     ensures: is_answered_as_a_failed_tool_with_the_windows(app, step, why)
 }
 
+-- What a step waits for is code, which is run again and again until it is true, so
+-- whatever that code changes or sends is done each time. The failure says how often it
+-- ran, and does not run it once more to say what it gave.
+rule WhatIsWaitedForIsRunUntilItIsTrue {
+    when: ConditionAwaited(app, condition, longest_wait)
+
+    ensures: the_condition_is_run_until_it_is_true_or_the_time_is_up(app, condition, longest_wait)
+    ensures: one_that_never_is_true_is_told_with_how_often_it_ran(app, condition)
+}
+
 -- A save starts the app afresh. Asked with no steps, it is brought back to where it
 -- was by those that were done in the run before.
 rule StepsAreDoneAgainAfterASave {
@@ -422,6 +432,24 @@ rule TestsAreRunInTheOpenApp {
         the_app_is_started_again(app)
         the_tests_are_done(app, each, name)
     ensures: how_each_test_went_is_told(app)
+}
+
+-- Starting afresh leaves nothing that the steps, the tests of another file or the
+-- LLM's own code set in the app. What the app wrote to files stays, and so does a
+-- program that the app did not start.
+rule TestsStartFromWhatTheScriptsSet {
+    when: TestsAsked(app, file, name, longest_wait)
+
+    ensures: no_word_set_in_the_app_before_is_left_for_a_file_of_tests(app)
+}
+
+-- Tests that do not finish in time have neither passed nor failed.
+rule TimeThatRunsOutIsNoFailure {
+    when: TimeForTestsRanOut(app, test, longest_wait)
+
+    ensures: it_is_told_that_the_time_ran_out_and_in_which_test(app, test, longest_wait)
+    ensures: that_test_and_those_after_it_are_told_as_not_run(app, test)
+    ensures: the_tests_done_before_it_are_told_as_they_went(app)
 }
 
 -- What went wrong is told with the file and the line of the step.
@@ -566,6 +594,16 @@ rule AWordIsDescribedByTheInterpreter {
     ensures: the_words_help_is_told(server, spelling)
 }
 
+-- An extension is in no list of the interpreter's before it is imported, so the LLM is
+-- given the names of all of them when it connects.
+rule AnExtensionIsDescribedByName {
+    when: WordAsked(server, spelling)
+    requires: is_an_extension(spelling)
+
+    ensures: how_an_app_uses_it_and_where_it_is_available_are_told(server, spelling)
+    ensures: its_page_of_the_manual_is_named(server, spelling)
+}
+
 -- What an LLM knows of the language is mostly Rebol's, so it is told where that does
 -- not hold. Which functions Rebol has, and which take something else there, was asked
 -- of a real one. How each differs on purpose is written by hand. A function that the
@@ -680,6 +718,8 @@ surface TheAppInHand {
         AppUsed(app, steps, longest_wait)
         AppUsedAgain(app, longest_wait)
         StepFailed(app, step, why)
+        ConditionAwaited(app, condition, longest_wait)
+        TimeForTestsRanOut(app, test, longest_wait)
         TestsAsked(app, file, name, longest_wait)
         TestFailed(app, test, step, why)
         AppStoppedInTest(app, test)

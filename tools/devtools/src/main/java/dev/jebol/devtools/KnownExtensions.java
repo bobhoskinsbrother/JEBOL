@@ -7,18 +7,28 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-final class KnownExtensions {
+public final class KnownExtensions {
 
     private static final String LISTING = "known-extensions.txt";
 
     private KnownExtensions() {
     }
 
-    static Set<String> names() {
+    public static Set<String> names() {
         return readListing().keySet();
+    }
+
+    public static Optional<String> describe(String name) {
+        return names().contains(name)
+                ? Optional.of(name + " is an extension of JEBOL, for " + listPlatforms(name)
+                        + ". A script uses it with import '" + name + ", and app.reb lists it in requires: [" + name
+                        + "] for the app's packages. Where it is missing, import names the jar to add."
+                        + " Its page of the manual is jebol://manual/extensions/" + name + ".")
+                : Optional.empty();
     }
 
     static boolean isAvailable(String extension, Platform platform) {

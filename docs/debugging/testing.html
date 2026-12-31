@@ -60,13 +60,14 @@ Window 1, "Hello", 248x216:
 <tr><td><code>--device name</code></td><td>which phone or simulator, when there are more than one</td></tr>
 <tr><td><code>--file first</code></td><td>only the tests of <code>tests/first.reb</code></td></tr>
 <tr><td><code>--name "it says hello by name"</code></td><td>only that test</td></tr>
+<tr><td><code>--within 300</code></td><td>stop after 300 seconds, and say which tests were not run. It is 30 minutes if left out</td></tr>
 <tr><td><code>--results results.json</code></td><td>also write how each test went to that file, for a program to read</td></tr>
 </tbody>
 </table>
 
 <p>If you have the app open with a <a href="index.html#ways">debug port</a>, the tests run in that one, and it stays open afterwards. Otherwise the command opens the app and closes it again.</p>
 
-<p>The app starts afresh for each file. The tests of one file run in order in the same app, so a test starts where the one before it ended. Two tests in a file cannot have the same name.</p>
+<p>The app starts afresh for each file, so its words have the values its scripts give them. The tests of one file run in order in the same app, so a test starts where the one before it ended. Files the app wrote stay, and so do programs it did not start itself, such as a server. Two tests in a file cannot have the same name.</p>
 
 <h2 id="steps">The steps</h2>
 
@@ -77,7 +78,7 @@ Window 1, "Hello", 248x216:
 <tr><td><code>type "Ada"</code></td><td>types where the keys go now</td></tr>
 <tr><td><code>press 'enter</code></td><td>presses one key: a character such as <code>#"a"</code>, or <code>enter</code>, <code>tab</code>, <code>backspace</code>, <code>escape</code>, <code>left</code>, <code>f1</code> and so on</td></tr>
 <tr><td><code>drag volume 200x40</code></td><td>presses on the first, moves to the second and lets go there</td></tr>
-<tr><td><code>expect [notes = ["Ada"]]</code></td><td>waits until the code is true, and fails if it is not true within 3 seconds</td></tr>
+<tr><td><code>expect [notes = ["Ada"]]</code></td><td>runs the code again and again until it is true, and fails if it is not true within 3 seconds</td></tr>
 <tr><td><code>expect/within [sees "Done"] 20</code></td><td>the same, for up to 20 seconds</td></tr>
 </table>
 
@@ -101,7 +102,14 @@ Window 1, "Hello", 248x216:
 </tbody>
 </table>
 
-<p>Any other REBOL code can stand between the steps. It runs in its turn, after the steps above it are done.</p>
+<p>Only look at things in <code>expect</code>. Code in it that changes or sends something does so each time it runs. When an <code>expect</code> fails, it says how many times its code ran.</p>
+
+<p>Any other REBOL code can stand between the steps. It runs once, in its turn, after the steps above it are done:</p>
+
+<pre class="language-rebol">test "a note is kept" [
+    append notes "Ada"
+    expect [notes = ["Ada"]]
+]</pre>
 
 <h2 id="packages">They stay with you</h2>
 

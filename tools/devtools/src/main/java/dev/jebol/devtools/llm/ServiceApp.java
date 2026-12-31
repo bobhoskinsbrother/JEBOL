@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static dev.jebol.devtools.llm.LocalService.field;
 import static dev.jebol.devtools.llm.LocalService.quote;
@@ -156,7 +157,9 @@ record ServiceApp(LocalService connection) {
                 + required(answer, "skipped", IntegerValue.class).magnitude() + " skipped";
         String results = field(answer, "results", AnyBlockValue.class).stream().flatMap(block -> block.remaining().stream())
                 .map(ServiceApp::block).map(ServiceApp::describeTest).collect(Collectors.joining("\n"));
-        return results.isEmpty() ? counts : counts + "\n\n" + results;
+        String timeRanOut = field(answer, "time-ran-out", StringValue.class).map(StringValue::text)
+                .map(text -> text + "\n\n" + TestReport.HOW_TO_GIVE_MORE_TIME).orElse("");
+        return Stream.of(counts, timeRanOut, results).filter(part -> !part.isEmpty()).collect(Collectors.joining("\n\n"));
     }
 
     String create(Path folder, Message options, List<String> platforms) {

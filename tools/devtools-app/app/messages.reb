@@ -45,7 +45,7 @@ messages: make object! [
     ]
     packages-answer: [into [any [platform file!]]]
     test-counts: ['passed integer! 'failed integer! 'skipped integer!]
-    test-results: [test-counts opt ['results into [any [into event-test]]]]
+    test-results: [test-counts opt ['time-ran-out string!] opt ['results into [any [into event-test]]]]
     event-test: [
         ['test-passed | 'test-failed] file! 'name string!
         opt ['reason string! opt ['line integer!]]

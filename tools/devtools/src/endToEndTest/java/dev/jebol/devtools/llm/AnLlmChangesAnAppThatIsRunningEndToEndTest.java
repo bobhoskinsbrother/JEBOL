@@ -134,6 +134,44 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
     }
 
     @Test
+    @DisplayName("what evaluate sets in the app is there for use_app, and gone for the tests, which start the app afresh")
+    void startsAfreshForItsTests() throws Exception {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        save("main.reb", COUNTING.replace("forever [wait 1]", "wait none"));
+        save("tests/first.reb", """
+                Rebol []
+                test "the count is what the script made it" [expect [count = 12] add-to-count 1]
+                test "the test before went on into this one" [expect [count = 13]]
+                """);
+        llm.use("run_app", AT_LENGTH);
+        llm.use("evaluate", given("code", "count: 100  showing: {Bob}").with("in", "app"));
+
+        assertThat(llm.use("use_app", AT_LENGTH.with("steps", "expect [all [count = 100 showing = {Bob}]]")))
+                .contains("Done in");
+        assertThat(llm.use("test_app", AT_LENGTH)).contains("2 passed, 0 failed");
+        assertThat(llm.use("evaluate", given("code", "reduce [count value? 'showing]").with("in", "app")))
+                .contains("[13 #(false)]");
+    }
+
+    @Test
+    @DisplayName("tests whose time runs out are not told as failed, and the answer says how to give them more")
+    void saysThatTheTimeForTestsRanOut() throws Exception {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        save("main.reb", COUNTING.replace("forever [wait 1]", "wait none"));
+        save("tests/first.reb", """
+                Rebol []
+                test "one that is quick" [expect [count = 12]]
+                test "one that is slow" [expect/within [count = 0] 60]
+                test "one after it" [expect [count = 12]]
+                """);
+        llm.use("run_app", AT_LENGTH);
+
+        assertThat(llm.use("test_app", given("wait", 4))).contains("1 passed, 0 failed, 2 not run", """
+                The 4 seconds for the tests ran out in tests/first.reb "one that is slow".""",
+                "Give wait more seconds, or name a file or a test to run fewer.");
+    }
+
+    @Test
     @DisplayName("an app with no tests is told what one looks like")
     void tellsWhatATestLooksLike() throws Exception {
         llm.shakeHands(NEWEST_WITH_HANDSHAKE);
@@ -272,6 +310,8 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
                 .contains("APPEND series value", "ARGUMENTS", "REFINEMENTS", "/part").doesNotContain("\u001b");
         assertThat(llm.use("word", given("name", "no-such-word"))).contains("no-such-word")
                 .doesNotContain("Rebol 3.22.5", "elsewhere");
+        assertThat(llm.use("word", given("name", "sqlite"))).contains(
+                "sqlite is an extension of JEBOL", "import 'sqlite", "jebol://manual/extensions/sqlite");
         assertThat(llm.failureOf("word", given("name", "quit append"))).contains("one word");
         assertThat(llm.failureOf("word", given("name", "12"))).contains("one word");
     }

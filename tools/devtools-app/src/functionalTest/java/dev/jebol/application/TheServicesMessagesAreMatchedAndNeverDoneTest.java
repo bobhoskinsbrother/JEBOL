@@ -131,6 +131,7 @@ class TheServicesMessagesAreMatchedAndNeverDoneTest {
             "describe-word [1 succeeded text {APPEND takes...}]",
             "list-windows [1 succeeded windows [[1 {My notes} size 400x300 front [[button name add text {Add} position 10x10 size 80x24]]]] picture #{89504E47}]",
             "run-tests [1 succeeded passed 7 failed 1 skipped 0]",
+            "run-tests [1 succeeded passed 7 failed 1 skipped 2 time-ran-out {The 5 seconds ran out.} results []]",
             "package-app [1 succeeded [linux %build/jebol/linux/notes.deb web %build/jebol/web/]]",
             "allow-llm [1 succeeded]",
             "package-app [1 failed reason {Android's SDK is not here}]"})

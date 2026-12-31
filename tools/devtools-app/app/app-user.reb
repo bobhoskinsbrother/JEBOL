@@ -14,6 +14,7 @@ unless select system/options 'app-user [
         seen: copy []
         said: ""
         running: none
+        newest-value: none
         usual-patience: 0:00:03
         patience-for-a-face: 0:00:01
         most-told-at-once: 10
@@ -319,32 +320,41 @@ unless select system/options 'app-user [
             either error/id = 'message [form error/arg1] [form any [text error/id]]
         ]
 
-        is-met?: func [condition [block!] /local value] [
-            all [not error? set/any 'value try [do condition] not unset? :value :value]
+        is-met?: func [condition [block!]] [
+            set/any 'newest-value try [do condition]
+            all [not error? :newest-value not unset? :newest-value :newest-value]
         ]
 
-        say-unmet: func [condition [block!] /local value] [
-            set/any 'value try [do condition]
+        shorten: func [text [string!] most [integer!]] [
+            either most < length? text [join copy/part text most "..."] [text]
+        ]
+
+        say-unmet: func [condition [block!]] [
             rejoin [
-                "expected " mold/flat condition
+                "expected " shorten mold/flat condition 90
                 case [
-                    error? :value [rejoin [", which failed: " say-error value]]
-                    unset? :value [", which gave nothing"]
-                    true [rejoin [", which was " copy/part mold/flat :value 80]]
+                    error? :newest-value [rejoin [", which failed: " shorten say-error newest-value 70]]
+                    unset? :newest-value [", which gave nothing"]
+                    true [rejoin [", which was " shorten mold/flat :newest-value 70]]
                 ]
             ]
         ]
 
-        await: func [condition [block!] patience [time!] deadline at] [
+        await: func [condition [block!] patience [time!] deadline at times-run] [
             deadline: any [deadline now/precise + patience]
+            times-run: 1 + any [times-run 0]
             case [
                 is-met? condition [true]
                 now/precise > deadline [
-                    fail rejoin [say-unmet condition " after " to decimal! patience " seconds"] at
+                    fail rejoin [
+                        say-unmet condition " after " to decimal! patience " seconds. Its code ran "
+                        times-run either times-run = 1 [" time"] [" times"]
+                        ": what is to be done once goes in a step before it"
+                    ] at
                     true
                 ]
                 true [
-                    insert/only queue reduce ['await condition patience deadline at]
+                    insert/only queue reduce ['await condition patience deadline at times-run]
                     false
                 ]
             ]
@@ -359,7 +369,7 @@ unless select system/options 'app-user [
 
         do-queued: func [step [block!] /local outcome] [
             switch step/1 [
-                await [return await step/2 step/3 step/4 step/5]
+                await [return await step/2 step/3 step/4 step/5 step/6]
                 point [
                     if error? outcome: try [place-of step/3] [return await-face step say-error outcome]
                     point step/2 step/3
@@ -494,7 +504,7 @@ unless select system/options 'app-user [
                 append/only tests reduce [name steps]
             ]
             expect: func [
-                "Waits until a condition is true, and fails if it does not come true"
+                "Runs a condition again and again until it is true, and fails if it does not come true"
                 condition [block!] /within "Wait longer or shorter than three seconds" patience [time! number!]
             ] [
                 patience: case [

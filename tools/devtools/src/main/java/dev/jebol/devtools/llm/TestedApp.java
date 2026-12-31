@@ -29,9 +29,10 @@ public record TestedApp(Path folder, Optional<String> place, Optional<String> de
         }
     }
 
-    public boolean test(Optional<String> file, Optional<String> name, Optional<Path> results) throws Refused {
+    public boolean test(Optional<String> file, Optional<String> name, Optional<Duration> within, Optional<Path> results)
+            throws Refused {
         try (AppInUse app = begin()) {
-            TestReport report = app.test(new Asked(file, name, LONGEST_TESTS));
+            TestReport report = app.test(new Asked(file, name, within.orElse(LONGEST_TESTS)));
             say.accept(report.describe());
             results.ifPresent(wanted -> writeResults(report, wanted));
             return report.hasPassed();

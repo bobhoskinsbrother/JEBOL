@@ -42,11 +42,13 @@ final class AppTester {
     TestReport test(AppInHand app, Asked asked) {
         List<String> files = listFiles(asked.file());
         long began = System.nanoTime();
-        TestReport report = new TestReport();
+        TestReport report = new TestReport(asked.longest());
         for (String file : files) {
             Duration left = asked.longest().minusNanos(System.nanoTime() - began);
-            if (report.isLeftAtStop() || !left.isPositive()) {
+            if (report.isLeftAtStop()) {
                 report.leaveOut(file);
+            } else if (!left.isPositive()) {
+                report.leaveOutForTime(file);
             } else {
                 testFile(app, file, asked.name(), left, report);
             }

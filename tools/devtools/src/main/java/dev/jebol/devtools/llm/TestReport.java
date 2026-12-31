@@ -2,13 +2,17 @@ package dev.jebol.devtools.llm;
 
 import dev.jebol.debug.dap.Message;
 import dev.jebol.devtools.llm.AppUser.Doing;
+import dev.jebol.devtools.llm.AppUser.How;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 public final class TestReport {
+
+    static final String HOW_TO_GIVE_MORE_TIME = "Give wait more seconds, or name a file or a test to run fewer.";
 
     private record Told(String place, TestOutcome outcome, Optional<SourceLine> step) {
 
@@ -37,8 +41,14 @@ public final class TestReport {
 
     private final List<Told> told = new ArrayList<>();
     private final List<String> notRun = new ArrayList<>();
+    private final Duration longest;
+    private Optional<String> timeRanOut = Optional.empty();
     private boolean isLeftAtStop;
     private long milliseconds;
+
+    TestReport(Duration longest) {
+        this.longest = longest;
+    }
 
     void add(String place, TestOutcome outcome, Optional<SourceLine> step) {
         told.add(new Told(place, outcome, step));
@@ -46,16 +56,36 @@ public final class TestReport {
 
     void addUnfinished(String place, Doing doing, String standing) {
         List<String> left = doing.names().subList(doing.outcomes().size(), doing.names().size());
-        add(place, TestOutcome.failed(left.getFirst(), switch (doing.how()) {
-            case APP_STOPPED -> "The app stopped in the middle of it. ";
-            case APP_ENDED -> "The app ended in the middle of it. ";
-            default -> "There was no time left to finish it. ";
-        } + standing), Optional.empty());
-        left.stream().skip(1).forEach(name -> notRun.add(place + " \"" + name + "\""));
+        List<String> places = left.stream().map(name -> place + " \"" + name + "\"").toList();
+        if (doing.how() == How.OUT_OF_TIME) {
+            noteTimeRanOut("in " + places.getFirst(), standing);
+            notRun.addAll(places);
+            return;
+        }
+        add(place, TestOutcome.failed(left.getFirst(), (doing.how() == How.APP_STOPPED
+                ? "The app stopped in the middle of it. "
+                : "The app ended in the middle of it. ") + standing), Optional.empty());
+        notRun.addAll(places.subList(1, places.size()));
+    }
+
+    private void noteTimeRanOut(String where, String standing) {
+        if (timeRanOut.isEmpty()) {
+            timeRanOut = Optional.of(("The " + longest.toSeconds() + " seconds for the tests ran out " + where
+                    + ". Those not run have neither passed nor failed. " + standing).strip());
+        }
     }
 
     void leaveOut(String file) {
         notRun.add(AppTester.FOLDER + "/" + file);
+    }
+
+    void leaveOutForTime(String file) {
+        noteTimeRanOut("before " + AppTester.FOLDER + "/" + file, "");
+        leaveOut(file);
+    }
+
+    boolean hasRunOutOfTime() {
+        return timeRanOut.isPresent();
     }
 
     void leaveAtStop() {
@@ -93,6 +123,7 @@ public final class TestReport {
                 .with("passed", countPassed())
                 .with("failed", told.size() - countPassed())
                 .with("milliseconds", milliseconds)
+                .with("timeRanOut", timeRanOut)
                 .with("tests", told.stream().map(Told::forProgram).toList())
                 .with("notRun", List.copyOf(notRun)));
     }
@@ -101,6 +132,7 @@ public final class TestReport {
         long passed = countPassed();
         List<String> parts = new ArrayList<>();
         parts.add(describeCounts() + ", in " + TestOutcome.describeTime(milliseconds));
+        timeRanOut.ifPresent(parts::add);
         told.stream().filter(each -> !each.outcome().hasPassed()).map(Told::describeFailure).forEach(parts::add);
         if (passed > 0) {
             parts.add(told.stream().filter(each -> each.outcome().hasPassed()).map(Told::describePass)

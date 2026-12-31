@@ -127,6 +127,39 @@ class AnAppDescribesItsWindowsTest {
                 .isEqualTo("[\"\" 2 2 1]");
     }
 
+    @Test
+    @DisplayName("an expect that never comes true says how often its code was run, and runs it no more than that")
+    void countsTheRunsOfAnExpect() {
+        app.answerTo("""
+                user: system/options/app-user
+                looked: 0
+                view/no-wait [button "Add"]
+                user/take-steps {expect/within [looked: looked + 1 looked < 0] 0.5}
+                until [wait [gui-event-port 0.05]  user/is-done?]
+                """);
+
+        assertThat(app.answerTo("looked > 1")).isEqualTo("#(true)");
+        assertThat(app.answerTo("""
+                equal? user/results/1/2 rejoin [
+                    "expected [looked: looked + 1 looked < 0], which was #(false) after 0.5 seconds."
+                    " Its code ran " looked " times: what is to be done once goes in a step before it"
+                ]""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("an expect that is true at once runs its code once")
+    void runsATrueExpectOnce() {
+        app.answerTo("""
+                user: system/options/app-user
+                looked: 0
+                view/no-wait [button "Add"]
+                user/take-steps {expect [looked: looked + 1 looked > 0]}
+                until [wait [gui-event-port 0.05]  user/is-done?]
+                """);
+
+        assertThat(app.answerTo("reduce [looked user/results/1/2]")).isEqualTo("[1 \"\"]");
+    }
+
     private void openControls() {
         app.answerTo("""
                 user: system/options/app-user

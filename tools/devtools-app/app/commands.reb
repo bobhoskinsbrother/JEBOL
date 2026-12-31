@@ -3,6 +3,7 @@ Rebol [title: "The service's commands"]
 commands: make object! [
     active: copy []
     sequence: 0
+    time-to-report-tests: 0:00:20
     java: none
     tools: none
 
@@ -237,6 +238,7 @@ commands: make object! [
         job/results: join dirize join own-folder job/name %results.json
         if all [options/timeout kind <> 'run] [
             job/deadline: now/precise + to time! options/timeout
+            if kind = 'test [job/deadline: job/deadline + time-to-report-tests]
         ]
         if error? problem: try [
             if all [kind = 'test exists? job/results] [delete job/results]
@@ -288,6 +290,7 @@ commands: make object! [
         ]
         totals: reduce ['passed report/passed 'failed report/failed 'skipped length? report/notRun]
         service/notify-clients job/app head insert copy totals 'tests-finished
+        if report/timeRanOut [repend totals ['time-ran-out report/timeRanOut]]
         if job/options/with-results [repend totals ['results results]]
         totals
     ]
@@ -368,6 +371,14 @@ commands: make object! [
         finish job reason
     ]
 
+    say-time-ran-out: func [job /local given] [
+        given: ajoin [" the " job/options/timeout " seconds "]
+        ajoin switch/default job/kind [
+            test [["The tests were stopped, because" given "they were given ran out. That says nothing of whether they pass."]]
+            package [["Packaging was stopped, because" given "it was given ran out."]]
+        ] [["It was stopped, because" given "it was given ran out."]]
+    ]
+
     stop-all: does [
         foreach job copy active [
             either job/external? [finish job "Service stopped"] [cancel job "Stopped"]
@@ -392,7 +403,7 @@ commands: make object! [
                     ]
                 ]
                 job/kind = 'run [statuses/poll job/app]
-                expired [cancel job "Command timed out."]
+                expired [cancel job say-time-ran-out job]
             ]
         ]
     ]
