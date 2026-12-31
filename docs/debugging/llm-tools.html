@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The LLM's tools · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The LLM's tools</h1>
+
+<p>What an LLM can do through <code>jebol-devtools.jar</code> once it is <a href="llm.html">connected</a>, and how to choose which of it. It changes files with its own tools.</p>
+
+<h2 id="tools">The tools</h2>
+
+<h3 id="run">Running the app</h3>
+
+<table>
+<tr><td><code>run_app</code></td><td>Starts the app here, on a page, on an Android phone or in the iOS simulator, and starts it again each time a file is saved.</td></tr>
+<tr><td><code>check_app</code></td><td>Says what the last save did: whether the files load, what was printed, where the app stopped or how it ended.</td></tr>
+<tr><td><code>stop_app</code></td><td>Ends the app, if the LLM started it. An app you had open goes on.</td></tr>
+</table>
+
+<h3 id="use">Using and testing it</h3>
+
+<table>
+<tr><td><code>see_app</code></td><td>Lists what is in the app's windows, and shows the LLM a picture of the front one.</td></tr>
+<tr><td><code>use_app</code></td><td>Clicks, types and looks in the app's windows, in the same <a href="testing.html#steps">steps</a> a test takes. After a save it can do the last ones again.</td></tr>
+<tr><td><code>test_app</code></td><td>Runs <a href="testing.html">the app's tests</a>, or one of them, in the app that is open.</td></tr>
+</table>
+
+<h3 id="debug">Debugging it</h3>
+
+<table>
+<tr><td><code>set_breakpoint</code></td><td>Stops the app at a line, always or only when some code is true. It can print a message there and go on instead.</td></tr>
+<tr><td><code>clear_breakpoints</code></td><td>Takes away one breakpoint, those of a file, or all.</td></tr>
+<tr><td><code>resume</code></td><td>Lets a stopped app go on, or over, into or out of a call. It also pauses one that is running.</td></tr>
+<tr><td><code>look</code></td><td>Shows the lines where the app is stopped, its open calls and their words, or what is inside one value.</td></tr>
+</table>
+
+<h3 id="code">Trying code, and looking up the language</h3>
+
+<table>
+<tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words. The code can do whatever you can.</td></tr>
+<tr><td><code>run_script</code></td><td>Runs a script nobody has vouched for, with only what the LLM names: <code>read</code> or <code>write</code> in one folder, <code>clock</code>, <code>network</code>, or nothing. It says which services the script asked for. It never gives a script other programs or the environment.</td></tr>
+<tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes. For a function of the language it also says whether Rebol 3 has it, and how JEBOL's differs.</td></tr>
+<tr><td><code>dialect</code></td><td>Describes a dialect, <code>layout</code>, <code>draw</code>, <code>shape</code>, <code>text</code> or <code>effect</code>: each command, the types it takes, what it does and an example. For <code>layout</code> this computer needs a display.</td></tr>
+<tr><td><code>match</code></td><td>Reads a layout or a drawing without showing it, and says what each part was read as, or the line where it stops and why.</td></tr>
+</table>
+
+<h3 id="package">Making and packaging apps</h3>
+
+<table>
+<tr><td><code>new_app</code></td><td>Writes a new app in a folder that is not there yet, as <a href="../apps/starting.html"><code>new</code></a> does.</td></tr>
+<tr><td><code>package_app</code></td><td>Makes the app's packages and says where they are. It does not make a release: you do that yourself.</td></tr>
+</table>
+
+<h2 id="switches">Choosing what it may do</h2>
+
+<p>Each app has its own switches. Turn on only some of the tools, or turn them all off:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar ai --on --only run,test my-app
+java -jar jebol-devtools.jar ai --off my-app
+java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
+
+<table>
+<tr><th>Switch</th><th>Its tools</th></tr>
+<tr><td><code>run</code></td><td><code>run_app</code>, <code>check_app</code>, <code>stop_app</code></td></tr>
+<tr><td><code>debug</code></td><td><code>set_breakpoint</code>, <code>clear_breakpoints</code>, <code>resume</code>, <code>look</code></td></tr>
+<tr><td><code>code</code></td><td><code>evaluate</code>, <code>run_script</code>, <code>word</code>, <code>dialect</code>, <code>match</code></td></tr>
+<tr><td><code>use</code></td><td><code>see_app</code>, <code>use_app</code></td></tr>
+<tr><td><code>test</code></td><td><code>test_app</code></td></tr>
+<tr><td><code>package</code></td><td><code>new_app</code>, <code>package_app</code></td></tr>
+</table>
+
+<ul>
+<li>A change counts at once. The LLM is not offered a tool that is off, and is told why if it asks for it.</li>
+<li>The switches are kept in <code>.jebol/ai.json</code> in the app's folder. Neither it nor <code>.mcp.json</code> is put in a package.</li>
+<li>If you have chosen nothing for an app, and connected the LLM yourself, every tool is on.</li>
+<li>They are a preference and not a lock. An LLM that can change your files can change this one too.</li>
+</ul>
+
+<h2 id="answers">What the answers are about</h2>
+
+<ul>
+<li>An answer is always about the files as they are now. <code>check_app</code> can be called as soon as a file is saved.</li>
+<li>An app that waits for its user is answered for at once. One that is busy is answered for after 3 seconds, unless the LLM asks for longer.</li>
+<li>An error that nothing catches stops the app where it happens, with its values still there to look at. So does a layout that <code>view</code> cannot read, and the line in the layout is told.</li>
+<li>Breakpoints are kept when the app starts again.</li>
+<li>The tests that failed the last time run first. If the app stops at an error or a breakpoint in a test, it is left there for the LLM to look into.</li>
+<li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
+<li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
+</ul>
+
+<h2 id="manual">Reading this guide</h2>
+
+<p>The jar carries this guide. The LLM reads its pages as the server's resources, such as <code>jebol://manual/language/dialects</code>. An LLM with only a terminal can print them:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar manual                    # all of it, as Markdown
+java -jar jebol-devtools.jar manual language/dialects  # one page</pre>
+
+<h2 id="editors">Through your editor</h2>
+
+<p>An LLM can also drive the debugger of an editor you have open, so that you see each step there: <a href="intellij.html#llm">IntelliJ</a>, or VS Code with <a href="vscode.html">JEBOL's extension</a> and an extension that lets an LLM drive VS Code's debugger.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

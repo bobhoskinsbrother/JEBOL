@@ -28,18 +28,18 @@ class TheBrowserWorkbenchConnectsToServicesTest {
     @DisplayName("a malformed service URL is explained beside the field and does not enter history")
     void refusesAnAddressButKeepsTheField() {
         assertThat(page.answerTo("""
-                set-face face-of 'service-url "https://coding-one/"
+                set-face face-of 'service-url "https://workbench-host/"
                 press 'connect-service
                 reduce [get-face face-of 'service-url get-face face-of 'connection-status browser-connections/addresses]
                 """)).isEqualTo("""
-                ["https://coding-one/" "Enter a ws:// or wss:// service URL." []]""");
+                ["https://workbench-host/" "Enter a ws:// or wss:// service URL." []]""");
     }
 
     @Test
     @DisplayName("only the site's own default route can be chosen without an owner key")
     void usesTheSecureOriginForTheDefaultRoute() {
         assertThat(page.answerTo("""
-                browser-connections/use-page-origin "https://coding-one:8443"
+                browser-connections/use-page-origin "https://workbench-host:8443"
                 owner-link/connect: func [/at address [url!]] [
                     attempted: address
                     "The service refused the connection."
@@ -50,10 +50,10 @@ class TheBrowserWorkbenchConnectsToServicesTest {
                     get-face face-of 'service-url
                     form get-face face-of 'connection-status
                     browser-connections/addresses
-                    browser-connections/with-key "wss://coding-two:8443/jebol-service/"
+                    browser-connections/with-key "wss://other-host:8443/jebol-service/"
                 ]
                 """)).isEqualTo("""
-                [wss://coding-one:8443/jebol-service/ "" "The service refused the connection." [] "Enter the owner key at the end of the service URL."]""");
+                [wss://workbench-host:8443/jebol-service/ "" "The service refused the connection." [] "Enter the owner key at the end of the service URL."]""");
     }
 
     @Test
@@ -78,7 +78,7 @@ class TheBrowserWorkbenchConnectsToServicesTest {
                 workbench/answer: [7 succeeded]
                 put workbench/pending 8 [read-file %/old-app/ none]
                 service-folders/rows: [[%old-app/ app "Old app"]]
-                set-face face-of 'service-url "https://coding-one/"
+                set-face face-of 'service-url "https://workbench-host/"
                 press 'connect-service
                 all [
                     none? workbench/folder
@@ -97,7 +97,7 @@ class TheBrowserWorkbenchConnectsToServicesTest {
     @DisplayName("history remembers successful endpoints once, newest first, and a new page asks for the key")
     void keepsOnlyTheAddressesAcrossPages() {
         assertThat(page.answerTo("""
-                first-address: "wss://coding-one.tailnet.ts.net/workbench/"
+                first-address: "wss://workbench-host.tailnet.ts.net/workbench/"
                 second-address: "ws://localhost:8080/"
                 key: copy "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
                 browser-connections/remember first-address key
@@ -120,6 +120,6 @@ class TheBrowserWorkbenchConnectsToServicesTest {
                     get-face face-of 'connection-status
                 ]
                 """)).isEqualTo("""
-                [["wss://coding-one.tailnet.ts.net/workbench/" "ws://localhost:8080/"] #(true) #(true) "wss://coding-one.tailnet.ts.net/workbench/" "Enter the owner key at the end of the service URL."]""");
+                [["wss://workbench-host.tailnet.ts.net/workbench/" "ws://localhost:8080/"] #(true) #(true) "wss://workbench-host.tailnet.ts.net/workbench/" "Enter the owner key at the end of the service URL."]""");
     }
 }

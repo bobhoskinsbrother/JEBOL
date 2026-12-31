@@ -63,7 +63,12 @@ and the returned port. You can also use a port you <a href="index.html#ways">cho
 
 <h2 id="llm">With an LLM</h2>
 
-<p>JetBrains' own MCP server lets an LLM set breakpoints, step and read values in the editor's debugger. See <a href="llm.html#editors">Working with an LLM</a>.</p>
+<p>An LLM can work on an app <a href="llm.html">without an editor</a>. It can also drive this one's debugger, so that you see each step here. Set up the debugger as above, and turn on JetBrains' own server: Settings → Tools → MCP Server. Its tools whose names start with <code>xdebug_</code> drive the editor's debug sessions.</p>
+
+<ul>
+<li>IntelliJ asks you before it starts a script for the LLM, and the LLM waits until you answer.</li>
+<li>In IntelliJ 2026.3 the tool that lists a stopped script's words returns an empty list for JEBOL. The LLM reads and sets a word by running code instead: <code>total</code> or <code>total: 500</code> with <code>xdebug_evaluate_expression</code>.</li>
+</ul>
 
 </main>
 

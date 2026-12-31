@@ -118,6 +118,10 @@ nice-to-have.md  what can wait
 <p>The dependency rule points inward and is enforced by <code>DependencyRuleTest</code>: the
 domain knows nothing of the application or the adapters, and touches no
 <code>java.io</code>, <code>java.nio.file</code> or <code>java.net</code>.</p>
+<p><strong>Specifications.</strong> The files in <code>spec/</code> state exactly what JEBOL does. Those for
+the language are <code>values.allium</code>, <code>load.allium</code>, <code>eval.allium</code>,
+<code>natives.allium</code>, <code>parse.allium</code> and <code>dialect.allium</code>, which covers DELECT;
+<code>embed.allium</code> is bounds, services and ports.</p>
 <p><strong>Editors.</strong> <code>tools/editors/</code> holds what IntelliJ and VS Code need to debug
 REBOL (<a href="../index.html">the guide</a> covers setup), and REBOL's colours,
 <code>Rebol.tmbundle</code>. In IntelliJ: Settings → Editor → TextMate Bundles, <code>+</code>, and

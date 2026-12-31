@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEBOL · JEBOL</title>
+<title>JEBOL · Apps built with an LLM, on any platform</title>
 <link rel="stylesheet" href="assets/material.css">
 <link rel="stylesheet" href="assets/pages.css">
 </head>
@@ -15,7 +15,9 @@
 
 <p><strong>A small language and light tools for building apps with an LLM, on any platform.</strong></p>
 
-<p>You say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it, while you watch the app change. The same scripts run on Linux, macOS, Windows, Android and the web. iOS is experimental.</p>
+<p>Faster compilers solve the wrong problem. What an LLM needs is quick, correct answers about whether its change worked, from an app that a person can watch.</p>
+
+<p>So with JEBOL you say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it, while you watch the app change. The same scripts run on Linux, macOS, Windows, Android and the web. iOS is experimental.</p>
 
 <p>This is a whole app, with its window:</p>
 
@@ -31,133 +33,42 @@ view [
 ]</pre>
 
 <ul>
-<li><strong>Quick to go round.</strong> Nothing is compiled. The LLM saves a file, and <a href="apps/reloading.html">the app starts again with the change</a>, in a window, a browser or on a phone. It runs <a href="debugging/testing.html">the tests</a> in that same app. If something fails, the app stops there with its values intact, and the LLM looks at them in the debugger. You see each step as it happens.</li>
+<li><strong>Quick to go round.</strong> Nothing is compiled. The LLM saves a file, and the app starts again with the change, in a window, a browser or on a phone. Its tests run in that same app. An error stops the app where it happens, with its values intact, for the LLM to look at.</li>
 <li><strong>Little to write, and little to read.</strong> A program is short, so an LLM can hold all of it at once, and you can read what it wrote.</li>
-<li><strong>Made for an LLM to work with.</strong> It sees the app's windows, clicks and types in them, and looks things up in this guide, which is in the same download, so it has less to guess. You choose what it may do: <a href="debugging/llm.html">working with an LLM</a>.</li>
+<li><strong>Made for an LLM to work with.</strong> It sees the app's windows, clicks and types in them, and looks things up in this guide, which is in the same download, so it has less to guess. You choose what it may do.</li>
 <li><strong>Light.</strong> The language, its library and its windows are one jar of 5 MB. On a desktop it needs Java 25 or later, and nothing else. The dev tools are one more jar.</li>
-<li><strong>One folder of scripts</strong> becomes an app on each platform: <a href="apps/packaging.html">packaging an app</a>.</li>
+<li><strong>One folder of scripts</strong> becomes an app on each platform.</li>
 </ul>
-
-<p>JEBOL is REBOL 3, the language Carl Sassenrath created: a port of <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a> 3.22.5 to Java. It also runs scripts from the command line and inside a Java program.</p>
 
 <h2 id="start">Getting started</h2>
 
-<p>To write an app, <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>download jebol-devtools.jar</strong></a>. It needs a JDK, version 25 or later:</p>
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>Download jebol-devtools.jar</strong></a>. It needs a JDK, version 25 or later. Make an app, let an LLM work on it, and start the LLM in its folder, here Claude Code:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app
-java -jar jebol-devtools.jar run my-app</pre>
+java -jar jebol-devtools.jar ai --on my-app
+cd my-app
+claude</pre>
 
-<p><a href="apps/starting.html">Starting an app</a> has the rest.</p>
+<p>Then say what you want: "Run the app. Then add a list of everyone it has said hello to, with a test for it."</p>
 
-<p>For the console, build JEBOL from <a href="https://github.com/bobhoskinsbrother/JEBOL">the source</a>:</p>
+<p><a href="debugging/llm.html">Starting with an LLM</a> has the rest: other LLM programs, what you see, and what the LLM is allowed.</p>
 
-<div class="tabs">
-<div data-tab="Linux">
-<pre class="language-bash">./gradlew installDist
-build/install/jebol/bin/jebol</pre>
-</div>
-<div data-tab="Mac">
-<pre class="language-bash">./gradlew installDist
-build/install/jebol/bin/jebol</pre>
-</div>
-<div data-tab="Windows">
-<pre class="language-dos">gradlew installDist
-build\install\jebol\bin\jebol.bat</pre>
-</div>
-</div>
-
-<pre class="language-rebol">&gt;&gt; 2 + 3 * 4
-== 20</pre>
-
-<p><a href="start/running.html">Running scripts</a> has the rest, and <a href="builds/index.html">Jars and builds</a> the other ways to build it.</p>
-
-<h2 id="language">The language</h2>
-
-<p><a href="language/index.html"><strong>The REBOL language</strong></a> is a guide for people who already program: values, evaluation, series, functions, PARSE, dialects, files and modules, the common mistakes, and <a href="language/index.html#differences">where JEBOL differs from Oldes' Rebol</a>.</p>
-
-<p>REBOL has literal syntax for many datatypes:</p>
-
-<pre class="language-rebol">1  2.5  $3  50%  "text"  %file.txt  http://example.com  10:30  1-Jan-2026  1x2  #"a"  &lt;tag&gt;  me@example.com</pre>
-
-<p>A block contains values and is not evaluated until a function evaluates it. A set-word such as <code>data:</code> declares a word and sets its value.</p>
-
-<pre class="language-rebol">data: [name "Ana" age 34]
-select data 'age              ; 34
-double: func [n] [n * 2]
-double 21                     ; 42
-parse "a,b,c" [some [skip opt ","]]   ; true</pre>
-
-<p>At the console, <code>help word</code> prints a word's usage and <code>source word</code> its definition.</p>
-
-<h2 id="guide">The guide</h2>
-
-<h3 id="start">Start</h3>
+<h2 id="guide">Where to go next</h2>
 
 <ul class="cards">
-<li><a href="start/running.html"><strong>Running scripts</strong>the console, scripts, folders, switches, and a server</a></li>
-<li><a href="start/access.html"><strong>What a script can access</strong>files, the network and SECURE, on each platform</a></li>
-<li><a href="start/security.html"><strong>Security</strong>who is trusted, what JEBOL protects, and what stays your job</a></li>
+<li><a href="debugging/feedback.html"><strong>See how a change is checked</strong>what each answer tells the LLM, and what it does not</a></li>
+<li><a href="apps/starting.html"><strong>Write an app yourself</strong>one command writes an app that runs, for the platforms you name</a></li>
+<li><a href="language/index.html"><strong>Learn the language</strong>a guide for people who already program</a></li>
+<li><a href="start/running.html"><strong>Run a script or a server</strong>the console, scripts and folders</a></li>
+<li><a href="java/embedding.html"><strong>Use it in a Java program</strong>running scripts, with limits on what they can do</a></li>
+<li><a href="extensions/index.html"><strong>Add a database and more</strong>SQLite, Postgres and ten others</a></li>
 </ul>
 
-<h3 id="the-language">The language</h3>
+<h2 id="status">How close it is to Rebol</h2>
 
-<ul class="cards">
-<li><a href="language/index.html"><strong>The REBOL language</strong>a guide for people who already program</a></li>
-<li><a href="language/index.html#differences"><strong>Differences from Oldes’ Rebol</strong>different results, what is added and what is missing</a></li>
-</ul>
+<p>JEBOL is REBOL 3, the language Carl Sassenrath created: a port of <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a> 3.22.5 to Java. Every Rebol 3 datatype is implemented. Rebol's own test suite passes, with exceptions for failures in Rebol 3.22.5 and <a href="language/index.html#differences">deliberate differences</a>. Not yet written: worked examples, and a reference of every word.</p>
 
-<h3 id="apps">Writing apps</h3>
-
-<ul class="cards">
-<li><a href="apps/starting.html"><strong>Starting an app</strong>one command writes an app that runs, for the platforms you name</a></li>
-<li><a href="apps/interfaces.html"><strong>User interfaces</strong>windows, layouts, drawing, touch, navigation and dialogs</a></li>
-<li><a href="apps/device.html"><strong>Device services</strong>background work, notifications, location and the camera</a></li>
-<li><a href="apps/reloading.html"><strong>Reloading as you write</strong>see a change in the running app when you save</a></li>
-<li><a href="apps/packaging.html"><strong>Packaging an app</strong>one folder of scripts as an app on each platform, or a service</a></li>
-</ul>
-
-<h3 id="debugging">Debugging</h3>
-
-<ul class="cards">
-<li><a href="debugging/index.html"><strong>Debugging</strong>breakpoints, stepping, values and tracing, on every platform</a></li>
-<li><a href="debugging/intellij.html"><strong>In IntelliJ</strong>setting it up in JetBrains’ editors</a></li>
-<li><a href="debugging/vscode.html"><strong>In VS Code</strong>installing the extension</a></li>
-<li><a href="debugging/testing.html"><strong>Testing an app</strong>tests that click and type in the app itself, on every platform</a></li>
-<li><a href="debugging/llm.html"><strong>With an LLM</strong>letting it change, run, use and debug your app as you watch</a></li>
-</ul>
-
-<h3 id="in-java">In Java</h3>
-
-<ul class="cards">
-<li><a href="java/embedding.html"><strong>Embedding JEBOL</strong>running scripts inside a Java program</a></li>
-<li><a href="java/writing-an-extension.html"><strong>Writing an extension</strong>adding your own words, written in Java</a></li>
-</ul>
-
-<h3 id="builds">Builds and extensions</h3>
-
-<ul class="cards">
-<li><a href="builds/index.html"><strong>Jars and builds</strong>the two jars, adding an extension, and running a service</a></li>
-<li><a href="builds/compressors.html"><strong>Optional compressors</strong>Brotli, LZMA, LZ4, LZAV, LZW and Crush</a></li>
-<li><a href="extensions/index.html"><strong>Extensions</strong>databases, compression, vector drawing and more, imported by name</a></li>
-</ul>
-
-<h2 id="status">Status</h2>
-
-<p>Rebol's own test suite passes, with exceptions for failures in Rebol 3.22.5 and <a href="language/index.html#differences">deliberate differences</a>. Every Rebol 3 datatype is implemented. Running out of memory raises a <code>no-memory</code> error. Not yet written: worked examples, and a reference of every word.</p>
-
-<h2 id="reference">Specifications</h2>
-
-<p>These files in the source state exactly what JEBOL does:</p>
-
-<table>
-<tr><td>Embedding: bounds, services and ports</td><td><code>spec/embed.allium</code></td></tr>
-<tr><td>PARSE</td><td><code>spec/parse.allium</code></td></tr>
-<tr><td>Dialects and DELECT</td><td><code>spec/dialect.allium</code></td></tr>
-<tr><td>Values</td><td><code>spec/values.allium</code></td></tr>
-<tr><td>Functions</td><td><code>spec/natives.allium</code></td></tr>
-<tr><td>Loading source</td><td><code>spec/load.allium</code></td></tr>
-<tr><td>Evaluation</td><td><code>spec/eval.allium</code></td></tr>
-</table>
+<h2 id="licence">Licence</h2>
 
 <p>JEBOL is Copyright © 2026 Ben Hoskins, under the Apache License 2.0. It is a port of <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a>, from REBOL, created by Carl Sassenrath (© 2012 REBOL Technologies, © 2012–2026 Rebol Open Source Contributors), also Apache 2.0. The jar contains Rebol's library scripts and the R3 GUI, a few of them modified; <code>dev/jebol/mezz/CHANGES.md</code> lists the changes. NOTICE must be kept when redistributing. REBOL is a trademark of REBOL Technologies; JEBOL is not affiliated with it.</p>
 

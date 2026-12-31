@@ -13,23 +13,13 @@
 
 <h1>The dev tools' window</h1>
 
-<p>Open the workbench with the dev tools' jar. It starts or joins the local service.</p>
+<p>The dev tools with buttons: make an app, run it, watch an LLM work on it, debug it and package it. Open the window, called the workbench, with <a href="starting.html">the dev tools' jar</a>. It starts or joins the local service.</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar open</pre>
 
-<p>The jar comes in <a href="../builds/index.html#tools">JEBOL's zip with the tools</a> and needs JDK 25 or later. Give <code>open</code> an app folder to open it immediately. With no folder it shows <strong>Start</strong>.</p>
+<p>Give <code>open</code> an app folder to open it immediately. With no folder it shows <strong>Start</strong>.</p>
 
 <p>The header is the same on every tab. It names the app, says how it is going and where it runs. The dot is green while the app runs, amber while it is paused and red when it has failed, with the reason beside it. On each tab, the filled button is the usual next step. The window is light or dark as your system is, and in a narrow window its parts go below each other.</p>
-
-<h2 id="browser-service">Connecting a browser workbench</h2>
-
-<p>When you open the hosted workbench, it tries the <code>/jebol-service/</code> WebSocket route on the same origin. On the serving host, have the reverse proxy authorize access to that route and forward upgrades to the local service's <code>ws://127.0.0.1:&lt;port&gt;/&lt;owner-key&gt;</code>. Keep the owner key in the proxy configuration.</p>
-
-<p>Set <code>JEBOL_WORKBENCH_ORIGINS</code> on the service machine before starting the service. Give the workbench site's origin, such as <code>https://coding-one.example.ts.net</code>. Include the port if the site uses one and separate multiple origins with spaces. The service's private <code>service/connection.reb</code> file contains the loopback port and owner key.</p>
-
-<p>To choose another machine, paste its complete WebSocket address into <strong>Service URL</strong> and press <strong>Connect</strong>. Through a Tailscale proxy the address can look like <code>wss://coding-two.example.ts.net/&lt;owner-key&gt;</code>. Use the owner key in the last path segment.</p>
-
-<p><strong>Connection history</strong> remembers successful addresses in this browser, most recent first. Select an address to fill the field. A new page asks you to enter the owner key again for another machine. History lasts while the page is open if the browser provides only in-memory storage.</p>
 
 <h2 id="app">Opening an app</h2>
 
@@ -99,6 +89,16 @@
 <p>From JEBOL's source, <code>./gradlew -p tools packageDevtoolsApp</code>, after <code>./gradlew publishJebol</code>, makes the window an app, with the dev tools inside it, for the system it runs on: a <code>.deb</code> on Linux, a <code>.app</code> on a Mac, and on Windows a folder to run it from and a setup program. It is in <code>tools/devtools-app/build/installable/build/jebol/</code>. It still needs a JDK.</p>
 
 <p>Open the installed app to start or join the same local service used by the terminal. Closing the workbench leaves the service and its apps running.</p>
+
+<h2 id="browser-service">From a browser, or on another machine</h2>
+
+<p>When you open the hosted workbench, it tries the <code>/jebol-service/</code> WebSocket route on the same origin. On the serving host, have the reverse proxy authorize access to that route and forward upgrades to the local service's <code>ws://127.0.0.1:&lt;port&gt;/&lt;owner-key&gt;</code>. Keep the owner key in the proxy configuration.</p>
+
+<p>Set <code>JEBOL_WORKBENCH_ORIGINS</code> on the service machine before starting the service. Give the workbench site's origin, such as <code>https://workbench.example.ts.net</code>. Include the port if the site uses one and separate multiple origins with spaces. The service's private <code>service/connection.reb</code> file contains the loopback port and owner key.</p>
+
+<p>To choose another machine, paste its complete WebSocket address into <strong>Service URL</strong> and press <strong>Connect</strong>. Through a Tailscale proxy the address can look like <code>wss://other.example.ts.net/&lt;owner-key&gt;</code>. Use the owner key in the last path segment.</p>
+
+<p><strong>Connection history</strong> remembers successful addresses in this browser, most recent first. Select an address to fill the field. A new page asks you to enter the owner key again for another machine. History lasts while the page is open if the browser provides only in-memory storage.</p>
 
 </main>
 

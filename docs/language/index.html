@@ -347,7 +347,7 @@ attempt [1 / 0]                     ; == _
 cause-error 'user 'message "No such account"    ; ** message
 do make error! "No such account"    ; ** message</pre>
 
-<p><code>attempt</code> returns <code>none</code> for any error, so use it only when the reason does not matter. Compare <code>id</code>, not the message text. <code>assert [...]</code> raises if any of its expressions is false.</p>
+<p><code>attempt</code> returns <code>none</code> for any error, so use it only when the reason does not matter. Compare <code>id</code>, not the message text. Running out of memory raises a <code>no-memory</code> error, which a script can catch like any other. <code>assert [...]</code> raises if any of its expressions is false.</p>
 
 <p><code>catch</code> and <code>throw</code> leave nested code without an error:</p>
 

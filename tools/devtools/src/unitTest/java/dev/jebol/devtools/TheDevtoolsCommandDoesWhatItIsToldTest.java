@@ -93,7 +93,7 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
         said.reset();
         assertThat(run("manual")).isZero();
         assertThat(said.toString(StandardCharsets.UTF_8))
-                .contains("# Writing a dialect", "# Running scripts", "  debugging/llm  With an LLM");
+                .contains("# Writing a dialect", "# Running scripts", "  debugging/llm  Starting with an LLM");
     }
 
     @Test

@@ -7,9 +7,12 @@
 
 **A small language and light tools for building apps with an LLM, on any platform.**
 
-You say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it,
-while you watch the app change. The same scripts run on Linux, macOS, Windows, Android
-and the web. iOS is experimental.
+Faster compilers solve the wrong problem. What an LLM needs is quick, correct answers
+about whether its change worked, from an app that a person can watch.
+
+So with JEBOL you say what you want. The LLM writes it in a few lines of REBOL, runs it,
+and tests it, while you watch the app change. The same scripts run on Linux, macOS,
+Windows, Android and the web. iOS is experimental.
 
 This is a whole app, with its window:
 
@@ -27,9 +30,9 @@ view [
 ```
 
 - **Quick to go round.** Nothing is compiled. The LLM saves a file, and the app starts
-  again with the change, in a window, a browser or on a phone. It runs the tests in that
-  same app. If something fails, the app stops there with its values intact, and the LLM
-  looks at them in the debugger. You see each step as it happens.
+  again with the change, in a window, a browser or on a phone. Its tests run in that same
+  app. An error stops the app where it happens, with its values intact, for the LLM to
+  look at.
 - **Little to write, and little to read.** A program is short, so an LLM can hold all of
   it at once, and you can read what it wrote.
 - **Made for an LLM to work with.** It sees the app's windows, clicks and types in them,
@@ -39,12 +42,27 @@ view [
   nothing but Java. The dev tools are one more.
 - **One folder of scripts** becomes an app on each platform.
 
-**[Read the guide at jebol.dev](https://jebol.dev/index.html)**, or go straight to
-[working with an LLM](https://jebol.dev/debugging/llm.html).
+**[Read the guide at jebol.dev](https://jebol.dev/index.html)**
 
-JEBOL is REBOL 3, the language Carl Sassenrath created: a port of
-[Oldes' Rebol3](https://github.com/Oldes/Rebol3), version 3.22.5, to Java. It also runs
-scripts from the command line and inside a Java program.
+## Getting started
+
+[Download jebol-devtools.jar](https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar).
+It needs a JDK, version 25 or later. Make an app, let an LLM work on it, and start the LLM
+in its folder, here Claude Code:
+
+```
+java -jar jebol-devtools.jar new my-app
+java -jar jebol-devtools.jar ai --on my-app
+cd my-app
+claude
+```
+
+Then say what you want: "Run the app. Then add a list of everyone it has said hello to,
+with a test for it."
+
+[Starting with an LLM](https://jebol.dev/debugging/llm.html) has the rest: other LLM
+programs, what you see, and what the LLM is allowed. To write the app yourself, see
+[starting an app](https://jebol.dev/apps/starting.html).
 
 ## What REBOL looks like
 
@@ -82,43 +100,18 @@ print order [2 "coffee" at $3.50 1 "cake" at $4.25]    ; $11.25
 
 ## What you can do with it
 
+- **Let an LLM build an app**, and see how each change is checked:
+  [knowing a change worked](https://jebol.dev/debugging/feedback.html).
+- **Write apps yourself** with windows, layouts and drawing, and see a change as you save
+  it, on a desktop, a page or a phone: [starting an app](https://jebol.dev/apps/starting.html).
+- **Package an app** for each platform from one folder of scripts:
+  [packaging](https://jebol.dev/apps/packaging.html).
+- **Debug** with breakpoints and stepping in IntelliJ or VS Code:
+  [debugging](https://jebol.dev/debugging/index.html).
 - **Run scripts** at a console, from a file, or as a server:
   [running scripts](https://jebol.dev/start/running.html).
-- **Write apps** with windows, layouts and drawing from one folder of scripts, and
-  package them for each platform: [starting an app](https://jebol.dev/apps/starting.html).
-- **See a change as you save it**, on a desktop, a page or a phone:
-  [reloading](https://jebol.dev/apps/reloading.html).
-- **Debug** with breakpoints and stepping in IntelliJ or VS Code, or let an LLM work
-  on a running app: [debugging](https://jebol.dev/debugging/index.html).
 - **Use databases and more** through extensions, SQLite and Postgres among them, or
   write your own in Java: [extensions](https://jebol.dev/extensions/index.html).
-
-## Trying it
-
-To write an app, [download jebol-devtools.jar](https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar).
-It needs a JDK, version 25 or later, and nothing else:
-
-```
-java -jar jebol-devtools.jar new my-app
-java -jar jebol-devtools.jar run my-app
-```
-
-[Starting an app](https://jebol.dev/apps/starting.html) has the rest.
-
-For the console, build it from this repository:
-
-```
-./gradlew installDist
-build/install/jebol/bin/jebol
-```
-
-```
->> 2 + 3 * 4
-== 20
-```
-
-On Windows the two commands are `gradlew installDist` and
-`build\install\jebol\bin\jebol.bat`.
 
 ## In a Java program
 
@@ -136,7 +129,9 @@ and [security](https://jebol.dev/start/security.html).
 
 ## How close it is to Rebol
 
-Rebol's own test suite passes, except where Rebol 3.22.5 fails it too or JEBOL
+JEBOL is REBOL 3, the language Carl Sassenrath created: a port of
+[Oldes' Rebol3](https://github.com/Oldes/Rebol3), version 3.22.5, to Java. Rebol's own
+test suite passes, except where Rebol 3.22.5 fails it too or JEBOL
 differs on purpose. [Where they differ](https://jebol.dev/language/index.html#differences)
 is listed in the guide.
 

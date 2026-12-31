@@ -13,7 +13,11 @@
 
 <h1>Testing an app</h1>
 
-<p>Tests for an app are REBOL scripts in a folder named <code>tests</code>, beside its <code>app.reb</code>. They use the app the way a person does: they click its buttons, type in its fields, and look at what its windows show. <code>jebol-devtools.jar</code> runs them in the app itself, on this computer, on a page, on an Android phone or in the iOS simulator.</p>
+<p>A test says whether the app does what you wanted. <a href="feedback.html">Nothing else does</a>: a file can load, and a button can be pressed, with the wrong result. So whoever makes a change, you or an LLM, adds a test for it.</p>
+
+<p>Tests are REBOL scripts in a folder named <code>tests</code>, beside the app's <code>app.reb</code>. They use the app the way a person does: they click its buttons, type in its fields, and look at what its windows show. They run in the app itself, on this computer, on a page, on an Android phone or in the iOS simulator.</p>
+
+<h2 id="writing">Writing one</h2>
 
 <p><code>new</code> writes a first one. This is <code>tests/first.reb</code>:</p>
 
@@ -27,7 +31,7 @@ test "it says hello by name" [
     expect [not sees "Hello, Ada"]
 ]</pre>
 
-<p>From the app's folder:</p>
+<p>An LLM writes them the same way, and runs them with its tool <code>test_app</code> in the app you are looking at. To run them yourself, from the app's folder:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar test</pre>
 
@@ -101,7 +105,7 @@ Window 1, "Hello", 248x216:
 
 <h2 id="packages">They stay with you</h2>
 
-<p>The folder <code>tests</code> is not put in <a href="../apps/packaging.html">the app's packages</a>, and saving a file in it does not start the app again. An <a href="llm.html">LLM</a> can run the same tests in the app you are looking at.</p>
+<p>The folder <code>tests</code> is not put in <a href="../apps/packaging.html">the app's packages</a>, and saving a file in it does not start the app again.</p>
 
 </main>
 

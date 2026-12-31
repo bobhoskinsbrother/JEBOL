@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowing a change worked · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Knowing a change worked</h1>
+
+<p>An LLM loses little time to a compiler. It loses it when it is told late, or wrongly, whether its change worked, and builds the next change on that. JEBOL has nothing to compile, and each of its answers is about the files as they are now.</p>
+
+<h2 id="loop">After each save</h2>
+
+<table>
+<tr><th>The question</th><th>The tool</th><th>What it does not say</th></tr>
+<tr><td>Does it load?</td><td><code>check_app</code></td><td>Whether the code is right. Code that has not run yet has not been checked.</td></tr>
+<tr><td>Does it do what was asked?</td><td><code>test_app</code></td><td>Anything about what no test reaches.</td></tr>
+<tr><td>Does it look right?</td><td><code>see_app</code>, <code>use_app</code></td><td>Whether it still works after the next change. A test does.</td></tr>
+<tr><td>Why is it wrong?</td><td><code>set_breakpoint</code>, <code>look</code>, <code>evaluate</code></td><td>That something is wrong. An error stops the app by itself. For any other fault, a test has to find it first.</td></tr>
+</table>
+
+<p>So a change is done when a test that uses it passes. <a href="testing.html">Testing an app</a> says how to write one.</p>
+
+<h2 id="example">Three mistakes, and what shows each</h2>
+
+<p>This app counts how often its button is pressed. What follows is what the tools said of it, shortened in places.</p>
+
+<pre class="language-rebol">Rebol [title: "Counter"]
+
+count: 0
+view [
+    shown: text "Nobody yet"
+    button "Count me" do [
+        count: count + 1
+        set-face shown join count " here"
+    ]
+]</pre>
+
+<p>Its test, in <code>tests/counting.reb</code>:</p>
+
+<pre class="language-rebol">test "it counts each press" [
+    click "Count me"
+    expect [sees "1 here"]
+    click "Count me"
+    expect [sees "2 here"]
+]</pre>
+
+<h3>A bracket left out</h3>
+
+<p><code>check_app</code> says so at once. The app from before stays open:</p>
+
+<pre>main.reb does not load:
+** Syntax error: missing "]" at "end-of-script"
+** Where: transcode case load
+** Near: (line 4) view [
+
+Run 2 is going on, waiting for something to happen, with the files from before.</pre>
+
+<h3>A misspelt word that is used</h3>
+
+<p>With <code>set-face shwon</code> in line 8, the file loads and <code>check_app</code> has nothing to report. When the button is pressed, the app stops at the error with its values still there:</p>
+
+<pre>Run 3 is stopped at main.reb line 8 by an error:
+shwon has no value
+
+  6     button "Count me" do [
+  7         count: count + 1
+&gt; 8         set-face shwon join count " here"
+  9     ]
+
+Script words that this file names:
+  count = 1</pre>
+
+<h3>A misspelt word that is set</h3>
+
+<p>With <code>cuont: count + 1</code> in line 7, nothing is an error: REBOL makes a new word, <code>cuont</code>. The file loads, the button can be pressed, and the app goes on. Only the test shows that it is wrong:</p>
+
+<pre>FAILED tests/counting.reb "it counts each press", 3.0 s
+  line 5: expect [sees "1 here"]
+  expected [sees "1 here"], which was #(false) after 3.0 seconds
+  text shown "0 here"  24x24 200x20
+  button "Count me"  24x52 200x40</pre>
+
+<p>A breakpoint at line 8 then shows why:</p>
+
+<pre>  count = 0
+  cuont = 1</pre>
+
+<p>Once the word was put right, the test had passed 0.4 seconds after the save.</p>
+
+<h2 id="you">Checking it yourself</h2>
+
+<ul>
+<li>The app is in front of you all the time. Use it whenever you like.</li>
+<li><strong>View changes</strong> in <a href="../apps/window.html#ai">the dev tools' window</a> shows the lines the LLM changed, and the list beside it what it did.</li>
+<li>Read the tests before the code. They are short, and they say what the LLM understood you to want.</li>
+<li>Run them yourself with <code>java -jar jebol-devtools.jar test</code>.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

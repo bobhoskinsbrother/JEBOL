@@ -12,7 +12,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -27,6 +29,7 @@ class TheDocumentsAreHtmlInOrderTest {
     private static final Path DOMAIN = DOCS.resolve("CNAME");
     private static final String PUBLISHED = "https://jebol.dev/";
     private static final Pattern REFERENCE = Pattern.compile("(?:href|src|srcset)=\"([^\"#]*)(?:#([^\"]+))?\"");
+    private static final Pattern ID = Pattern.compile(" id=\"([^\"]+)\"");
     private static final Pattern PICTURE = Pattern.compile("(assets/[a-z-]+\\.svg)");
     private static final Pattern PAGE_IN_MENU = Pattern.compile("'([a-z][a-z0-9/-]*\\.html)(?:#([a-z0-9-]+))?'");
     private static final Pattern PAGE_NAMED = Pattern.compile(
@@ -61,6 +64,22 @@ class TheDocumentsAreHtmlInOrderTest {
             }
         }
         assertThat(broken).isEmpty();
+    }
+
+    @Test
+    @DisplayName("no page gives two of its parts the same id, which would leave a link to the second at the first")
+    void everyIdIsGivenOnce() throws IOException {
+        List<String> repeated = new ArrayList<>();
+        for (Path page : pages()) {
+            Set<String> given = new HashSet<>();
+            Matcher ids = ID.matcher(read(page));
+            while (ids.find()) {
+                if (!given.add(ids.group(1))) {
+                    repeated.add(page + " has two of " + ids.group());
+                }
+            }
+        }
+        assertThat(repeated).isEmpty();
     }
 
     @Test

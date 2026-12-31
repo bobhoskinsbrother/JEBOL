@@ -171,8 +171,8 @@ class TheToolServerSpeaksBothFormsTest {
 
         List<Message> pages = program.ask("resources/list", NOTHING).parts("resources");
         assertThat(pages).extracting(page -> page.text("uri").orElseThrow())
-                .startsWith("jebol://manual/index", "jebol://manual/start/running")
-                .contains("jebol://manual/language/dialects", "jebol://manual/debugging/llm")
+                .startsWith("jebol://manual/index", "jebol://manual/debugging/llm", "jebol://manual/debugging/feedback")
+                .contains("jebol://manual/language/dialects", "jebol://manual/start/running")
                 .doesNotHaveDuplicates();
         assertThat(pages).allSatisfy(page -> {
             Message read = program.ask("resources/read", NOTHING.with("uri", page.text("uri").orElseThrow()))

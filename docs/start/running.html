@@ -13,7 +13,11 @@
 
 <h1>Running scripts</h1>
 
+<p>This page is about the <code>jebol</code> command, for scripts, servers and trying things out. To make an app, <a href="../debugging/llm.html">start with an LLM</a> or <a href="../apps/starting.html">write it yourself</a>: neither needs it.</p>
+
 <h2 id="console">The console</h2>
+
+<p>The command comes in a zip, which <a href="../builds/index.html#distribution">you build from JEBOL's source</a>.</p>
 
 <div class="tabs">
 <div data-tab="Linux">
@@ -28,13 +32,13 @@ jebol-3.22.5/bin/jebol</pre>
 <pre class="language-dos">jebol-3.22.5\bin\jebol.bat</pre>
 </div>
 <div data-tab="Web">
-<p>Scripts run in a browser page, served either by <code>jebol --screen=web</code> on a desktop or as <a href="../apps/packaging.html">a site the build tools made</a>.</p>
+<p>Scripts run in a browser page, served either by <code>jebol --screen=web</code> on a desktop or as <a href="../apps/packaging.html">a site the dev tools made</a>.</p>
 </div>
 <div data-tab="Android">
-<p>Scripts run inside <a href="../apps/packaging.html">an app the build tools made</a>.</p>
+<p>Scripts run inside <a href="../apps/packaging.html">an app the dev tools made</a>.</p>
 </div>
 <div data-tab="iOS">
-<p>Scripts run inside <a href="../apps/packaging.html">an app the build tools made</a>.</p>
+<p>Scripts run inside <a href="../apps/packaging.html">an app the dev tools made</a>.</p>
 </div>
 </div>
 
@@ -42,6 +46,8 @@ jebol-3.22.5/bin/jebol</pre>
 
 <pre class="language-rebol">&gt;&gt; 2 + 3 * 4
 == 20</pre>
+
+<p><code>help word</code> prints a word's usage and <code>source word</code> its definition.</p>
 
 <h2 id="scripts">Scripts and folders</h2>
 
