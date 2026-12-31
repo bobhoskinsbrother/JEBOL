@@ -85,6 +85,7 @@ h2 a { text-decoration: none; }
 
 p, ul, ol { margin: 0 0 1rem; }
 li { margin-bottom: .25rem; }
+.strap { margin: -.75rem 0 1.5rem; color: var(--primary); font-size: 1.75rem; line-height: 2.25rem; }
 blockquote { margin: 0 0 1rem; padding: 1rem 1.25rem .25rem; border-radius: .75rem; background: var(--secondary-container); color: var(--on-secondary-container); }
 hr { margin: 2rem 0; border: none; border-top: 1px solid var(--outline-variant); }
 

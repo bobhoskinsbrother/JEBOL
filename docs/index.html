@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEBOL · Apps built with an LLM, on any platform</title>
+<title>JEBOL · Lightning fast loops with your LLM</title>
 <link rel="stylesheet" href="assets/material.css">
 <link rel="stylesheet" href="assets/pages.css">
 </head>
@@ -13,11 +13,13 @@
 
 <h1>JEBOL</h1>
 
-<p><strong>A small language and light tools for building apps with an LLM, on any platform.</strong></p>
+<p class="strap">Lightning fast loops with your LLM</p>
+
+<p>JEBOL is an ecosystem and language (REBOL 3) for building desktop, mobile and web apps, services and scripts with your LLM.</p>
 
 <p>Faster compilers solve the wrong problem. What an LLM needs is quick, correct answers about whether its change worked, from an app that a person can watch.</p>
 
-<p>So with JEBOL you say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it, while you watch the app change. The same scripts run on Linux, macOS, Windows, Android and the web. iOS is experimental.</p>
+<p>So with JEBOL you say what you want. The LLM writes it in a few lines of REBOL, runs it, and tests it, while you watch the app change.</p>
 
 <p>This is a whole app, with its window:</p>
 
@@ -33,12 +35,38 @@ view [
 ]</pre>
 
 <ul>
-<li><strong>Quick to go round.</strong> Nothing is compiled. The LLM saves a file, and the app starts again with the change, in a window, a browser or on a phone. Its tests run in that same app. An error stops the app where it happens, with its values intact, for the LLM to look at.</li>
-<li><strong>Little to write, and little to read.</strong> A program is short, so an LLM can hold all of it at once, and you can read what it wrote.</li>
+<li><strong>Nothing to compile.</strong> The LLM saves a file, and the app starts again with the change, in a window, a browser or on a phone. Its tests run in that same app. An error stops the app where it happens, with its values intact, for the LLM to look at.</li>
+<li><strong>Little to write, and little to read.</strong> REBOL says a lot in a few words, and dates, money and email addresses are values you type as they are. So an LLM can hold a whole program at once, and you can read what it wrote. <a href="#why">Why REBOL</a> shows how.</li>
 <li><strong>Made for an LLM to work with.</strong> It sees the app's windows, clicks and types in them, and looks things up in this guide, which is in the same download, so it has less to guess. You choose what it may do.</li>
 <li><strong>Light.</strong> The language, its library and its windows are one jar of 5 MB. On a desktop it needs Java 25 or later, and nothing else. The dev tools are one more jar.</li>
-<li><strong>One folder of scripts</strong> becomes an app on each platform.</li>
+<li><strong>One ecosystem for all.</strong> The app on a phone, the service it talks to and the script that looks after both are written the same way, and can share modules. One folder of scripts becomes a service, or an app on Linux, macOS, Windows, Android and the web. iOS is experimental.</li>
 </ul>
+
+<h2 id="why">Why REBOL</h2>
+
+<p>This is a booking, two sums on it, and a check that it is one:</p>
+
+<pre class="language-rebol">booking: [guest ada@example.com from 3-Mar-2027 to 7-Mar-2027 rate $85.00]
+
+booking/to - booking/from                     ; == 4
+booking/to - booking/from * booking/rate      ; == $340.00
+parse booking ['guest email! 'from date! 'to date! 'rate money!]   ; == #(true)</pre>
+
+<ul>
+<li><strong>The type is in the value.</strong> <code>7-Mar-2027</code> is a date and <code>$85.00</code> is money because of how they are written. There is no date library to add, no text to convert and no type to declare first. Where a type matters you name it, and a function that asks for a <code>date!</code> refuses a string.</li>
+<li><strong>One notation for everything.</strong> An app in React Native is JavaScript for the logic, JSX for the layout, style objects for the look, TypeScript for the types and JSON for the settings. Here the code, the window, the tests, the data and the app's settings are all blocks of the same values. There is one thing to learn, for you and for the LLM.</li>
+<li><strong>It becomes the language you need.</strong> The layout in <code>view</code> above and the rule in <code>parse</code> are small languages made for one job, which REBOL calls dialects. <a href="language/dialects.html">Writing one of your own</a> takes a few lines.</li>
+</ul>
+
+<p>React Native's advantage is its ecosystem: a library for almost anything, the phone's own controls, and LLMs that have seen a great deal of it. Choose it if your app depends on those. JEBOL's ecosystem has fewer libraries, and is wider: with React Native you make the app, and need something else for the service and the scripts. JEBOL has <a href="extensions/index.html">a dozen extensions</a>, draws its own controls, and gives the LLM this guide and quick answers in place of what it has not seen.</p>
+
+<p>And what is missing is quick to add. This is a whole module, in <code>stay.reb</code>:</p>
+
+<pre class="language-rebol">REBOL [title: "Stay" type: module name: stay exports: [nights]]
+
+nights: func ["How many nights a stay is." from [date!] to [date!]] [to - from]</pre>
+
+<p>A script says <code>import %stay.reb</code> and has the word <code>nights</code>, with its help and its types checked, on every platform. On a desktop, or in a Java program of your own, a word can be written in Java too: <a href="java/writing-an-extension.html">its name, what it takes, and the Java that runs</a>. So any Java library is a few lines away.</p>
 
 <h2 id="start">Getting started</h2>
 
@@ -56,9 +84,9 @@ claude</pre>
 <h2 id="guide">Where to go next</h2>
 
 <ul class="cards">
-<li><a href="debugging/feedback.html"><strong>See how a change is checked</strong>what each answer tells the LLM, and what it does not</a></li>
 <li><a href="apps/starting.html"><strong>Write an app yourself</strong>one command writes an app that runs, for the platforms you name</a></li>
 <li><a href="language/index.html"><strong>Learn the language</strong>a guide for people who already program</a></li>
+<li><a href="debugging/feedback.html"><strong>See how a change is checked</strong>what each answer tells the LLM, and what it does not</a></li>
 <li><a href="start/running.html"><strong>Run a script or a server</strong>the console, scripts and folders</a></li>
 <li><a href="java/embedding.html"><strong>Use it in a Java program</strong>running scripts, with limits on what they can do</a></li>
 <li><a href="extensions/index.html"><strong>Add a database and more</strong>SQLite, Postgres and ten others</a></li>
