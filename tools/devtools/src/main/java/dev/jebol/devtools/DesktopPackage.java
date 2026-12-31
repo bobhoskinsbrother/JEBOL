@@ -44,11 +44,7 @@ public abstract class DesktopPackage implements AppPackage {
         Path resources = work.resolve("resources");
         Path packages = work.resolve("package");
         AppFiles.copy(declaration, platform, input.resolve(CARRIED_FOLDER), Set.of());
-        copyTheAppsIcon(declaration, input);
-        Carried.copy("runtime/desktop/jebol-" + declaration.product().word() + ".jar", input.resolve(MAIN_JAR));
-        for (String extension : declaration.requires()) {
-            Carried.copyFolder("runtime/extensions/" + extension + "/jvm", input);
-        }
+        copyRuntime(declaration, input);
         Path runtime = linkRuntime(declaration, work.resolve("runtime"));
         Placeholders placeholders = placeholdersFor(declaration);
         fillProject(placeholders, resources, input);
@@ -124,16 +120,15 @@ public abstract class DesktopPackage implements AppPackage {
     }
 
     protected List<String> launchProperties(AppDeclaration declaration) {
-        List<String> properties = new ArrayList<>(List.of(
-                "--enable-native-access=ALL-UNNAMED",
-                "-Djebol.packaged=" + declaration.identity(),
-                "-Djebol.carried=$APPDIR/" + CARRIED_FOLDER,
-                "-Djebol.icon=$APPDIR/" + APP_ICON_FILE));
-        declaration.declaredColour().ifPresent(colour -> properties.add("-Djebol.colour=" + colour.tuple()));
-        properties.add("-Djebol.look=" + declaration.look().word());
-        properties.add("-Djebol.files=" + declaration.files().word());
-        properties.add(quotedIfSpaced("-Djebol.entry=" + declaration.entry()));
-        return properties;
+        return LaunchProperties.list(declaration).stream().map(DesktopPackage::quotedIfSpaced).toList();
+    }
+
+    static void copyRuntime(AppDeclaration declaration, Path input) {
+        copyTheAppsIcon(declaration, input);
+        Carried.copy("runtime/desktop/jebol-" + declaration.product().word() + ".jar", input.resolve(MAIN_JAR));
+        for (String extension : declaration.requires()) {
+            Carried.copyFolder("runtime/extensions/" + extension + "/jvm", input);
+        }
     }
 
     private static void copyTheAppsIcon(AppDeclaration declaration, Path input) {

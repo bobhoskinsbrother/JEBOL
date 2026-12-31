@@ -12,7 +12,8 @@ public enum Packaging {
     WINDOWS(PackageWindows::new),
     LINUX_SERVICE(PackageLinuxService::new),
     MACOS_SERVICE(PackageMacService::new),
-    WINDOWS_SERVICE(PackageWindowsService::new);
+    WINDOWS_SERVICE(PackageWindowsService::new),
+    BREW(PackageBrew::new);
 
     private final Function<Workshop, AppPackage> packages;
 
@@ -30,7 +31,7 @@ public enum Packaging {
 
     public Optional<String> explainWhyNotHere() {
         return switch (this) {
-            case WEB -> Optional.empty();
+            case WEB, BREW -> Optional.empty();
             case ANDROID -> PackageAndroid.explainWhyNotHere();
             case IOS -> PackageIos.explainWhyNotHere();
             case LINUX, LINUX_SERVICE -> Workshop.explainWrongMachineFor(Platform.LINUX);

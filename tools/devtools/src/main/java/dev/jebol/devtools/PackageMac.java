@@ -10,7 +10,7 @@ import java.util.Map;
 public class PackageMac extends DesktopPackage {
 
     private static final int LONGEST_MAC_PACKAGE_NAME = 16;
-    private static final String MAC_GESTURES_EXPORTED = "--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED";
+    static final String MAC_GESTURES_EXPORTED = "--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED";
 
     PackageMac(Workshop workshop) {
         super(workshop);

@@ -117,6 +117,9 @@ value AppDeclaration {
     files: own | machine             -- word!, own when absent
     entry: String                    -- file!, inside the app's directory
     icon_foreground: String?         -- file!, a square PNG for Android
+    command: String?                 -- word!, what a package manager installs
+    downloads: String?               -- url!, the folder its downloads are in
+    licence: String?                 -- string!, as SPDX names it: "MIT"
 }
 
 -- One fault in app.reb: the field and what was expected of it.
@@ -221,6 +224,38 @@ rule TheEntryIsAScriptInTheApp {
 
     ensures: FieldFault.created(field: "entry", fault: malformed,
         expected: "a script inside the app's directory")
+}
+
+-- The command is the package's name too, so it is one that APT, Homebrew and
+-- WinGet all take: two or more small letters, digits and single hyphens, with
+-- a letter first and no hyphen last.
+rule TheCommandIsANameEveryPackageManagerTakes {
+    when: a_task_reads(app_reb)
+    requires: has_field(app_reb, "command")
+    requires: not is_a_package_name(command_of(app_reb))
+
+    ensures: FieldFault.created(field: "command", fault: malformed,
+        expected: "two or more small letters, digits and single hyphens, starting with a letter")
+}
+
+-- The downloads are at an https address. `:version` in it stands for the
+-- app's version, so that a release's own folder needs no change to app.reb.
+rule TheDownloadsAreAtAnHttpsAddress {
+    when: a_task_reads(app_reb)
+    requires: has_field(app_reb, "downloads")
+    requires: not is_an_https_address_with_a_host(downloads_of(app_reb))
+
+    ensures: FieldFault.created(field: "downloads", fault: malformed,
+        expected: "an https address, like https://example.com/notes/:version/")
+}
+
+rule ALicenceIsNotEmpty {
+    when: a_task_reads(app_reb)
+    requires: has_field(app_reb, "licence")
+    requires: is_blank(licence_of(app_reb))
+
+    ensures: FieldFault.created(field: "licence", fault: malformed,
+        expected: "a string! that is not empty")
 }
 
 -- Each service in uses carries the sentence the system shows.
@@ -492,6 +527,76 @@ rule TheWindowsPackage {
     requires: made.platform = windows
 
     ensures: the_shortcut_carries(made.declaration.identity)
+}
+
+------------------------------------------------------------
+-- Packages for a package manager
+------------------------------------------------------------
+
+-- An app is given to a package manager only when that is asked for by name, as
+-- it needs what the other packages do not. All that is missing is said at once.
+rule APackageManagerIsAskedForByName {
+    when: the_package_command_runs(app, named)
+    requires: named.count = 0
+
+    ensures: no_package_manager_package_is_made(app)
+}
+
+rule APackageManagersPackageNeedsItsFields {
+    when: a_package_is_asked_for(manager, declaration)
+    requires: lacks_a_field_that(manager, declaration)
+
+    ensures: the_task_fails_naming_every_missing_field(manager, declaration)
+    ensures: nothing_is_made()
+}
+
+-- Homebrew's is an archive of the app and JEBOL, and the formula that installs
+-- it. The formula goes in a tap of the maker's and the archive where app.reb
+-- says the downloads are, and neither is sent anywhere. It is made on any
+-- system, and runs on Homebrew's own Java 25 on macOS and on Linux.
+rule TheHomebrewPackage {
+    when: a_homebrew_package_is_made(declaration, archive, formula)
+
+    ensures: formula.homepage = declaration.website
+    ensures: formula.address = address_under(declaration.downloads, declaration.version, archive)
+    ensures: formula.checksum = sha256(archive)
+    ensures: formula.depends_on = {"openjdk@25"}
+    ensures: formula.installs_the_command(declaration.command)
+    ensures: carries_no_java(archive)
+    ensures: carries_no_secret(archive)
+}
+
+-- The command starts the app wherever it is typed, with the words typed after it.
+rule TheInstalledCommandStartsTheApp {
+    when: an_installed_command_is_typed(command, words)
+
+    ensures: the_app_starts_with(command, words)
+    ensures: the_command_ends_as_the_app_does(command)
+}
+
+-- An app of the machine's files is typed to work on the files of the folder
+-- its user is in, so it is told that folder in system/options/path and SECURE
+-- lets it have it, as with a script given to `jebol`. The folder comes from the
+-- person who typed the command; a launcher's own folder says nothing, so an app
+-- that a launcher starts has its carried folder there. An app of its own files
+-- sees neither.
+rule ATypedCommandHasTheFolderItIsTypedIn {
+    when: an_installed_command_is_typed(command, words)
+    requires: declaration_of(command).files = machine
+
+    ensures: system_options_path(command) = the_folder_it_was_typed_in(command)
+    ensures: secure_allows(command, the_folder_it_was_typed_in(command))
+}
+
+-- What a packaged app prints is its own. It is typed where there may be no
+-- display, over SSH or in a pipe, so it says nothing of the screen it found,
+-- and one that opens no window does its work there. Only opening one is
+-- refused, as on any machine without a display.
+rule APackagedAppSaysNothingOfTheScreen {
+    when: a_packaged_app_starts(app)
+
+    ensures: prints_only_what_the_app_does(app)
+    ensures: runs_whether_or_not_a_display_can_be_reached(app)
 }
 
 -- An app runs on what R3's Core product has, or on that and everything its Bulk

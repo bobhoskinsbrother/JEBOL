@@ -82,6 +82,36 @@ entry:     %main.reb</pre>
 
 <p>A site has files of its own, such as <code>index.html</code> and <code>app.json</code>. An app's file with the same name and place is left out, and the build says so. In an Android or iOS package that is <code>app.json</code> alone.</p>
 
+<h2 id="managers">For a package manager</h2>
+
+<p>An app can also be installed, upgraded and removed as a command, by a package manager. Say in <code>app.reb</code> what the command is called and where people will download it:</p>
+
+<pre class="language-rebol">command:   notes
+downloads: https://example.com/notes/:version/
+website:   https://example.com/notes
+licence:   "MIT"</pre>
+
+<p><code>command</code>: two or more small letters, digits and single hyphens, starting with a letter. <code>downloads</code>: the https address of the folder you put the files in; <code>:version</code> in it stands for the app's version. <code>licence</code>: its <a href="https://spdx.org/licenses/">SPDX</a> name.</p>
+
+<p>The packages are made only when you ask for them by name. The tools write the files, and you publish them.</p>
+
+<div class="tabs">
+<div data-tab="Homebrew">
+<p><code>package --brew</code>, on any system, for macOS and Linux. It needs <code>command</code>, <code>downloads</code> and <code>website</code>, and writes two files to <code>build/jebol/brew/</code>:</p>
+<ul>
+<li><code>downloads/notes-1.2.3.tar.gz</code>, the app. Put it where <code>downloads</code> says.</li>
+<li><code>tap/Formula/notes.rb</code>, the formula. Put it in the <code>Formula</code> folder of <a href="https://docs.brew.sh/Taps">a tap</a>, which is a git repository of yours named <code>homebrew-</code> and a word, such as <code>homebrew-apps</code>.</li>
+</ul>
+<p>People then install it, with your GitHub name in place of <code>you</code>:</p>
+<pre class="language-bash">brew install you/apps/notes</pre>
+<p>Homebrew brings the Java 25 it runs on. For a new version, change <code>version</code>, make the package again and publish both files; <code>brew upgrade</code> then finds it. <code>brew uninstall notes</code> removes the app and leaves the files it wrote.</p>
+</div>
+</div>
+
+<p>A command that works on the files of the folder it is typed in needs <code>files: machine</code>. It starts in its own folder, and <code>system/options/path</code> is the folder it was typed in, which it may read and write:</p>
+
+<pre class="language-rebol">print read/string join system/options/path to-rebol-file system/options/args/1</pre>
+
 <h2 id="service">Services</h2>
 
 <p><code>package --service</code> makes a package that installs the app as a service, started with the machine:</p>
@@ -127,6 +157,7 @@ plugins {
 <tr><td><code>package --linux</code>, <code>--mac</code>, <code>--windows</code></td><td><code>packageDeb</code>, <code>packageMac</code>, <code>packageWindows</code></td></tr>
 <tr><td><code>package --web</code>, <code>--android</code>, <code>--ios</code></td><td><code>packageWeb</code>, <code>packageAndroid</code>, <code>packageIos</code></td></tr>
 <tr><td><code>package --service</code></td><td><code>packageService</code></td></tr>
+<tr><td><code>package --brew</code></td><td><code>packageBrew</code></td></tr>
 <tr><td><code>--release</code></td><td><code>-Pjebol.release=true</code></td></tr>
 </table>
 

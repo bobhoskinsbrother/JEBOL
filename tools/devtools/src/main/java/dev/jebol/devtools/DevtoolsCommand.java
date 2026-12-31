@@ -39,7 +39,7 @@ public final class DevtoolsCommand {
                                                     [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
                                                      [--file name] [--name "one test"] [--results file] [folder]
-                   java -jar jebol-devtools.jar package [platforms] [--service] [--release] [--check] [folder]
+                   java -jar jebol-devtools.jar package [platforms] [--brew] [--service] [--release] [--check] [folder]
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
                    java -jar jebol-devtools.jar manual [page]
@@ -66,6 +66,7 @@ public final class DevtoolsCommand {
 
     private static final String ALL_DESKTOPS = "--desktop";
     private static final String SERVICE = "--service";
+    private static final Map<String, Packaging> PACKAGE_MANAGERS = Map.of("--brew", Packaging.BREW);
     private static final String RELEASE = "--release";
     private static final String CHECK = "--check";
     private static final String TITLE = "--title";
@@ -277,6 +278,7 @@ public final class DevtoolsCommand {
     private void makePackages(List<String> words) {
         Set<String> switches = new LinkedHashSet<>(platformSwitches());
         switches.addAll(List.of(SERVICE, RELEASE, CHECK));
+        switches.addAll(PACKAGE_MANAGERS.keySet());
         CommandWords given = CommandWords.read(words, switches, Set.of());
         Workshop workshop = openWorkshop(given, given.has(RELEASE));
         workshop.readDeclaration();
@@ -293,6 +295,11 @@ public final class DevtoolsCommand {
         if (given.has(ALL_DESKTOPS)) {
             named.add(Packaging.forPlatform(Platform.runningHere()));
         }
+        PACKAGE_MANAGERS.forEach((name, packaging) -> {
+            if (given.has(name)) {
+                named.add(packaging);
+            }
+        });
         if (given.has(SERVICE)) {
             named.add(Packaging.serviceForThisMachine());
         }

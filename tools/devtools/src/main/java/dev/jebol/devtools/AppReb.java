@@ -38,9 +38,11 @@ public final class AppReb {
 
     private static final List<String> FIELDS = List.of("title", "id", "version", "build", "icon", "summary",
             "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "product", "files",
-            "entry", "icon-foreground");
+            "entry", "icon-foreground", "command", "downloads", "licence");
 
     private static final Pattern IDENTITY_PART = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
+    private static final Pattern PACKAGE_NAME = Pattern.compile("(?=..)[a-z][a-z0-9]*(-[a-z0-9]+)*");
+    private static final Pattern HTTPS_ADDRESS = Pattern.compile("https://[^/:]+(:[0-9]+)?(/.*)?");
     private static final int LONGEST_WINDOWS_APP_USER_MODEL_ID = 129;
 
     private static final String A_STRING = "a string!";
@@ -139,9 +141,28 @@ public final class AppReb {
         ReachOfFiles files = wordFromList("files", ReachOfFiles::named, ReachOfFiles.listed()).orElse(ReachOfFiles.OWN);
         String entry = entry();
         Optional<Path> iconForeground = icon("icon-foreground", false);
+        Optional<String> command = textMatching("command", "a word!", WordValue.class, WordValue::spelling, PACKAGE_NAME,
+                "two or more small letters, digits and single hyphens, starting with a letter");
+        Optional<String> downloads = textMatching("downloads", "a url!", UrlValue.class, AnyStringValue::form, HTTPS_ADDRESS,
+                "an https address, like https://example.com/notes/:version/");
+        Optional<String> licence = optionalText("licence");
         return new AppDeclaration(directory, title, identity, version, build, icon, summary, publisher, contact,
                 website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, product, files,
-                entry, iconForeground);
+                entry, iconForeground, command, downloads, licence);
+    }
+
+    private <T extends Value> Optional<String> textMatching(String field, String expected, Class<T> type,
+                                                            Function<T, String> spelling, Pattern allowed, String allowedInWords) {
+        Optional<String> text = optional(field, expected, type).map(spelling);
+        if (text.isPresent() && !allowed.matcher(text.get()).matches()) {
+            faults.add(new FieldFault(field, Fault.MALFORMED, allowedInWords));
+            return Optional.empty();
+        }
+        return text;
+    }
+
+    private Optional<String> optionalText(String field) {
+        return fields.containsKey(field) ? Optional.of(requiredText(field)) : Optional.empty();
     }
 
     private <T extends Value> Optional<T> required(String field, String expected, Class<T> type) {

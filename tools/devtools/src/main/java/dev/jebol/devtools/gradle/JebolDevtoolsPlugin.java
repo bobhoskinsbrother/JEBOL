@@ -50,6 +50,8 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
                 "Make the app's simulator .app, or with jebol.release its signed .ipa, from its ios/ project with Xcode"));
         registerPackage(project, "packageService", Packaging.serviceForThisMachine(),
                 "Make the app's server package with jpackage: an installer that starts the app with the machine");
+        registerPackage(project, "packageBrew", Packaging.BREW,
+                "Make the app's archive and formula for Homebrew, which runs it on its own Java");
         project.getTasks().register("runApp", RunApp.class, task -> {
             describe(task, "Run the app and start it again as its files are saved: in windows, with --web on its own page, "
                     + "with --android on a phone, or with --ios in the simulator");

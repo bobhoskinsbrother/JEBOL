@@ -388,6 +388,61 @@ class AppRebIsReadTest {
     }
 
     @Test
+    @DisplayName("a command, where its downloads are and a licence are read, and are none when absent")
+    void whatAPackageManagerNeedsIsRead() {
+        AppDeclaration declaration = declared(smallestWith("""
+                command:   notes-cli
+                downloads: https://example.com/notes/v:version/
+                licence:   "Apache-2.0"
+                """));
+
+        assertThat(declaration.command()).contains("notes-cli");
+        assertThat(declaration.downloads()).contains("https://example.com/notes/v:version/");
+        assertThat(declaration.licence()).contains("Apache-2.0");
+
+        AppDeclaration withNone = declared(ATestApp.smallestIn(directory));
+        assertThat(withNone.command()).isEmpty();
+        assertThat(withNone.downloads()).isEmpty();
+        assertThat(withNone.licence()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"no", "notes", "n2", "notes-2-go"})
+    @DisplayName("a command is two or more small letters, digits and single hyphens")
+    void aCommandEveryPackageManagerTakes(String name) {
+        assertThat(declared(smallestWith("command: " + name + "\n")).command()).contains(name);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"n", "Notes", "-notes", "notes-", "notes--cli", "my_notes", "notes.cli", "notés"})
+    @DisplayName("a command that a package manager would refuse is malformed")
+    void aCommandAPackageManagerRefuses(String name) {
+        assertThat(refused(smallestWith("command: " + name + "\n"))).extracting(FieldFault::describe).containsExactly(
+                "command: expected two or more small letters, digits and single hyphens, starting with a letter");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"http://example.com/notes/", "ftp://example.com/", "https://", "file:///home/notes/"})
+    @DisplayName("downloads that are not at an https address are malformed")
+    void downloadsAreAtAnHttpsAddress(String address) {
+        assertThat(refused(smallestWith("downloads: " + address + "\n"))).extracting(FieldFault::describe).containsExactly(
+                "downloads: expected an https address, like https://example.com/notes/:version/");
+    }
+
+    @Test
+    @DisplayName("a command or downloads in quotes is the wrong type, and a licence may not be empty")
+    void whatAPackageManagerNeedsIsChecked() {
+        assertThat(refused(smallestWith("""
+                command:   "notes"
+                downloads: "https://example.com/notes/"
+                licence:   ""
+                """))).extracting(FieldFault::field, FieldFault::fault).containsExactly(
+                tuple("command", Fault.WRONG_TYPE),
+                tuple("downloads", Fault.WRONG_TYPE),
+                tuple("licence", Fault.MALFORMED));
+    }
+
+    @Test
     @DisplayName("a website is a url")
     void aWebsiteIsAUrl() {
         assertThat(refused(smallestWith("website: {example.com}\n")))

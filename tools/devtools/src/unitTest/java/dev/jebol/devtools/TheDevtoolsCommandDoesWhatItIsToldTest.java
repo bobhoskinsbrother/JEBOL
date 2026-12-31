@@ -190,6 +190,18 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
     }
 
     @Test
+    @DisplayName("package --brew names every field it needs that app.reb has not, and makes nothing")
+    void homebrewNeedsItsFields() {
+        ATestApp.smallestIn(here);
+
+        assertThat(run("package", "--brew")).isEqualTo(1);
+
+        assertThat(readRefusal()).contains("Homebrew", "command: notes", "downloads: https://",
+                "website: https://");
+        assertThat(here.resolve("build")).doesNotExist();
+    }
+
+    @Test
     @DisplayName("package makes a site in the app's build folder, from the folder it is run in or one that is named")
     void packagesASite() {
         ATestApp.smallestIn(here.resolve("notes"));

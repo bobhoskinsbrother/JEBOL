@@ -27,12 +27,10 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 
 #### Remaining work
 
-1. **Use it by hand.** Try Linux, Windows and the ARM Mac.
-   From the laptop's browser, open the served workbench directly. Check that it
-   connects to that host's service and can switch to another machine. Cancel
-   folder selection, press twice, choose the wrong folder and close partway
-   through. Add a test that repeats each fault and fix it. The goal is done
-   after a full pass finds no faults and the owner agrees.
+1. **Build an app with it.** The owner, 2026-12-31: building one on their own machine
+   finds more than trying each platform by hand, which is no longer asked for. The
+   app is a chat between devices, all in REBOL. Add a test that repeats each fault it
+   finds, and fix it. The goal is done when the owner says so.
 
 #### How to deliver each feature
 
@@ -52,10 +50,10 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
 dev tools both as a jar and as an app to download, for a Mac with an Intel processor,
 a Mac with an ARM one, Ubuntu and Windows.
 
-The order: goal 37, which the owner put before any release, 2026-12-26; the dev tools'
-jar and apps on GitHub; packaging for APT, Homebrew and WinGet in the dev tools, and
-the `jebol` command given out that way; the libraries on Maven Central; then
-Getting started.
+The order, the owner, 2026-12-31: packaging for APT, Homebrew and WinGet in the dev
+tools; the `jebol` command and the dev tools given out that way; the dev tools' jar and
+apps on GitHub; the libraries on Maven Central; then Getting started. Goal 37 goes on
+beside it, and is done before any release.
 
 Each way of giving it out is for somebody else. The owner, 2026-12-31:
 
@@ -138,18 +136,43 @@ downloaded from GitHub before it goes to any system's store.
   | `package --winget` | the manifests that Microsoft's repository takes, and the zip they name |
 
   - **`app.reb` says what the command is called,** as `command: notes`, and where its
-    downloads will be. Plain `package` leaves these three out.
+    downloads will be, as `downloads: https://example.com/notes/:version/`, where
+    `:version` stands for the app's version, as a GitHub release has it in its address.
+    `licence: "MIT"` is the third new field: WinGet's manifest must name one. Plain
+    `package` leaves these three packages out.
   - **The tools write the files and the maker publishes them.** A host, a tap and a
     request to Microsoft each need the maker's own account. `ci release` does that
     for JEBOL's own.
-  - **To find out first:** whether a formula that starts a jar with Homebrew's Java is
-    free of macOS's warning; whether WinGet takes an unsigned program, and one that is not
-    an `.exe`; which Ubuntu releases have a JDK 25; and where APT's `.deb` files are kept, as
-    their address is under the repository's own and a GitHub Pages site is at most 1 GB.
+  - **What was found out,** 2026-12-31:
+    - **Homebrew:** `brew install owner/tap/notes` trusts that one formula; since
+      Homebrew 6 a whole tap that is not its own must be trusted by hand. The formula
+      names `openjdk@25`, as `openjdk` is 27. Whether macOS warns is to be seen on the Mac.
+    - **WinGet:** a script is not allowed as an installer, and every command is given a name
+      ending in `.exe`. So its zip has a real program, which `jpackage` makes on Windows
+      alone. Others' unsigned programs are in the repository.
+    - **Ubuntu:** 22.04, 24.04, 25.10 and 26.04 have `openjdk-25`.
+    - **APT:** the `.deb` files are beside the index, on the same host, and cannot be on
+      GitHub Releases.
+  - **APT's and Homebrew's packages name Java 25 as a dependency** and carry none, so
+    each is a few megabytes, runs on any processor and is made on any system.
+    WinGet's carries its own.
+  - **The steps:** the three fields; `--brew`; `--apt`; `--winget`; the guide's page on
+    packaging; then JEBOL's own command with the three.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager; and beside the dev tools'
     app of another version, as the two share one service. The install command goes in
     Getting started when that channel is live.
+  - **Each try is torn down,** the owner, 2026-12-31: the app is uninstalled, and the
+    machine is left as it was found, also when the try fails or is stopped partway.
+    The next one starts by clearing what a stopped one left. A check after each
+    finds nothing of these:
+
+    | System | What a try adds, and takes away |
+    | --- | --- |
+    | APT | the package, by `apt purge`; its line in `sources.list.d`, its key in `keyrings` and its index in `/var/lib/apt/lists`; the Java it brought, if it was not there before |
+    | Homebrew | the formula, the tap and its trust; the Java it brought, if it was not there before; what was downloaded for it |
+    | WinGet | the package, its folder, its command's link and what it added to `PATH`; the setting that allows a manifest from a folder, put back as it was |
+    | All three | the app's own files, its running service, the web server the try started, and the signing key made for it, which is never one of the maker's |
 - **The download page gives each file's checksum,** signed with JEBOL's key, as the apps
   may not be signed. Agreed, 2026-12-31.
 - **The app says when there is a newer one.** A package manager upgrades the command, and

@@ -27,5 +27,8 @@ public record AppDeclaration(
         Product product,
         ReachOfFiles files,
         String entry,
-        Optional<Path> iconForeground) {
+        Optional<Path> iconForeground,
+        Optional<String> command,
+        Optional<String> downloads,
+        Optional<String> licence) {
 }
