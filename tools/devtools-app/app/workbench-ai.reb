@@ -104,22 +104,26 @@ show-ai-permissions: func [enabled? [logic!] allowed [block!] /local names at] [
     show-ai-setup
 ]
 
-add-ai-work: func [text [string!]] [
+add-ai-work: func [text [string!] /local at] [
+    at: 1 + length? workbench/ai-work
     foreach line split trim/tail copy text newline [append workbench/ai-work detab line]
-    if most-work < length? workbench/ai-work [
-        remove/part workbench/ai-work (length? workbench/ai-work) - most-work
-    ]
-    show-ai-work
+    show-ai-work-from at
 ]
 
-show-ai-work: func [/local box width rows] [
+show-ai-work: does [show-ai-work-from 1]
+
+show-ai-work-from: func [at [integer!] /local box gone] [
     if empty? workbench/ai-work [
+        clear workbench/ai-rows
         show-list 'llm-work ["AI activity will appear here."]
         exit
     ]
     box: first select face-of 'llm-work 'faces
-    width: to integer! box/gob/size/x - 40
-    rows: collect [foreach line workbench/ai-work [keep wrap-words box line width]]
-    show-list 'llm-work rows
-    bring-into-view face-of 'llm-work length? rows
+    wrap-from workbench/ai-rows workbench/ai-work at :wrap-activity to integer! box/gob/size/x - 40
+    gone: drop-oldest workbench/ai-work workbench/ai-rows most-work
+    show-list-in-place/follow/dropped 'llm-work join-rows workbench/ai-rows gone
+]
+
+wrap-activity: func [line [string!] width [integer!]] [
+    wrap-words first select face-of 'llm-work 'faces line width
 ]

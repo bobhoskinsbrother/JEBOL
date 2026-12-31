@@ -186,13 +186,69 @@ show-list: func [name [word!] rows [block!]] [
     set-face/list face-of name reduce ['list rows 'value none]
 ]
 
-choose-row: func [name [word!] row [integer! none!] /local box] [
+scroll-room: func ["Returns how much of a list's rows does not fit in it, in pixels." list [object!] /local box] [
+    box: list/faces/1
+    max 0 box/gob/1/size/y - box/gob/size/y
+]
+
+scroll-to-place: func [list [object!] place [number!] /local room] [
+    room: scroll-room list
+    if room > 0 [
+        set-face list/faces/2 to percent! (max 0 min room place) / room
+        do-style list/faces/1 'on-scroll list/faces/2
+    ]
+]
+
+show-list-in-place: func [
+    "Shows a list's rows where the list is being read."
+    name [word!] rows [block!]
+    /follow "Shows their end if the end was in view."
+    /dropped gone [integer!] "This many rows have been taken from the front."
+    /local list box place row-high at-end?
+] [
+    list: face-of name
+    box: list/faces/1
+    row-high: box/facets/row-size/y
+    place: negate box/gob/1/offset/y
+    at-end?: place + row-high >= scroll-room list
+    show-list name rows
+    scroll-to-place list case [
+        all [follow at-end?] [scroll-room list]
+        dropped [place - (gone * row-high)]
+        true [place]
+    ]
+]
+
+wrap-from: func [
+    "Breaks a log's lines into rows from one line on, and keeps the rows of the lines before it."
+    rows [block!] lines [block!] at [integer!] wrap [any-function!] width [integer!]
+] [
+    clear skip rows at - 1
+    foreach line skip lines at - 1 [append/only rows wrap line width]
+]
+
+drop-oldest: func [
+    "Keeps the newest lines of a log, and returns how many rows went with the others."
+    lines [block!] rows [block!] most [integer!] /local excess gone
+] [
+    excess: (length? lines) - most
+    if excess <= 0 [return 0]
+    gone: 0
+    foreach parts copy/part rows excess [gone: gone + length? parts]
+    remove/part lines excess
+    remove/part rows excess
+    gone
+]
+
+join-rows: func [rows [block!]] [collect [foreach parts rows [keep parts]]]
+
+choose-row: func [name [word!] row [integer! none!] /in-place /local box] [
     set-face face-of name row
     box: first select face-of name 'faces
     if row [
         append box/state/selected row
         do-style box 'on-update none
-        bring-into-view face-of name row
+        unless in-place [bring-into-view face-of name row]
     ]
 ]
 

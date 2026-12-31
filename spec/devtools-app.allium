@@ -456,6 +456,15 @@ rule TheWorkbenchOffersChangesWhenThereAreChangedFiles {
     ensures: the_changes_view_lists_only_files_reported_for_the_open_app(workbench, files)
     ensures: the_changes_view_shows_when_the_session_began(workbench)
     ensures: an_empty_session_returns_the_workbench_to_source_if_changes_were_showing(workbench)
+    ensures: the_changed_files_and_the_change_being_read_stay_where_they_are_scrolled_to(workbench)
+}
+
+rule TheWorkbenchAddsToALogWithoutMovingItsReader {
+    when: LogLineReceived(workbench, log, line)
+
+    ensures: a_log_read_at_its_end_shows_the_new_line(workbench, log, line)
+    ensures: a_log_scrolled_up_stays_at_the_line_being_read(workbench, log)
+    ensures: only_the_new_line_is_broken_into_rows(workbench, log, line)
 }
 
 rule TheChangesLinkOpensReadOnlyDifferences {
@@ -1551,6 +1560,7 @@ surface TheWindow {
         PackageCheckRequested(workbench)
         PackageCheckAnswered(workbench, request)
         SessionFilesReceived(workbench, files)
+        LogLineReceived(workbench, log, line)
         ChangesLinkChosen(workbench)
         AppPausedInTheService(workbench)
         AppLeftItsPause(workbench)

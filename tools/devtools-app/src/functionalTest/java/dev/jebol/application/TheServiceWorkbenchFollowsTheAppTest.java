@@ -554,6 +554,121 @@ class TheServiceWorkbenchFollowsTheAppTest {
                 """)).isEqualTo("[[#(true) #(true) #(true)] [#(true) #(true) #(true)] #(true)]");
     }
 
+    private static final String SCROLLING = """
+            scroll-to: func [name place [percent!] /local list] [
+                list: face-of name
+                set-face list/faces/2 place
+                do-style list/faces/1 'on-scroll list/faces/2
+            ]
+            top-of: func [name /local list] [
+                list: face-of name
+                pick texts name 1 + to integer! round negate list/faces/1/gob/1/offset/y / list/faces/1/facets/row-size/y
+            ]
+            place-of: func [name /local list] [
+                list: face-of name
+                get-face list/faces/2
+            ]
+            act: func [number] [
+                receive-message reduce ['action-performed 'by "Claude" 'description join "action " number]
+            ]
+            """;
+
+    @Test
+    @DisplayName("the AI activity stays where it is being read, and follows what is new only from its end")
+    void keepsThePlaceInTheActivity() {
+        assertThat(app.answerTo(OPEN_NOTES + SCROLLING + """
+                show-workbench-page 'ai
+                repeat number 200 [act number]
+                at-end: place-of 'llm-work
+                scroll-to 'llm-work 40%
+                reading: top-of 'llm-work
+                repeat number 5 [act 200 + number]
+                still-reading: top-of 'llm-work
+                scroll-to 'llm-work 100%
+                act 206
+                reduce [at-end reading = still-reading place-of 'llm-work last texts 'llm-work]
+                """)).isEqualTo("""
+                [100% #(true) 100% "Claude: action 206"]""");
+    }
+
+    @Test
+    @DisplayName("the AI activity stays where it is being read when its oldest lines are dropped")
+    void keepsThePlaceWhenOldActivityIsDropped() {
+        assertThat(app.answerTo(OPEN_NOTES + SCROLLING + """
+                show-workbench-page 'ai
+                repeat number most-work [act number]
+                scroll-to 'llm-work 40%
+                reading: top-of 'llm-work
+                repeat number 5 [act most-work + number]
+                reduce [
+                    reading = top-of 'llm-work
+                    most-work = length? texts 'llm-work
+                    first texts 'llm-work
+                ]
+                """)).isEqualTo("""
+                [#(true) #(true) "Claude: action 6"]""");
+    }
+
+    @Test
+    @DisplayName("one more action measures its own words alone, however much activity there is already")
+    void measuresOnlyTheNewActivity() {
+        assertThat(app.answerTo(OPEN_NOTES + SCROLLING + """
+                show-workbench-page 'ai
+                repeat number 100 [act number]
+                measured: 0
+                measure: :text-width
+                text-width: func [face text] [measured: measured + 1 measure face text]
+                act 101
+                measured
+                """)).isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("the app's output stays where it is being read, and follows what is new only from its end")
+    void keepsThePlaceInTheOutput() {
+        assertThat(app.answerTo(OPEN_NOTES + SCROLLING + """
+                show-workbench-page 'code
+                receive-message [app-state running place window]
+                repeat number 200 [receive-message reduce ['app-output-printed ajoin ["line " number newline]]]
+                at-end: place-of 'output
+                scroll-to 'output 40%
+                reading: top-of 'output
+                repeat number 5 [receive-message reduce ['app-output-printed ajoin ["more " number newline]]]
+                reduce [at-end reading = top-of 'output]
+                """)).isEqualTo("[100% #(true)]");
+    }
+
+    @Test
+    @DisplayName("a save keeps the place in the changed files and in the change being read, which stays there until the new one comes")
+    void keepsThePlaceInAChange() {
+        assertThat(app.answerTo(OPEN_NOTES + SCROLLING + """
+                changed: collect [repeat number 60 [
+                    keep/only reduce [to file! ajoin ["file-" number ".reb"] 'modified 'added 1 'removed 1]
+                ]]
+                lines: collect [repeat number 300 [keep reduce ['added join "line " number]]]
+                answer-change: does [
+                    receive-message reduce [
+                        first last requests 'succeeded
+                        compose/deep/only [[%file-1.reb [[old-line 1 new-line 1 lines (lines)]]]]
+                    ]
+                ]
+                receive-message reduce ['changed-files 'since 29-Dec-2026/9:15 changed]
+                press 'view-changes
+                answer-change
+                scroll-to 'changed-paths 40%
+                scroll-to 'change-lines 40%
+                reading: reduce [top-of 'changed-paths top-of 'change-lines]
+                receive-message reduce ['changed-files 'since 29-Dec-2026/9:15 changed]
+                while-asking: reduce [top-of 'changed-paths top-of 'change-lines]
+                answer-change
+                reduce [
+                    reading = while-asking
+                    reading = reduce [top-of 'changed-paths top-of 'change-lines]
+                    length? requests
+                ]
+                """)).isEqualTo("[#(true) #(true) 2]");
+    }
+
     @Test
     @DisplayName("the value of evaluated code is shown when the code printed nothing")
     void showsAValueWithoutOutput() {

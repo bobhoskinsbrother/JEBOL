@@ -1,12 +1,15 @@
 Rebol [title: "The changes since the session began, read-only"]
 
-show-changed-files: func [files [block!] /since began [date!] /local current rows clock added removed] [
+show-changed-files: func [files [block!] /since began [date!] /local current rows clock added removed titles] [
     workbench/changed: files
     show-only 'activity-card either empty? files [[activity-title llm-work]] [[activity-title view-changes llm-work]]
-    name-tabs 'code-view either empty? files [["Files"]] [
+    titles: either empty? files [["Files"]] [
         reduce ["Files" ajoin ["Changes (" length? files ")"]]
     ]
-    lay-out-again
+    unless equal? titles get-facet face-of 'code-view 'texts [
+        name-tabs 'code-view titles
+        lay-out-again
+    ]
     if empty? files [
         if workbench/change-file [show-code-files]
         exit
@@ -23,7 +26,7 @@ show-changed-files: func [files [block!] /since began [date!] /local current row
             keep either row/3 [ajoin [row/1 "  +" row/4 " -" row/6]] [form row/1]
         ]
     ]
-    show-list 'changed-paths rows
+    show-list-in-place 'changed-paths rows
     if workbench/change-file [show-change any [current first files]]
 ]
 
@@ -36,8 +39,11 @@ show-changes: does [
 
 show-change: closure [row [block! none!] /local path request] [
     unless row [exit]
-    path: workbench/change-file: row/1
-    choose-row 'changed-paths index? find/only workbench/changed row
+    path: row/1
+    either path = workbench/change-file [
+        choose-row/in-place 'changed-paths index? find/only workbench/changed row
+    ] [choose-row 'changed-paths index? find/only workbench/changed row]
+    workbench/change-file: path
     name-shown-file
     unless row/3 [
         workbench/change-request: none
@@ -45,11 +51,11 @@ show-change: closure [row [block! none!] /local path request] [
         exit
     ]
     request: workbench/change-request: workbench/request-number + 1
-    show-change-text "Loading the file's changes..."
+    unless path = workbench/change-shown [show-change-text "Loading the file's changes..."]
     unless send-request/then reduce ['get-changes path] func [answer] [
         if request = workbench/change-request [
             either empty? answer/1 [show-change-text "This file has no changes."] [
-                show-list 'change-lines colour-change answer/1/1/2
+                show-change-lines path colour-change answer/1/1/2
             ]
         ]
     ] [
@@ -57,7 +63,15 @@ show-change: closure [row [block! none!] /local path request] [
     ]
 ]
 
-show-change-text: func [text [string!]] [show-list 'change-lines reduce [text]]
+show-change-text: func [text [string!]] [
+    workbench/change-shown: none
+    show-list 'change-lines reduce [text]
+]
+
+show-change-lines: func [path [file!] rows [block!]] [
+    either path = workbench/change-shown [show-list-in-place 'change-lines rows] [show-list 'change-lines rows]
+    workbench/change-shown: path
+]
 
 colour-change: func [
     "The changed lines as rows for a code-list: those added as strings are coloured, those removed as marks are."

@@ -86,6 +86,7 @@ name-shown-file: func [/local name] [
 
 show-code-files: does [
     workbench/change-file: none
+    workbench/change-shown: none
     workbench/change-request: none
     show-code-view 1
 ]

@@ -43,6 +43,7 @@ workbench: make object! [
     paused: none
     packaging?: false
     printed: copy [""]
+    output-rows: copy []
     files: copy []
     files-changed?: false
     looked-at: now/precise
@@ -63,9 +64,11 @@ workbench: make object! [
     ai-enabled?: false
     ai-abilities: copy []
     ai-work: copy []
+    ai-rows: copy []
     changed: copy []
     changed-since: none
     change-file: none
+    change-shown: none
     change-request: none
     package-check-request: none
     package-files: copy []
@@ -161,23 +164,22 @@ wrap-words: func [
     ]
 ]
 
-say: func ["Prints a text at the end of the output." text [string!] /local lines] [
+say: func ["Prints a text at the end of the output." text [string!] /local lines at] [
     if empty? text [exit]
     text: strip-escapes copy text
     lines: split text #"^/"
+    at: length? workbench/printed
     append last workbench/printed detab first lines
     foreach line next lines [append workbench/printed detab copy line]
-    if most-lines < length? workbench/printed [
-        remove/part workbench/printed (length? workbench/printed) - most-lines
-    ]
-    show-output
+    show-output-from at
 ]
 
-show-output: func [/local width rows] [
-    width: columns-of 'output
-    rows: collect [foreach line workbench/printed [keep wrap-line line width]]
-    show-list 'output rows
-    bring-into-view face-of 'output length? rows
+show-output: does [show-output-from 1]
+
+show-output-from: func [at [integer!] /local gone] [
+    wrap-from workbench/output-rows workbench/printed at :wrap-line columns-of 'output
+    gone: drop-oldest workbench/printed workbench/output-rows most-lines
+    show-list-in-place/follow/dropped 'output join-rows workbench/output-rows gone
 ]
 
 say-line: func [text [string!]] [
