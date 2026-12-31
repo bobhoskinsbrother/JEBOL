@@ -7,7 +7,7 @@ import java.util.concurrent.TimeoutException;
 
 record EndOfProcess(ProcessHandle process, CompletableFuture<ProcessHandle> end) {
 
-    private static final int SECONDS_TO_END = 10;
+    static final int SECONDS_TO_END = 10;
 
     static EndOfProcess watch(ProcessHandle process) {
         return new EndOfProcess(process, process.onExit());

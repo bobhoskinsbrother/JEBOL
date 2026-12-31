@@ -142,6 +142,34 @@ class HttpdWithstandsAHostileClientTest {
         return parts.length < 2 ? answer : parts[1];
     }
 
+    private String finishWritingToClosedPeer() {
+        return run("""
+                close peer
+                problem: try [
+                    foreach type [wrote read] [
+                        peer/awake make event! compose [type: (to lit-word! type) port: peer]
+                    ]
+                    none
+                ]
+                either error? problem [form problem] ['ignored]""");
+    }
+
+    @Test
+    @DisplayName("a client that leaves before the rest of its page is written does not end the server")
+    void outlivesAClientThatLeaves() {
+        serve("""
+                 actor: [
+                    on-header: func [ctx] [
+                        foreach each server/state [if same? ctx each/extra [peer: each]]
+                    ]
+                ]""");
+        ask(ASK_FOR_PAGE);
+        run("peer/extra/out/content: {the rest}");
+
+        assertThat(finishWritingToClosedPeer()).isEqualTo("ignored");
+        assertStillServes();
+    }
+
     private void assertStillServes() {
         assertThat(ask(ASK_FOR_PAGE)).startsWith("HTTP/1.1 200").endsWith(PAGE);
     }
@@ -393,6 +421,7 @@ class HttpdWithstandsAHostileClientTest {
                      actor: [
                         on-header: func [ctx][actor/ws-handshake ctx]
                         on-read-websocket: func [ctx final? opcode][
+                            foreach each server/state [if same? ctx each/extra [peer: each]]
                             ctx/out/content: join "heard " to string! ctx/inp/content
                         ]
                     ]""");
@@ -426,6 +455,18 @@ class HttpdWithstandsAHostileClientTest {
         void answersAMaskedFrame() {
             serveWebsocket("");
 
+            assertThat(new String(exchange((byte) TEXT_FRAME, (byte) (MASKED | 2), (byte) 0, (byte) 0, (byte) 0,
+                    (byte) 0, (byte) 'h', (byte) 'i'), StandardCharsets.ISO_8859_1)).endsWith("heard hi");
+        }
+
+        @Test
+        @DisplayName("whose client leaves before it is told that its message was written does not end the server")
+        void outlivesAClientThatLeaves() {
+            serveWebsocket("");
+            exchange((byte) TEXT_FRAME, (byte) (MASKED | 2), (byte) 0, (byte) 0, (byte) 0,
+                    (byte) 0, (byte) 'h', (byte) 'i');
+
+            assertThat(finishWritingToClosedPeer()).isEqualTo("ignored");
             assertThat(new String(exchange((byte) TEXT_FRAME, (byte) (MASKED | 2), (byte) 0, (byte) 0, (byte) 0,
                     (byte) 0, (byte) 'h', (byte) 'i'), StandardCharsets.ISO_8859_1)).endsWith("heard hi");
         }

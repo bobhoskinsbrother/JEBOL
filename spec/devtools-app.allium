@@ -1364,6 +1364,7 @@ rule ChangingTheServiceClearsThePreviousMachinesState {
     ensures: the_previous_socket_is_closed_and_its_late_replies_are_ignored()
     ensures: the_old_app_files_and_pending_requests_are_cleared_before_showing_the_new_machine(address)
     ensures: disconnecting_the_browser_leaves_running_apps_with_their_service()
+    ensures: a_client_that_leaves_while_it_is_written_to_does_not_end_the_service()
 }
 
 rule ASuccessfulBrowserConnectionIsRemembered {

@@ -68,6 +68,20 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
         }
     }
 
+    public String describeService() {
+        Path data = testHome(scratch).resolve("dev.jebol.devtools");
+        return "the service's log: " + readIfThere(data.resolve("service.log"))
+                + "\nits connection file is " + (Files.exists(data.resolve("service/connection.reb")) ? "there" : "gone");
+    }
+
+    private static String readIfThere(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException unread) {
+            return unread.toString();
+        }
+    }
+
     public AnLlmsProgram llm() {
         return llm;
     }

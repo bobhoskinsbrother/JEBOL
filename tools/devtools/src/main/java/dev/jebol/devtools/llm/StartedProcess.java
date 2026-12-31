@@ -8,7 +8,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Stream;
 
 record StartedProcess(Process process) implements AutoCloseable {
 
@@ -39,9 +38,21 @@ record StartedProcess(Process process) implements AutoCloseable {
 
     @Override
     public void close() {
-        List<EndOfProcess> ends = Stream.concat(Stream.of(process.toHandle()), process.descendants())
-                .map(EndOfProcess::watch).toList();
-        ends.forEach(EndOfProcess::request);
-        ends.forEach(EndOfProcess::await);
+        List<EndOfProcess> endsOfDescendants = process.descendants().map(EndOfProcess::watch).toList();
+        process.destroy();
+        endsOfDescendants.forEach(EndOfProcess::request);
+        awaitOwnEnd();
+        endsOfDescendants.forEach(EndOfProcess::await);
+    }
+
+    private void awaitOwnEnd() {
+        try {
+            if (process.waitFor(EndOfProcess.SECONDS_TO_END, TimeUnit.SECONDS)) {
+                return;
+            }
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
+        process.destroyForcibly().onExit().join();
     }
 }

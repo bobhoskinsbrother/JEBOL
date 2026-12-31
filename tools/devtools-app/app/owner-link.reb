@@ -10,12 +10,14 @@ owner-link: make object! [
     hex: charset "0123456789abcdefABCDEF"
 
     local-address: func [/local kept number key] [
+        if error? kept: try [transcode read join own-folder %service/connection.reb] [
+            return join "Cannot read the dev tools' service connection file. " form kept
+        ]
         unless all [
-            kept: attempt [transcode read join own-folder %service/connection.reb]
             parse kept ['port set number integer! 'owner set key string! 'llm string!]
             number > 0 number <= 65535
             parse key [64 hex]
-        ] [return "Cannot read the dev tools' service connection file."]
+        ] [return "The dev tools' service connection file is not valid."]
         to url! ajoin ["ws://127.0.0.1:" number "/" key]
     ]
 

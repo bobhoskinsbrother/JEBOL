@@ -779,6 +779,8 @@ sys/make-scheme [
 
 			log-more ["Awake:^[[1m" ctx/remote "^[[22m" event/type]
 
+			unless any [event/type = 'close open? port] [return port]
+
 			switch event/type [
 				READ [
 					log-more ["bytes:^[[1m" length? port/data]
@@ -934,6 +936,8 @@ sys/make-scheme [
 		ctx: port/extra
 
 		log-more ["Awake Websocket:^[[1m" ctx/remote "^[[22m" event/type]
+
+		unless any [event/type = 'close open? port] [return port]
 
 		ctx/timeout: now + 0:0:30
 

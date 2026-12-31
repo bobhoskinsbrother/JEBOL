@@ -246,7 +246,7 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
 
     private int debugPort() throws IOException, InterruptedException {
         String port = app.ask("get-debug-port", ".");
-        assertThat(port).matches("[0-9]+");
+        assertThat(port).as(app::describeService).matches("[0-9]+");
         return Integer.parseInt(port);
     }
 }

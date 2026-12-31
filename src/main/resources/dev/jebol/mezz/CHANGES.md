@@ -253,6 +253,9 @@ differs from Rebol's:
   - **A websocket** is refused to another site's page, and closed on a frame that
     is unmasked or too long. A frame that has only partly arrived is waited for,
     and a reply of 126 bytes has the right length, which it did not.
+  - **A client that leaves while the server writes to it** no longer ends the
+    server. The write's WROTE event can arrive after the connection was closed,
+    and the server then read from the closed port.
   - **A page that sets `ctx/done?`** ends SERVE-HTTP however late its request
     came: the server's CLOSE goes through the system port, so WAIT sees it, where
     calling the awake function left SERVE-HTTP waiting on a closed port.
