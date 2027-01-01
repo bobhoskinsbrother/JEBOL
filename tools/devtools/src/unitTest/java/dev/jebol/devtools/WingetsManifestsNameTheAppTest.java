@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,7 +24,8 @@ class WingetsManifestsNameTheAppTest {
         ATestApp app = ATestApp.completeIn(directory).withAppReb(appReb);
         AppReb.Reading read = AppReb.read(app.directory());
         assertThat(read).isInstanceOf(AppReb.Declared.class);
-        return new WingetManifests(((AppReb.Declared) read).declaration(), ADDRESS, CHECKSUM, UPGRADE_CODE, "x64");
+        return new WingetManifests(((AppReb.Declared) read).declaration(), ADDRESS, CHECKSUM, UPGRADE_CODE, "x64",
+                List.of());
     }
 
     private WingetManifests manifests() {
@@ -46,6 +48,23 @@ class WingetsManifestsNameTheAppTest {
     void namesThePackage() {
         assertThat(manifests().identifier()).isEqualTo("ExampleLtd.Notes");
         assertThat(manifests().folder()).isEqualTo("manifests/e/ExampleLtd/Notes/1.2.3");
+    }
+
+    @Test
+    @DisplayName("a package that needs others names them for WinGet to install first, and one that needs none says nothing of them")
+    void namesWhatItNeeds() {
+        WingetManifests alone = manifests();
+        WingetManifests needing = new WingetManifests(alone.declaration(), ADDRESS, CHECKSUM, UPGRADE_CODE, "x64",
+                List.of("Example.One", "Example.Two"));
+
+        assertThat(needing.installer()).contains("""
+                Dependencies:
+                  PackageDependencies:
+                  - PackageIdentifier: "Example.One"
+                  - PackageIdentifier: "Example.Two"
+                Installers:
+                """);
+        assertThat(alone.installer()).doesNotContain("Dependencies");
     }
 
     @ParameterizedTest(name = "{0} by {1} is {2}")

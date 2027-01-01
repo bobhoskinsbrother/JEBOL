@@ -523,6 +523,56 @@ because on a page or a phone a start is most of the time a test takes.</p>
 alone, which lists no words for JEBOL and waits for a click in IntelliJ. Neither can
 start an app, look up a word or say what a save did.</p>
 
+<h2 id="decision-113">113. A command is given out by APT, Homebrew and WinGet, and JEBOL's own is one</h2>
+
+<p>The owner, 2026-12-31: the dev tools package an app for the three package managers,
+and then package <code>jebol</code> itself with the same code. So JEBOL is the first user of what it
+gives everybody else. What <code>jebol</code> holds and is called is in <code>tools/jebol-command/app.reb</code>,
+and the code only JEBOL's release needs is in a source set of its own that the jar leaves
+out. The rules are in <code>spec/packaging.allium</code>.</p>
+
+<p><strong>The manager brings the Java, where it can.</strong> An app's package for APT or Homebrew
+names Java 25 as a dependency and carries none. <code>jebol</code> needs a whole JDK, since the dev
+tools cut down a Java and package apps with it, and names one for all three. The formula
+says <code>openjdk@25</code>, because <code>openjdk</code> is a later one. Ubuntu 22.04, 24.04, 25.10 and 26.04
+have <code>openjdk-25</code>.</p>
+
+<p><strong>APT's repository is always at one address.</strong> APT looks for an upgrade where it found
+the last version, and takes each <code>.deb</code> from beside the index. So they cannot be on GitHub
+Releases, whose address has the version in it, and <code>app.reb</code> has a <code>repository</code> field
+beside <code>downloads</code>.</p>
+
+<p><strong>WinGet gets an installer, not a zip.</strong> A zip runs nothing as it is removed: its folder
+stayed on <code>PATH</code>, and so did what an app that notifies had registered with Windows. The
+owner, 2027-01-01, chose an <code>.msi</code>, whose removal undoes both. It installs for one user, who
+needs no administrator, and leaves <code>PATH</code> as it is through an upgrade.</p>
+
+<p><strong>On Windows <code>jebol.exe</code> is a few kilobytes of C#.</strong> WinGet takes no script, and
+<code>jpackage</code>'s own program starts only a Java beside it. Every Windows has the .NET
+Framework and its compiler, so the program is compiled as the package is made and needs
+nothing installed. <code>jpackage</code> makes the image, its program is replaced, and the image
+becomes the installer without a Java. What the program has to get right:</p>
+
+<ul>
+<li><strong>Which Java.</strong> Temurin writes its folder in the registry by version, so the newest 25 is
+used even where <code>JAVA_HOME</code> names a 21. With none there, a <code>JAVA_HOME</code> of version 25 does.</li>
+<li><strong>The words.</strong> They go on as they were typed, never taken apart and put together again,
+which is where quotes and a closing backslash are lost.</li>
+<li><strong>The end.</strong> <code>Ctrl+C</code> is left to Java. The two are in a job that Windows ends with its last
+holder, so an editor that ends <code>jebol.exe</code> leaves no Java running. What Java started is not
+in the job.</li>
+</ul>
+
+<p><strong>Windows compares all four numbers here.</strong> Windows Installer is documented to compare
+three numbers of a version, and JEBOL's differ in the fourth. Tried: 3.22.5.9 replaces
+3.22.5.8 with <code>jpackage</code>'s installer, and a test holds it.</p>
+
+<p><strong>What cannot be tried before it is published:</strong> <code>winget install</code> itself. WinGet marks a
+download from a folder of manifests as untrusted, and it then waited until the trial was
+stopped, with Windows' SmartScreen running, which most likely was asking a question. WinGet's
+source gives a package from Microsoft's repository trust without one. So the installer is tried with
+Windows' own <code>msiexec</code>, and WinGet lists it and removes it.</p>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

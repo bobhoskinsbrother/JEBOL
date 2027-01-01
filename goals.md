@@ -148,33 +148,12 @@ downloaded from GitHub before it goes to any system's store.
   - **The tools write the files and the maker publishes them.** A host, a tap and a
     request to Microsoft each need the maker's own account. `ci release` does that
     for JEBOL's own.
-  - **What was found out,** 2026-12-31:
-    - **Homebrew:** `brew install owner/tap/notes` trusts that one formula; since
-      Homebrew 6 a whole tap that is not its own must be trusted by hand. The formula
-      names `openjdk@25`, as `openjdk` is 27. Whether macOS warns is to be seen on the Mac.
-    - **WinGet:** a script is not allowed as an installer, and every command is given a name
-      ending in `.exe`. So its zip has a real program, which `jpackage` makes on Windows
-      alone. Others' unsigned programs are in the repository. The program cannot be started
-      through the link WinGet makes, as it finds its files beside itself, so its folder goes
-      on `PATH`, and WinGet leaves it there when it uninstalls. WinGet runs nothing as it
-      uninstalls, so a command registers with Windows only if it notifies.
-    - **WinGet gets an installer, not a zip:** the owner, 2027-01-01. An `.msi` has what
-      the zip lacks, a step that runs after it is uninstalled. It takes the folder off
-      `PATH` and ends what the command registered with Windows, so `package --winget`
-      names one for anybody's command. It is to be tried that WinGet runs the step, also
-      on an upgrade, where `PATH` has to stay.
-    - **Ubuntu:** 22.04, 24.04, 25.10 and 26.04 have `openjdk-25`.
-    - **APT:** the `.deb` files are beside the index, on the same host, and cannot be on
-      GitHub Releases. Their address cannot have `:version` in it, as APT looks for an
-      upgrade where it found the last version, so `app.reb` has a fourth new field,
-      `repository: https://example.com/apt/`.
-  - **APT's and Homebrew's packages name Java 25 as a dependency** and carry none, so
-    each is a few megabytes, runs on any processor and is made on any system.
-    WinGet's carries its own, but for JEBOL's `jebol`: a small `jebol.exe` of its own
-    that finds the Java, and `EclipseAdoptium.Temurin.25.JDK` named as a dependency for
-    WinGet to install. Agreed, 2027-01-01.
-  - **The steps:** the three fields; `--brew`; `--apt`; `--winget`; the guide's page on
-    packaging; then JEBOL's own command with the three.
+  - **Done,** and decision 113 says how: `package --apt`, `--brew` and `--winget` for
+    anybody's app, and JEBOL's own command with `packageJebolForApt`, `packageJebolForBrew`
+    and `packageJebolForWinget`. What is left of it: Homebrew on a Mac, and whether macOS
+    warns; what each manager's trial did by hand becomes a test; `ci release` makes the
+    packages and publishes them; and `winget install` from Microsoft's repository, which can
+    be tried only once it is there.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager; and beside the dev tools'
     app of another version, as the two share one service. The install command goes in

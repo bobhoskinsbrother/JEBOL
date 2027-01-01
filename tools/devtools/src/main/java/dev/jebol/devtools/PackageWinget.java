@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-final class PackageWinget extends PackageWindows {
+class PackageWinget extends PackageWindows {
 
     private static final String COMMAND_CONDITION = "templates/windows-command/" + CONDITION;
     private static final String USERS_PROGRAMS = "Programs\\";
@@ -49,6 +49,10 @@ final class PackageWinget extends PackageWindows {
     @Override
     protected void fillProject(Placeholders placeholders, Path resources, Path input) {
         super.fillProject(placeholders, resources, input);
+        fillCommandCondition(placeholders, resources);
+    }
+
+    protected static void fillCommandCondition(Placeholders placeholders, Path resources) {
         replaceCondition(COMMAND_CONDITION, resources, placeholders);
     }
 
@@ -67,10 +71,14 @@ final class PackageWinget extends PackageWindows {
         return List.of(joined(List.of(
                 "--type", "msi",
                 "--icon", resources.resolve(declaration.title() + ".ico").toString(),
-                "--win-console",
+                "--win-console"), installerArguments(declaration)));
+    }
+
+    protected static List<String> installerArguments(AppDeclaration declaration) {
+        return joined(List.of(
                 "--win-per-user-install",
                 "--install-dir", installFolder(declaration),
-                "--win-upgrade-uuid", commandUpgradeCode(declaration)), aboutUrl(declaration)));
+                "--win-upgrade-uuid", commandUpgradeCode(declaration)), aboutUrl(declaration));
     }
 
     @Override
@@ -83,13 +91,17 @@ final class PackageWinget extends PackageWindows {
         try {
             Files.move(packages.resolve(named + ".msi"), installer);
             WingetManifests manifests = new WingetManifests(declaration, address, Checksum.sha256(installer),
-                    commandUpgradeCode(declaration), architecture);
+                    commandUpgradeCode(declaration), architecture, neededPackages());
             manifests.writeUnder(packages);
         } catch (IOException unwritten) {
             throw new UncheckedIOException(unwritten);
         }
         workshop.tell("the installer is to be put at " + address);
         workshop.tell("the manifests are for a pull request to github.com/microsoft/winget-pkgs");
+    }
+
+    protected List<String> neededPackages() {
+        return List.of();
     }
 
     static String architectureOf(String javas) {

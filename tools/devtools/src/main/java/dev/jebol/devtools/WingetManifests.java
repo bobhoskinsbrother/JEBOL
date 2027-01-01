@@ -3,10 +3,12 @@ package dev.jebol.devtools;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 record WingetManifests(AppDeclaration declaration, String address, String checksum, String upgradeCode,
-                       String architecture) {
+                       String architecture, List<String> needed) {
 
     private static final int LONGEST_PART = 32;
     private static final int LONGEST_SUMMARY = 256;
@@ -45,13 +47,18 @@ record WingetManifests(AppDeclaration declaration, String address, String checks
                 - DisplayName: %s
                   Publisher: %s
                   UpgradeCode: %s
-                Installers:
+                %sInstallers:
                 - Architecture: %s
                   InstallerUrl: %s
                   InstallerSha256: %s
                 """.formatted(quote(command()), quote(command()), quote(declaration.publisher()),
-                quote("{" + upgradeCode.toUpperCase(Locale.ROOT) + "}"), architecture, quote(address),
+                quote("{" + upgradeCode.toUpperCase(Locale.ROOT) + "}"), dependencies(), architecture, quote(address),
                 checksum.toUpperCase(Locale.ROOT)) + end("installer");
+    }
+
+    private String dependencies() {
+        return needed.isEmpty() ? "" : needed.stream().map(each -> "  - PackageIdentifier: " + quote(each) + "\n")
+                .collect(Collectors.joining("", "Dependencies:\n  PackageDependencies:\n", ""));
     }
 
     String locale() {

@@ -334,7 +334,7 @@ fun packagesJebolFor(manager: String) =
             tools.layout.buildDirectory.dir("jebol-packages").get().asFile.path)
     }
 
-listOf("brew", "apt").forEach(::packagesJebolFor)
+listOf("brew", "apt", "winget").forEach(::packagesJebolFor)
 
 tasks.withType<Test>().configureEach {
     systemProperty("jebol.gradleClient", tools.file("gradle/wrapper/gradle-wrapper.jar").path)

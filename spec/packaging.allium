@@ -683,7 +683,7 @@ rule ATypedCommandRegistersOnlyToNotify {
     ensures: registers_nothing_with_windows(command)
 }
 
--- JEBOL's own command is made by the same two as anybody's, and holds JEBOL, the
+-- JEBOL's own command is made by the same three as anybody's, and holds JEBOL, the
 -- dev tools and R3's extensions in place of an app. It needs a whole JDK, as the
 -- dev tools package apps with one, and it is no app, so nothing is in a menu.
 rule TheJebolCommandIsPackagedAsAnAppIs {
@@ -695,6 +695,49 @@ rule TheJebolCommandIsPackagedAsAnAppIs {
     ensures: needs_a_whole_jdk(package, config.java_version)
     ensures: carries_no_java(package)
     ensures: is_in_no_menu(package)
+}
+
+-- APT and Homebrew start it with a shell script and WinGet takes no script, so
+-- there it is a small program of its own, and the installer that holds it is as
+-- any command's is. WinGet installs the JDK that its manifest names.
+rule TheJebolCommandForWingetNeedsAJdk {
+    when: jebols_winget_package_is_made(installer, manifests)
+
+    ensures: manifests.depends_on = {temurins_jdk(config.java_version)}
+    ensures: carries_no_java(installer)
+    ensures: has_a_program_that_starts_java(installer, "jebol")
+}
+
+-- A computer can have several Javas, and JAVA_HOME can name one that is too old
+-- or a later one. Temurin writes where it is installed in Windows' registry, by
+-- version, so that one is used whatever JAVA_HOME says. With none there, a
+-- JAVA_HOME of the right version does.
+rule TheProgramStartsTheJavaJebolNeeds {
+    when: jebols_program_is_started(program, words)
+
+    ensures: java_of(program) = newest_temurin(config.java_version) or java_home_of(config.java_version)
+    ensures: the_words_are_given_as_they_were_typed(program, words)
+    ensures: reads_and_prints_where_java_does(program)
+    ensures: the_command_ends_as_the_app_does(program)
+}
+
+rule WithoutThatJavaTheProgramSaysHowToGetIt {
+    when: jebols_program_is_started(program, words)
+    requires: not has_java(config.java_version)
+
+    ensures: prints_to_the_error_stream(the_winget_command_that_installs(temurins_jdk(config.java_version)))
+    ensures: status(program) = 1
+}
+
+-- Windows starts Java as a second process. Ctrl+C is Java's to act on, and the
+-- program waits for it. When something else ends the program, as an editor ends
+-- a server it started, Java ends too and is not left running. What Java itself
+-- started is not ended with it, as on the other systems.
+rule TheProgramAndItsJavaEndTogether {
+    when: jebols_program_is_ended(program)
+
+    ensures: java_has_ended(program)
+    ensures: what_java_started_goes_on(program)
 }
 
 -- The command starts the app wherever it is typed, with the words typed after it.

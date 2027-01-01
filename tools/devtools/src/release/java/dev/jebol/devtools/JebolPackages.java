@@ -28,6 +28,7 @@ public final class JebolPackages {
         switch (manager) {
             case "brew" -> new PackageBrew(workshop).make(jebol);
             case "apt" -> new PackageApt(workshop).make(jebol);
+            case "winget" -> new JebolForWinget(workshop).make(jebol);
             default -> throw new PackagingRefused("no package manager is called " + manager);
         }
     }
