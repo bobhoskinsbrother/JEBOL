@@ -912,6 +912,27 @@ rule AScriptAddedOrTakenAwayIsSeenInTheList {
 
 -- An editor's breakpoints are its own to keep, and the run holds them over a
 -- save, so an app that starts again stops where it did.
+-- The service looks at the files of an app that has a window, an LLM or a run, and
+-- leaves the others. An app that is opened again is looked at first, so what
+-- changed meanwhile is known.
+rule OnlyAppsInUseAreWatched {
+    when: FilesAreDue(workbench, instant)
+
+    ensures: only_apps_with_a_client_or_a_run_are_looked_at(workbench)
+    ensures: an_app_opened_again_is_looked_at_before_its_files_are_listed(workbench)
+}
+
+-- A big folder is not worth a busy processor. After each look the service rests
+-- twenty five times as long as the look took, and never less than half a second.
+-- Scripts have looks of their own between those at every file, so a saved
+-- script is seen soon however many other files there are.
+rule WatchingLeavesTheProcessorFree {
+    when: FilesAreDue(workbench, instant)
+
+    ensures: each_look_is_followed_by_a_rest_in_proportion(workbench)
+    ensures: scripts_are_looked_at_between_the_looks_at_every_file(workbench)
+}
+
 rule ASaveKeepsTheBreakpoints {
     when: FileSaved(workbench, path)
 
@@ -1657,6 +1678,7 @@ surface TheWindow {
         BreakpointsCleared(workbench, path, line)
         ErrorFilterChosen(workbench, filter)
         FileSaved(workbench, path)
+        FilesAreDue(workbench, instant)
         ScriptsChanged(workbench)
         RunnerAnnouncesItsDebugger(workbench, folder, port)
         RunnerDisconnected(workbench, folder)

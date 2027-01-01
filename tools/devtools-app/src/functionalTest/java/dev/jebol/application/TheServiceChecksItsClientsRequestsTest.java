@@ -1869,6 +1869,76 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    private void recordLooks() {
+        app.answerTo("""
+                looks: copy []
+                time-of-day: 2030-01-01/12:00:00
+                cost-of-scripts: 0:00:00.01
+                cost-of-all: 0:00:00.4
+                service/clock: does [time-of-day]
+                scan-folder: :app-files/scan
+                app-files/scan: func [folder /record entries] [
+                    append looks reduce [last split-path folder either record ['all] ['scripts]]
+                    time-of-day: time-of-day + either record [cost-of-all] [cost-of-scripts]
+                    either record [scan-folder/record folder entries] [scan-folder folder]
+                ]
+                looks-within: func [length [time!] /local ending] [
+                    clear looks
+                    ending: time-of-day + length
+                    while [time-of-day < ending] [
+                        service/look-at-files time-of-day
+                        time-of-day: time-of-day + 0:00:00.05
+                    ]
+                    copy looks
+                ]
+                count: func [kind seen /local total] [
+                    total: 0
+                    foreach [folder each] seen [if each = kind [total: total + 1]]
+                    total
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("only an app with a client or a run is watched, and one opened again has the files written meanwhile")
+    void watchesAppsInUse() {
+        recordCommands();
+        recordLooks();
+        assertTrue("""
+                submit llm-client [5 leave-app]
+                watched: looks-within 0:00:02
+                submit owner-client [6 leave-app]
+                left: looks-within 0:00:02
+                write %apps/notes/later.reb "three"
+                clear owner-inbox
+                open-notes owner-client
+                listed: find mold owner-inbox "%later.reb"
+                submit owner-client [10 run-app timeout 0]
+                submit owner-client [11 leave-app]
+                running: looks-within 0:00:02
+                all [not empty? watched empty? left listed not empty? running]
+                """);
+    }
+
+    @Test
+    @DisplayName("looking at a folder rests the processor for twenty five times as long, and a script is seen between the looks at every file")
+    void restsBetweenLooks() {
+        recordCommands();
+        recordLooks();
+        assertTrue("""
+                submit llm-client [5 leave-app]
+                big: looks-within 0:01:00
+                cost-of-all: 0:00:00.001
+                looks-within 0:00:20
+                small: looks-within 0:00:10
+                all [
+                    5 <= count 'all big  6 >= count 'all big
+                    80 < count 'scripts big
+                    15 < count 'all small
+                ]
+                """);
+    }
+
     @Test
     @DisplayName("an app that had begun when the service joined it is running, and one that has not is still starting")
     void joinsAnAppThatHadBegun() {

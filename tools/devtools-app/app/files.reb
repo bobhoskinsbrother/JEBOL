@@ -10,13 +10,19 @@ app-files: make object! [
         none
     ]
 
-    resolve-file: func [folder path /local real] [
+    resolve-file: func [folder path] [
         all [
             not empty? path
             not find/match path %/
             not find path #"\"
             not find path #":"
             not find split to string! path "/" ".."
+            real-file-within folder path
+        ]
+    ]
+
+    real-file-within: func [folder path /local real] [
+        all [
             real: attempt [to-real-file folder/:path]
             find/match/case real folder
             real
@@ -76,19 +82,22 @@ app-files: make object! [
 
     scan: func [folder /record entries /local walk files] [
         files: copy []
-        walk: func [under /local path real details] [
+        walk: func [under /local path real details script?] [
             foreach name sort any [attempt [read folder/:under] copy []] [
                 path: join under name
-                if all [dir? name find left-out name] [continue]
-                unless real: resolve-file folder path [continue]
                 either dir? name [
-                    if strict-equal? dirize real folder/:path [walk path]
+                    if all [
+                        not find left-out name
+                        real: resolve-file folder path
+                        strict-equal? dirize real folder/:path
+                    ] [walk path]
                 ] [
-                    if details: attempt [query real [date size]] [
-                        either find [%.reb %.r3 %.r] suffix? name [
-                            append files reduce [path details]
-                        ] [if record [append entries reduce [path details]]]
-                    ]
+                    script?: find [%.reb %.r3 %.r] suffix? name
+                    if all [
+                        any [script? record]
+                        real: either script? [resolve-file folder path] [real-file-within folder path]
+                        details: attempt [query real [date size]]
+                    ] [append either script? [files] [entries] reduce [path details]]
                 ]
             ]
         ]
@@ -120,6 +129,8 @@ app-files: make object! [
             access: none
             other-files: copy []
             saved: none
+            scripts-due: none
+            others-due: none
             problems: copy []
             problems-run: none
             waits?: false

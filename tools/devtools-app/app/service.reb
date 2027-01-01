@@ -120,6 +120,7 @@ service: make object! [
         result: app-files/update-history app/folder true
         if string? result [return result]
         llm-access/refresh app
+        if all [app/session not in-use? app] [watch-app app]
         joining?: not same? client/current-app app
         if joining? [
             leave-current client
@@ -145,42 +146,73 @@ service: make object! [
         true
     ]
 
-    watch-files: func [/local before after changed listed declared others] [
+    shortest-rest: 0:00:00.5
+    rest-per-look: 25
+
+    clock: does [now/precise]
+
+    rest-after: func [began [date!] ended [date!]] [
+        ended + max shortest-rest rest-per-look * difference ended began
+    ]
+
+    in-use?: func [app] [
+        foreach client clients [if same? app client/current-app [return true]]
+        foreach job commands/active [if same? app job/app [return true]]
+        false
+    ]
+
+    look-at-files: func ["Looks at the files that are due, and rests in proportion to what it took" instant [date!] /local began] [
         foreach app app-files/opened [
-            llm-access/refresh app
-            before: app/files
-            others: copy []
-            after: app-files/scan/record app/folder others
-            if strict-equal? before after [
-                unless strict-equal? app/other-files others [
-                    app/other-files: others
-                    sessions/report app
+            if all [in-use? app any [none? app/scripts-due instant >= app/scripts-due]] [
+                began: clock
+                either any [none? app/others-due instant >= app/others-due] [
+                    watch-app app
+                    app/others-due: rest-after began clock
+                    app/scripts-due: clock + shortest-rest
+                ] [
+                    watch-app/scripts app
+                    app/scripts-due: rest-after began clock
                 ]
-                continue
             ]
-            app/other-files: others
-            listed: app-files/scripts app
-            app/files: after
-            app/saved: now/precise
-            changed: collect [
-                foreach [file details] after [
-                    unless equal? details select/case/skip before file 2 [keep file]
-                ]
-                foreach [file details] before [unless find/case/skip after file 2 [keep file]]
-            ]
-            if find changed %app.reb [
-                if declared: app-files/declaration app/folder [
-                    app-files/read-declaration app declared
-                    notify-clients app app-files/current-app app
-                ]
-                notify-clients none app-files/recent-apps
-            ]
-            unless strict-equal? listed app-files/scripts app [
-                notify-clients app app-files/scripts app
-            ]
-            foreach file changed [notify-clients app reduce ['file-saved file]]
-            sessions/report app
         ]
+    ]
+
+    watch-files: does [foreach app app-files/opened [watch-app app]]
+
+    watch-app: func [app /scripts /local before after changed listed declared others] [
+        llm-access/refresh app
+        before: app/files
+        others: either scripts [app/other-files] [copy []]
+        after: either scripts [app-files/scan app/folder] [app-files/scan/record app/folder others]
+        if strict-equal? before after [
+            unless strict-equal? app/other-files others [
+                app/other-files: others
+                sessions/report app
+            ]
+            exit
+        ]
+        app/other-files: others
+        listed: app-files/scripts app
+        app/files: after
+        app/saved: now/precise
+        changed: collect [
+            foreach [file details] after [
+                unless equal? details select/case/skip before file 2 [keep file]
+            ]
+            foreach [file details] before [unless find/case/skip after file 2 [keep file]]
+        ]
+        if find changed %app.reb [
+            if declared: app-files/declaration app/folder [
+                app-files/read-declaration app declared
+                notify-clients app app-files/current-app app
+            ]
+            notify-clients none app-files/recent-apps
+        ]
+        unless strict-equal? listed app-files/scripts app [
+            notify-clients app app-files/scripts app
+        ]
+        foreach file changed [notify-clients app reduce ['file-saved file]]
+        sessions/report app
     ]
 
     find-debug-port: func [path [file!] /local app] [

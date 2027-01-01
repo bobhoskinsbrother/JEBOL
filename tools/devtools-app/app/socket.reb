@@ -14,7 +14,6 @@ service-socket: make object! [
     ]
     peers: copy []
     limit: 1048576
-    watched: none
     private-folder: none
 
     new-key: func [/local bytes] [
@@ -103,7 +102,6 @@ service-socket: make object! [
     listen: func [owner viewer] [
         owner-path: join "/" owner
         viewer-path: join "/" viewer
-        watched: now/precise
         server: serve-http/no-wait [
             port: 0
             listen: 127.0.0.1
@@ -227,10 +225,7 @@ service-socket: make object! [
         wait-for-clients
         unless service/stopped? [
             commands/poll
-            if 0:00:00.5 < difference now/precise watched [
-                service/watch-files
-                watched: now/precise
-            ]
+            service/look-at-files now/precise
             service/check-idle now/precise
         ]
         foreach peer peers [

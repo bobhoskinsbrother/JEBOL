@@ -33,8 +33,6 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    finds, and fix it. The goal is done when the owner says so.
 
    Found and not yet fixed:
-   - **The dev tools' window in a browser uses a third of a processor** while nobody
-     touches it: 33 minutes of work in 103, measured 2027-01-01.
    - **`set-facet` given false leaves the facet as it was,** so an app cannot turn
      `tab-stop` off while it runs. `extend` skips a false value, and `get-facet` goes on to
      the style's value when the face's is false.
