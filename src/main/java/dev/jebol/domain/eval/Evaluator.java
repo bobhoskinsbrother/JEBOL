@@ -179,9 +179,9 @@ public final class Evaluator {
         }
     }
 
-    public void holdWaitIfWatched(boolean isEndless) {
+    public void holdWaitIfWatched(boolean isAtRest) {
         if (watch != null) {
-            watch.whileWaiting(isEndless);
+            watch.whileWaiting(isAtRest);
         }
     }
 

@@ -126,6 +126,8 @@ public class WaitNative extends PortWakingNative {
     private Value waitForFirstToWakeWithin(List<Value> waitedOn, Optional<Long> milliseconds, boolean isOnlyThese,
                                            Evaluator evaluator) {
         boolean untilWoken = milliseconds.isEmpty() && namesPort(waitedOn);
+        boolean isAtRest = untilWoken
+                || !isOnlyThese && !evaluator.isHandlingEvent() && waitsForUser(milliseconds.orElse(0L), evaluator);
         long left = milliseconds.map(asked -> Math.max(0, asked)).orElse(0L);
         while (true) {
             evaluator.deliverWhatWasPosted();
@@ -140,7 +142,7 @@ public class WaitNative extends PortWakingNative {
             long longest = pollMilliseconds(evaluator);
             long slice = untilWoken ? longest : Math.min(longest, left);
             long started = System.nanoTime();
-            if ((!untilWoken && left <= 0) || !sleepWithoutBeingInterrupted(slice, untilWoken, evaluator)) {
+            if ((!untilWoken && left <= 0) || !sleepWithoutBeingInterrupted(slice, isAtRest, evaluator)) {
                 return NoneValue.none();
             }
             left -= countTimePassedIn(slice, started, evaluator);
@@ -291,6 +293,7 @@ public class WaitNative extends PortWakingNative {
     private Value waitOnScreenFor(PortValue port, List<Value> otherPorts, long milliseconds, Evaluator evaluator) {
         List<Value> waitedOn = joinPorts(port, otherPorts);
         long deadline = System.nanoTime() + milliseconds * NANOSECONDS_IN_MILLISECOND;
+        boolean isAtRest = waitsForUser(milliseconds, evaluator);
         while (true) {
             if (doesQueuedEventWake(port, evaluator)) {
                 return port;
@@ -301,10 +304,14 @@ public class WaitNative extends PortWakingNative {
             long remainingNanoseconds = deadline - System.nanoTime();
             if (remainingNanoseconds <= 0
                     || !sleepWithoutBeingInterrupted(Math.min(SCREEN_POLL_MILLISECONDS,
-                            Math.ceilDiv(remainingNanoseconds, NANOSECONDS_IN_MILLISECOND)), false, evaluator)) {
+                            Math.ceilDiv(remainingNanoseconds, NANOSECONDS_IN_MILLISECOND)), isAtRest, evaluator)) {
                 return NoneValue.none();
             }
         }
+    }
+
+    private boolean waitsForUser(long milliseconds, Evaluator evaluator) {
+        return milliseconds >= MILLISECONDS_IN_SECOND && doesScreenStillHaveSomethingToSay(evaluator);
     }
 
     private boolean isThereSomethingStillToHear(Evaluator evaluator) {
@@ -380,11 +387,11 @@ public class WaitNative extends PortWakingNative {
         };
     }
 
-    private boolean sleepWithoutBeingInterrupted(long milliseconds, boolean isEndless, Evaluator evaluator) {
+    private boolean sleepWithoutBeingInterrupted(long milliseconds, boolean isAtRest, Evaluator evaluator) {
         long remaining = milliseconds;
         while (remaining > 0) {
             evaluator.stopIfRunHasBeenStopped();
-            evaluator.holdWaitIfWatched(isEndless);
+            evaluator.holdWaitIfWatched(isAtRest);
             if (!letHostPassTime(evaluator, Math.min(PAUSE_SLICE_MILLISECONDS, remaining))) {
                 return false;
             }

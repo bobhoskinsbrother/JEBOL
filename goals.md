@@ -36,13 +36,8 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    - **`set-facet` given false leaves the facet as it was,** so an app cannot turn
      `tab-stop` off while it runs. `extend` skips a false value, and `get-facet` goes on to
      the style's value when the face's is false.
-   - **The debugger's tools cannot work with an app whose script ends in a loop that
-     waits,** `forever [wait 0:00:01 ...]`: a test is not taken and a breakpoint does not stop
-     it. With `do-events` as the last line they do.
    - **`test --web` says only that the time ran out when the page dies,** and gives no
      result for the tests that had already passed. It says that the page died, and why.
-   - **Tests do not start on a page while the script is in a long `wait`,** such as
-     `wait 0:5:00` as its last line. In a window they do, as far as WhatsUp's session saw.
    - **`open --screen=web` ends with status 1 when its browser goes away,** with "no browser
      is attached to this screen" at `show`. It waits for a browser to come back.
    - **The debugger's calls leave out an action that is in a `wait`** while another one

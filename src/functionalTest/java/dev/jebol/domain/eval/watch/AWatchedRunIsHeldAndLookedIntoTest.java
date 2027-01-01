@@ -19,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -894,6 +895,24 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         runMain("REBOL []\n" + waiting);
 
         assertThat(watcher.waited).containsExactly(false, false, false);
+    }
+
+    @ParameterizedTest(name = "{1}, with {0} windows")
+    @CsvSource({
+            "1, wait 1,                    true",
+            "1, wait 0:05:00,              true",
+            "1, wait 0.99,                 false",
+            "1, wait/only 1,               false",
+            "1, rest: does [wait 2] rest,  true",
+            "0, wait 1,                    false"})
+    @DisplayName("a script with a window open that waits for a second or longer waits for its user, so it is at rest at once")
+    void isAtRestInALongWaitWithAWindow(int windows, String waiting, boolean isAtRest) {
+        watcher.holdWhileWaiting(run -> interpreter.escape());
+
+        runMain("REBOL []\nsystem/view/screen-gob: make gob! []\nloop " + windows
+                + " [append system/view/screen-gob make gob! [size: 10x10]]\n" + waiting);
+
+        assertThat(watcher.waited).containsExactly(isAtRest);
     }
 
     private static final String A_SLOW_SCHEME = """

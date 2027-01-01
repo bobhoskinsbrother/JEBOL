@@ -404,10 +404,11 @@ rule WhoJoinsLearnsWhichRunHasBegun {
 -- follows runs is told of that, so it knows when to look: once in a run, and once
 -- more each time the app has been stopped and goes on. An app whose own loop waits for
 -- a time has done so too, once it comes back to the same wait, and not where a port's
--- action such as READ does the waiting.
+-- action such as READ does the waiting. So has one with a window open that waits for a
+-- second or longer, as the wait serves the window meanwhile.
 rule AnEditorThatFollowsRunsIsToldWhenTheAppWaits {
     when: ScriptWaits(run, is_endless)
-    requires: is_endless or (has_waited_here_before(run) and not is_in_a_ports_action(run))
+    requires: is_endless or serves_an_open_window_for_a_second_or_longer(run) or (has_waited_here_before(run) and not is_in_a_ports_action(run))
     requires: not has_been_told_waiting_since_it_last_went_on(run)
 
     ensures: for session in Sessions where session.follows_runs:

@@ -48,9 +48,9 @@ final class RunWatch {
         }
     }
 
-    void whileWaiting(boolean isEndless) {
+    void whileWaiting(boolean isAtRest) {
         watcher.listen();
-        if (!isHeld && watcher.stopsWhileWaiting(isEndless || isBackAtOwnWait())) {
+        if (!isHeld && watcher.stopsWhileWaiting(isAtRest || isBackAtOwnWait())) {
             hold(Optional.empty());
         }
     }
