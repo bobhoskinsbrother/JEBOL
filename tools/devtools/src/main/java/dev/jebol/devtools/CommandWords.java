@@ -28,7 +28,7 @@ record CommandWords(Set<String> switches, Map<String, String> values, Optional<S
             } else if (valuesKnown.contains(name)) {
                 throw new PackagingRefused(name + " needs a value after it");
             } else if (word.startsWith("--")) {
-                throw new PackagingRefused("there is no " + word + " here\n" + DevtoolsCommand.USAGE);
+                throw new MisusedCommand("there is no " + word + " here");
             } else if (folder.isPresent()) {
                 throw new PackagingRefused("one folder at a time, and " + folder.get() + " and " + word
                         + " are two; put quotes round a name with spaces");

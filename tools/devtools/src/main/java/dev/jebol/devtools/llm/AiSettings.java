@@ -18,7 +18,7 @@ public record AiSettings(boolean isOn, Set<Ability> allowed) {
     private static final String ON = "on";
     private static final String ALLOWED = "allowed";
     private static final String WHERE_IT_IS_TURNED_ON =
-            ". A person turns it on in the dev tools' window, or with jebol-devtools.jar ai --on";
+            ". A person turns it on in the dev tools' window, or with the dev tools' command ai --on";
     private static final AiSettings NOT_CHOSEN = new AiSettings(true, EnumSet.allOf(Ability.class));
 
     public static AiSettings readFrom(Path app) {

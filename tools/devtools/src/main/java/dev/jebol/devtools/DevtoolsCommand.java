@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 
 public final class DevtoolsCommand {
 
-    static final String USAGE = """
+    private static final String USAGE = """
             usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
                    java -jar jebol-devtools.jar open [--screen=window | --screen=web] [--port number] [folder]
                    java -jar jebol-devtools.jar start-service
@@ -69,6 +69,8 @@ public final class DevtoolsCommand {
                          or WinGet installs
               folder     the app's, or the one this is run in""";
 
+    private static final Set<String> COMMANDS = Set.of("new", "open", "start-service", "request", "run", "test", "package",
+            "ai", "mcp", "manual", "describe-dialect", "describe-match", "compare-word", "version", "help");
     private static final String ALL_DESKTOPS = "--desktop";
     private static final String SERVICE = "--service";
     private static final Map<String, Packaging> PACKAGE_MANAGERS = Map.of("--brew", Packaging.BREW,
@@ -104,18 +106,29 @@ public final class DevtoolsCommand {
     private final Path here;
     private final PrintStream out;
     private final PrintStream err;
+    private final StartedAs startedAs;
 
     DevtoolsCommand(Path here, PrintStream out, PrintStream err) {
+        this(here, out, err, StartedAs.jar(findJava(), findThisJar()));
+    }
+
+    private DevtoolsCommand(Path here, PrintStream out, PrintStream err, StartedAs startedAs) {
         this.here = here;
         this.out = out;
         this.err = err;
+        this.startedAs = startedAs;
     }
 
     public static void main(String[] arguments) {
+        runThenExit(List.of(arguments), StartedAs.jar(findJava(), findThisJar()));
+    }
+
+    static void runThenExit(List<String> arguments, StartedAs startedAs) {
         System.setProperty("java.awt.headless", "true");
         int status = REFUSED;
         try {
-            status = new DevtoolsCommand(Path.of("").toAbsolutePath(), System.out, System.err).run(List.of(arguments));
+            status = new DevtoolsCommand(Path.of("").toAbsolutePath(), System.out, System.err, startedAs)
+                    .run(arguments);
         } catch (RuntimeException | Error unexpected) {
             unexpected.printStackTrace();
         }
@@ -124,6 +137,16 @@ public final class DevtoolsCommand {
             writeStatus(Path.of(asked), status);
         }
         System.exit(status);
+    }
+
+    static boolean hasCommand(String word) {
+        return COMMANDS.contains(word) || TerminalRequest.hasRequest(word);
+    }
+
+    static String describeUsage(String typed) {
+        String narrower = " ".repeat(StartedAs.DEVTOOLS_JAR.length() - typed.length());
+        return USAGE.lines().map(line -> line.strip().startsWith("[") ? line.substring(narrower.length()) : line)
+                .collect(Collectors.joining("\n")).replace(StartedAs.DEVTOOLS_JAR, typed);
     }
 
     private static void writeStatus(Path file, int status) {
@@ -156,12 +179,12 @@ public final class DevtoolsCommand {
             switch (command) {
                 case "new" -> writeNewApp(words);
                 case "open" -> openWorkbench(words);
-                case "start-service" -> Workbench.startService(findJava(), findThisJar());
+                case "start-service" -> Workbench.startService(findJava(), startedAs.jar());
                 case "request" -> {
                     if (words.isEmpty()) {
                         throw new PackagingRefused("give the service request after request");
                     }
-                    return TerminalRequest.run(findJava(), findThisJar(), here, words.getFirst(),
+                    return TerminalRequest.run(findJava(), startedAs.jar(), here, words.getFirst(),
                             words.subList(1, words.size()), out);
                 }
                 case "run" -> runApp(words);
@@ -183,12 +206,15 @@ public final class DevtoolsCommand {
                 }
                 case "version", "--version" -> out.println("JEBOL " + release() + ", a port of Rebol "
                         + DevtoolsCommand.class.getPackage().getSpecificationVersion());
-                case "--help", "-h", "help" -> out.println(USAGE);
+                case "--help", "-h", "help" -> out.println(describeUsage(startedAs.inUsage()));
                 default -> {
-                    return TerminalRequest.run(findJava(), findThisJar(), here, command, words, out);
+                    return TerminalRequest.run(findJava(), startedAs.jar(), here, command, words, out);
                 }
             }
             return 0;
+        } catch (MisusedCommand misused) {
+            err.println(misused.describeWith(describeUsage(startedAs.inUsage())));
+            return REFUSED;
         } catch (PackagingRefused | ToolFailed refused) {
             err.println(refused.getMessage());
             return REFUSED;
@@ -197,7 +223,7 @@ public final class DevtoolsCommand {
 
     private void openWorkbench(List<String> words) {
         CommandWords given = CommandWords.read(words, Set.of(), Set.of(SCREEN, PORT));
-        Workbench.open(findJava(), findThisJar(), given.folder().map(here::resolve)
+        Workbench.open(findJava(), startedAs.jar(), given.folder().map(here::resolve)
                         .or(() -> Files.isRegularFile(here.resolve("app.reb")) ? Optional.of(here) : Optional.empty()),
                 given.valueOf(SCREEN), given.valueOf(PORT), out);
     }
@@ -205,7 +231,7 @@ public final class DevtoolsCommand {
     private void writeNewApp(List<String> words) {
         CommandWords given = CommandWords.read(words, platformSwitches(), Set.of(TITLE, IDENTITY));
         Path folder = here.resolve(given.folder().orElseThrow(() -> new PackagingRefused(
-                "name the folder to write the app in: java -jar jebol-devtools.jar new my-app")));
+                "name the folder to write the app in: " + startedAs.inUsage() + " new my-app")));
         Set<Platform> named = EnumSet.noneOf(Platform.class);
         PLATFORMS.forEach((name, platform) -> {
             if (given.has(name) || given.has(ALL_DESKTOPS) && DESKTOPS.contains(platform)) {
@@ -215,7 +241,7 @@ public final class DevtoolsCommand {
         NewApp app = NewApp.in(folder, given.valueOf(TITLE), given.valueOf(IDENTITY),
                 named.isEmpty() ? EnumSet.allOf(Platform.class) : named);
         app.write();
-        out.print(app.describeNextSteps(describeThisCommand()));
+        out.print(app.describeNextSteps(startedAs.typed()));
     }
 
     private void runApp(List<String> words) {
@@ -234,7 +260,7 @@ public final class DevtoolsCommand {
             Packaging.forPlatform(place).in(workshop).make();
         }
         new AppRun(workshop, where).runUntilStopped(pagePort,
-                Boolean.getBoolean(SERVICE_MANAGED) || where.debugPort().isEmpty() ? null : findThisJar());
+                Boolean.getBoolean(SERVICE_MANAGED) || where.debugPort().isEmpty() ? null : startedAs.jar());
     }
 
     private boolean testApp(List<String> words) {
@@ -248,7 +274,7 @@ public final class DevtoolsCommand {
         Optional<Duration> within = given.valueOf(WITHIN).map(DevtoolsCommand::readSeconds);
         Path app = findAppNamed(given);
         try {
-            List<String> testRunner = List.of(findJava(), "-D" + SERVICE_MANAGED + "=true", "-jar", findThisJar().toString());
+            List<String> testRunner = List.of(findJava(), "-D" + SERVICE_MANAGED + "=true", "-jar", startedAs.jar().toString());
             return new TestedApp(app, places.stream().findFirst(), given.valueOf(DEVICE), testRunner, out::println)
                     .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME), within,
                             given.valueOf(RESULTS).map(here::resolve));
@@ -273,7 +299,7 @@ public final class DevtoolsCommand {
         if (given.has(ON)) {
             new AiSettings(true, given.valueOf(ONLY_ABILITIES).map(DevtoolsCommand::readAbilities)
                     .orElseGet(() -> EnumSet.allOf(Ability.class))).writeTo(app);
-            ConnectingFile.in(app).explainWhyNotWritten(startThisJar()).ifPresent(err::println);
+            ConnectingFile.in(app).explainWhyNotWritten(startedAs.programForLlm()).ifPresent(err::println);
         } else if (given.has(OFF)) {
             AiSettings.turnedOffFor(app).writeTo(app);
         }
@@ -415,17 +441,12 @@ public final class DevtoolsCommand {
         return Path.of(System.getProperty("java.home"), "bin", "java").toString();
     }
 
-    private static List<String> startThisJar() {
-        return List.of(findJava(), "-jar", findThisJar().toString());
+    private List<String> startThisJar() {
+        return List.of(findJava(), "-jar", startedAs.jar().toString());
     }
 
     private static Path findThisJar() {
         String started = System.getProperty("java.class.path", "");
         return Path.of(started.endsWith(".jar") ? started : "jebol-devtools.jar").toAbsolutePath().normalize();
-    }
-
-    private static String describeThisCommand() {
-        Path jar = findThisJar();
-        return "java -jar " + (jar.toString().contains(" ") ? '"' + jar.toString() + '"' : jar);
     }
 }

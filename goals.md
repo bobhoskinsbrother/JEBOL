@@ -101,6 +101,11 @@ downloaded from GitHub before it goes to any system's store.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar alone so far.
+- **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
+  `apps/starting.html` and `debugging/llm.html` link to `jebol-devtools.jar` in GitHub's
+  latest release, and there is no release, so each answers 404. The first release puts
+  the jar there, and `ci release` then asks for the address those pages give, and fails
+  if it does not get the jar whose checksum it published.
 - **GitHub downloads.** The GitHub release includes these builds.
 
   | Download | For | Built on |

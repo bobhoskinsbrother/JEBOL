@@ -23,9 +23,13 @@ final class TerminalRequest {
     private TerminalRequest() {
     }
 
+    static boolean hasRequest(String name) {
+        return RequestNames.carried.contains(name);
+    }
+
     static int run(String java, Path tools, Path here, String request, List<String> words, PrintStream out) {
-        if (!RequestNames.carried.contains(request)) {
-            throw new PackagingRefused(DevtoolsCommand.USAGE);
+        if (!hasRequest(request)) {
+            throw new MisusedCommand("");
         }
         List<String> arguments = new ArrayList<>(List.of(here.toString(),
                 words.contains(REBOL) ? "rebol" : "text", request));

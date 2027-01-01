@@ -294,6 +294,23 @@ tasks.register<Sync>("releaseDevtoolsJar") {
     }
 }
 
+val jebolCommand = tasks.register<Sync>("assembleJebolCommand") {
+    group = "build"
+    description = "What the command jebol runs on: JEBOL, the dev tools and the extensions that need nothing else"
+    from(fullJar) {
+        rename { "jebol.jar" }
+    }
+    from(devtoolsJar) {
+        rename { "jebol-devtools.jar" }
+    }
+    from(contentsOf(jebolDistribution)) {
+        include("*/extensions/**", "*/LICENSE", "*/NOTICE")
+        eachFile { path = path.replaceFirst(Regex("^[^/]+/(extensions/)?"), "") }
+        includeEmptyDirs = false
+    }
+    into(tools.layout.buildDirectory.dir("jebol-command"))
+}
+
 tasks.withType<Test>().configureEach {
     systemProperty("jebol.gradleClient", tools.file("gradle/wrapper/gradle-wrapper.jar").path)
     systemProperty("jebol.templates", file("src/templates").path)
@@ -306,8 +323,9 @@ fun Test.runsTheDevtoolsJar() {
 }
 
 tasks.named<Test>("endToEndTests") {
-    dependsOn(publishDevtools)
+    dependsOn(publishDevtools, jebolCommand)
     runsTheDevtoolsJar()
+    systemProperty("jebol.commandFolder", jebolCommand.get().destinationDir.path)
     if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {
         maxParallelForks = 1
     }
