@@ -120,7 +120,7 @@ final class NativeRuntime {
     private var nextRunID: UInt64 = 0
     private var unfinishedLine = ""
     private var lastResult = ""
-    private var observers: [UUID: (NativeMessage) -> Void] = [:]
+    private var observers: [(token: UUID, receive: (NativeMessage) -> Void)] = []
     private var startupError: String?
     private var memoryWarningObserver: NSObjectProtocol?
     private lazy var delivery = NativeDelivery { [weak self] message in self?.receive(message) }
@@ -258,13 +258,13 @@ final class NativeRuntime {
     func observe(_ receive: @escaping (NativeMessage) -> Void) -> UUID {
         precondition(Thread.isMainThread)
         let token = UUID()
-        observers[token] = receive
+        observers.append((token, receive))
         return token
     }
 
     func removeObserver(_ token: UUID) {
         precondition(Thread.isMainThread)
-        observers.removeValue(forKey: token)
+        observers.removeAll { $0.token == token }
     }
 
     private func receive(_ message: NativeMessage) {
@@ -284,7 +284,7 @@ final class NativeRuntime {
         #if targetEnvironment(simulator)
         tellEditor(of: message)
         #endif
-        for observer in Array(observers.values) { observer(message) }
+        for observer in observers { observer.receive(message) }
     }
 
     private func logFailure(conclusion: String) {

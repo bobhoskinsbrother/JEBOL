@@ -96,6 +96,26 @@ final class NativeBridgeTests: XCTestCase {
         wait(for: [finished], timeout: 15)
     }
 
+    @MainActor
+    func testEachWhoObservesIsToldInTheOrderTheyBegan() throws {
+        let runtime = NativeRuntime.shared
+        let finished = expectation(description: "the last of them is told that the run finished")
+        let places = Array(0..<12)
+        var run: UInt64 = 0
+        var told: [Int] = []
+        let tokens = places.map { place in
+            runtime.observe { message in
+                guard message.runID == run, message.kind == JEBOL_BRIDGE_FINISHED else { return }
+                told.append(place)
+                if told.count == places.count { finished.fulfill() }
+            }
+        }
+        defer { for token in tokens { runtime.removeObserver(token) } }
+        run = try runtime.submit("1")
+        wait(for: [finished], timeout: 15)
+        XCTAssertEqual(told, places)
+    }
+
     func testWhatAScriptPrintsIsAWholeLineInTheUnifiedLogUnderTheScriptCategory() throws {
         let runtime = NativeRuntime.shared
         let finished = expectation(description: "the printing script ends")

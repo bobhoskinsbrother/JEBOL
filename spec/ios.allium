@@ -32,6 +32,13 @@ rule ConcurrentProducersDoNotReorderTheirOwnMessages {
     ensures: every_accepted_message_is_delivered_once(mailbox)
 }
 
+-- The screen, the camera and the rest of the app each listen to what the interpreter
+-- says. What one of them does may depend on another having heard it already.
+rule EachListenerHearsAMessageInTheOrderTheyBegan {
+    when: the_consumer_takes(mailbox, message)
+    ensures: listeners_are_told_in_the_order_they_began(message)
+}
+
 rule TakingTransfersOwnershipToTheConsumer {
     when: the_consumer_takes(mailbox, message)
     ensures: the_consumer_owns_the_message_until_it_releases_it(message)
