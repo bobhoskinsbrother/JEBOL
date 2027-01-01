@@ -24,6 +24,7 @@ val webBuildArchive = tasks.register<Zip>("webBuildArchive") {
     }
     from(web.file("site/runner.html"))
     from(core.file("src/main/resources/dev/jebol/fonts/NotoSans-OFL.txt"))
+    putLicencesBeside(project)
 }
 
 val listKnownExtensions = tasks.register("listKnownExtensions") {

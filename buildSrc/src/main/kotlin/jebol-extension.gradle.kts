@@ -84,6 +84,7 @@ val verifyLibraries = tasks.register<VerifyLibraries>("verifyLibraries") {
 tasks.jar {
     dependsOn(verifyLibraries)
     archiveFileName = declaration.name.map { "jebol-$it.jar" }
+    holdsLicences()
     from(declaration.webAssets) {
         into("META-INF/jebol/assets")
     }

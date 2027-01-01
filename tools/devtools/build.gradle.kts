@@ -137,8 +137,9 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
         into("runtime/extensions/sqlite/web")
         include(sqliteWebAssets)
     }
-    from(unpacked.file("web/NotoSans-OFL.txt")) {
-        into("runtime/web")
+    from(unpacked.dir("web")) {
+        include("NotoSans-OFL.txt", "JEBOL-LICENSE.txt", "JEBOL-NOTICE.txt")
+        into("runtime/licences")
     }
     from(unpacked.file("web/runner.html")) {
         into("templates/web")
@@ -260,7 +261,7 @@ val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
         exclude("META-INF/MANIFEST.MF")
     }
     from(contentsOf(debuggerJar)) {
-        exclude("META-INF/MANIFEST.MF")
+        exclude("META-INF/MANIFEST.MF", "META-INF/LICENSE", "META-INF/NOTICE")
     }
     manifest {
         attributes(

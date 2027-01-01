@@ -14,6 +14,7 @@ dependencies {
 
 tasks.jar {
     archiveBaseName = "jebol-debugger"
+    holdsLicences()
 }
 
 tasks.register<Jar>("functionalTestJar") {

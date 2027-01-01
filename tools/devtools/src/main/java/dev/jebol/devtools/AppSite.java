@@ -19,6 +19,7 @@ public final class AppSite {
     public static AppFiles make(AppDeclaration declaration, Path site) {
         AppFiles.deleteRecursively(site);
         Carried.copyFolder("runtime/web", site);
+        Carried.copyFolder("runtime/licences", site);
         Carried.copyFolder("runtime/web-" + declaration.product().word(), site);
         for (String extension : declaration.requires()) {
             if (Carried.has("runtime/extensions/" + extension + "/web")) {

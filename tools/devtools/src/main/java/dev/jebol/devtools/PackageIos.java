@@ -62,6 +62,7 @@ public final class PackageIos implements AppPackage {
         AppFiles files = AppFiles.copy(declaration, Platform.IOS, work.resolve("jebol-app"), Set.of(AppFiles.LIST));
         files.writeList(declaration);
         workshop.warnOfLeftOut(files);
+        Carried.copyFolder("runtime/licences", work.resolve("jebol-app/jebol-licences"));
         SLICE_FOR_PLATFORM.forEach((platform, slice) -> Carried.copyFolder(
                 RUNTIMES.get(declaration.product()) + "/" + slice + "/JebolRuntime.framework",
                 work.resolve("runtime/" + platform + "/JebolRuntime.framework")));

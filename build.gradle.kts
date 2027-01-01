@@ -33,6 +33,7 @@ repositories {
 
 tasks.jar {
     archiveBaseName = "jebol-interpreter"
+    holdsLicences()
 }
 
 val writeCoreBuild = tasks.register("writeCoreBuild") {

@@ -584,6 +584,20 @@ rule APackageManagersPackageNeedsItsFields {
     ensures: nothing_is_made()
 }
 
+-- JEBOL holds Rebol's library and ports of other people's code, whose licences go
+-- with each copy. So every jar that is given out holds JEBOL's licence and the
+-- notice that names them, where a reader of a jar looks, and a built site holds
+-- both beside its program, as it does the font's.
+rule EachCopyCarriesItsLicences {
+    when: a_build_of_jebol_is_given_out(files)
+
+    ensures:
+        if is_jar(files):
+            holds(files, "META-INF/LICENSE") and holds(files, "META-INF/NOTICE")
+        else:
+            holds(files, "JEBOL-LICENSE.txt") and holds(files, "JEBOL-NOTICE.txt")
+}
+
 -- The dev tools' own app is given out under a name that no release changes, so an
 -- address of the newest release's file is the same for each. Beside each file is its
 -- checksum, as `sha256sum --check` reads it. The app carries the jar that the release

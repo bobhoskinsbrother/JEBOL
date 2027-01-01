@@ -70,6 +70,7 @@ public final class PackageAndroid implements AppPackage {
                 Set.of(AppFiles.LIST));
         files.writeList(declaration);
         workshop.warnOfLeftOut(files);
+        Carried.copyFolder("runtime/licences", work.resolve("resources/jebol-licences"));
         Carried.copyFolder(RUNTIME, work.resolve("runtime"));
         if (declaration.product() == Product.FULL) {
             Carried.copyFolder(OPTIONAL_PARTS, work.resolve("runtime"));

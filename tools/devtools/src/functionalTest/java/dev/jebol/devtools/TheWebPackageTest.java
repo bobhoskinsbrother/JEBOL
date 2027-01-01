@@ -182,6 +182,16 @@ class TheWebPackageTest {
     }
 
     @Test
+    @DisplayName("the site holds the licences of JEBOL, of the work in it and of its fonts")
+    void holdsItsLicences() {
+        AnAppBuild.of(ATestApp.smallestIn(directory)).run("packageWeb");
+
+        for (String licence : List.of("JEBOL-LICENSE.txt", "JEBOL-NOTICE.txt", "NotoSans-OFL.txt")) {
+            assertThat(directory.resolve(SITE + licence)).isNotEmptyFile();
+        }
+    }
+
+    @Test
     @DisplayName("SQLite's page files are in the site only when app.reb requires SQLite")
     void sqliteIsCarriedOnlyWhenRequired() {
         AnAppBuild plain = AnAppBuild.of(ATestApp.smallestIn(directory.resolve("plain")));

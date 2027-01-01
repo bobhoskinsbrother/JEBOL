@@ -221,6 +221,7 @@ tasks.register<Sync>("assembleSite") {
             "NotoSans-Regular.ttf", "NotoSansMono-Regular.ttf")
     }
     from(coreResources.file("dev/jebol/fonts/NotoSans-OFL.txt"))
+    putLicencesBeside(project)
     from(unpackSiteExtensions) {
         include("*/META-INF/jebol/assets/**")
         eachFile { path = this.name }

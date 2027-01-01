@@ -102,6 +102,15 @@ class TheAndroidPackageTest {
     }
 
     @Test
+    @DisplayName("the APK holds the licences of JEBOL, of the work in it and of its fonts")
+    void holdsItsLicences() throws Exception {
+        String listed = run("unzip", "-l", complete.directory().resolve(APK).toString());
+
+        assertThat(listed).contains("jebol-licences/JEBOL-LICENSE.txt", "jebol-licences/JEBOL-NOTICE.txt",
+                "jebol-licences/NotoSans-OFL.txt");
+    }
+
+    @Test
     @DisplayName("an app has everything jebol-full adds that a phone can run, and one that says product: core has none of it")
     void aCoreAppCarriesNoOptionalPart(@TempDir Path directory) throws Exception {
         AnAppBuild core = AnAppBuild.of(ATestApp.smallestIn(directory)

@@ -70,6 +70,29 @@ class TheTwoJarsEndToEndTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {CORE, FULL})
+    @DisplayName("each jar holds JEBOL's licence and the notice of whose work is in it, once and as they are")
+    void holdsItsLicences(String which) throws IOException {
+        assertThat(entriesOf(jar(which))).containsOnlyOnce("META-INF/LICENSE").containsOnlyOnce("META-INF/NOTICE");
+        try (JarFile opened = new JarFile(jar(which).toFile())) {
+            for (String text : List.of("LICENSE", "NOTICE")) {
+                try (InputStream held = opened.getInputStream(opened.getEntry("META-INF/" + text))) {
+                    assertThat(held.readAllBytes()).as(text).isEqualTo(Files.readAllBytes(Path.of(text)));
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("each extension's jar holds them too")
+    void extensionsHoldTheirLicences() throws IOException {
+        for (String name : EVERY_EXTENSION) {
+            Path made = Path.of("extensions", name, "build", "jebol-extension", "jebol-" + name + ".jar");
+            assertThat(entriesOf(made)).as(name).contains("META-INF/LICENSE", "META-INF/NOTICE");
+        }
+    }
+
     private static List<String> entriesOf(Path jar) throws IOException {
         try (JarFile opened = new JarFile(jar.toFile())) {
             return Collections.list(opened.entries()).stream().map(Object::toString).toList();

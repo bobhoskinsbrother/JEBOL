@@ -76,6 +76,14 @@ class TheIosPackageTest {
     }
 
     @Test
+    @DisplayName("the app holds the licences of JEBOL, of the work in it and of its fonts")
+    void holdsItsLicences() {
+        for (String licence : List.of("JEBOL-LICENSE.txt", "JEBOL-NOTICE.txt", "NotoSans-OFL.txt")) {
+            assertThat(app().resolve("jebol-app/jebol-licences").resolve(licence)).isNotEmptyFile();
+        }
+    }
+
+    @Test
     @DisplayName("an app that says product: core links the smaller runtime")
     void aCoreAppLinksTheSmallerRuntime(@TempDir Path directory) throws IOException {
         AnAppBuild core = AnAppBuild.of(ATestApp.smallestIn(directory)
