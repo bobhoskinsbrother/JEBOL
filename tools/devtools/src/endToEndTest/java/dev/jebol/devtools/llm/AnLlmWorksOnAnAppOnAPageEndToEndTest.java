@@ -65,9 +65,13 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
     }
 
     private AnOperatorAtThePage openPageNamedIn(String answer) {
+        return openPageNamedIn(answer, "chrome");
+    }
+
+    private AnOperatorAtThePage openPageNamedIn(String answer, String browser) {
         Matcher address = ADDRESS.matcher(answer);
         assertThat(address.find()).as(answer).isTrue();
-        return new AnOperatorAtThePage(browsers, "chrome", address.group()).opensThePage();
+        return new AnOperatorAtThePage(browsers, browser, address.group()).opensThePage();
     }
 
     @Test
@@ -123,6 +127,25 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
         try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
             assertThat(app.ask("test", "--web", "--within", "20")).contains("1 passed, 0 failed");
             assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("once a second browser with the app is closed, its tests run in the one still open")
+    void testsInTheBrowserStillOpen() throws Exception {
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it has counted" [expect [count = 12]]
+                """);
+        String started = llm.use("run_app", ON_A_PAGE);
+
+        try (AnOperatorAtThePage first = openPageNamedIn(started)) {
+            first.waitUntilOutputContains("count is 12");
+            try (AnOperatorAtThePage second = openPageNamedIn(started, "firefox")) {
+                second.waitUntilOutputContains("count is 12");
+            }
+            assertThat(app.ask("test", "--web", "--within", "20")).contains("1 passed, 0 failed");
+            assertThat(first.readErrorOutput()).isEmpty();
         }
     }
 

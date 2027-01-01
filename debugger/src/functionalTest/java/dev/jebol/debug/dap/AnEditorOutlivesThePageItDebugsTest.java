@@ -229,6 +229,108 @@ class AnEditorOutlivesThePageItDebugsTest {
     }
 
     @Test
+    @DisplayName("when the page opened last is closed, the one still open is debugged again, as a run of its own")
+    void debugsAnEarlierPageAgain() throws Exception {
+        files.change("wait none");
+        attachToFollow();
+        newPage().open();
+        assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        editor.awaitRunWaits();
+        APage second = newPage().open();
+        assertThat(editor.awaitRunBegan()).isEqualTo(2);
+        editor.awaitRunWaits();
+
+        second.vanish();
+
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app was closed.");
+        assertThat(editor.awaitRunBegan()).isEqualTo(3);
+        editor.awaitRunWaits();
+        assertThat(editor.checkFiles()).isEqualTo("run 3");
+    }
+
+    @Test
+    @DisplayName("a breakpoint set while another page was debugged stops the earlier one once it is debugged again")
+    void givesAnEarlierPageTheBreakpointsOfNow() throws Exception {
+        files.change("""
+                forever [
+                    wait 0:00:00.01
+                    a: 1
+                ]
+                """);
+        attach();
+        newPage().open();
+        APage second = newPage().open();
+        editor.setBreakpoints(FILE, 3);
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:3");
+
+        second.vanish();
+
+        editor.awaitWentOn();
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:3");
+    }
+
+    @Test
+    @DisplayName("an earlier page whose script ended while another was debugged says that it ended")
+    void saysThatAnEarlierPageHasEnded() throws Exception {
+        attachToFollow(2);
+        APage first = newPage().open();
+        editor.awaitRunBegan();
+        editor.awaitStop();
+        APage second = newPage().open();
+        editor.awaitWentOn();
+        editor.awaitRunBegan();
+        assertThat(first.nextPrinted()).isEqualTo("2");
+        assertThat(first.nextPrinted()).isEqualTo("over");
+        editor.awaitStop();
+
+        second.vanish();
+
+        editor.awaitWentOn();
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app was closed.");
+        assertThat(editor.awaitRunBegan()).isEqualTo(3);
+        assertThat(editor.awaitRunEnded()).isEqualTo(ENDED);
+    }
+
+    @Test
+    @DisplayName("of several pages still open, the one opened last is debugged, and never one that has closed")
+    void choosesTheLastPageStillOpen() throws Exception {
+        files.change("wait none");
+        attachToFollow();
+        newPage().open();
+        editor.awaitRunBegan();
+        APage second = newPage().open();
+        editor.awaitRunBegan();
+        APage third = newPage().open();
+        editor.awaitRunBegan();
+
+        second.vanish();
+        assertThat(editor.checkFiles()).isEqualTo("run 3");
+        third.vanish();
+
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app was closed.");
+        assertThat(editor.awaitRunBegan()).isEqualTo(4);
+        editor.awaitRunWaits();
+        assertThat(editor.checkFiles()).isEqualTo("run 4");
+    }
+
+    @Test
+    @DisplayName("an earlier page with the files from before the last save is not debugged again")
+    void leavesOutAnEarlierPageWithOldFiles() throws Exception {
+        files.change("wait none");
+        attachToFollow();
+        newPage().open();
+        editor.awaitRunBegan();
+        elsewhere.willStartAgain();
+        APage second = newPage().open();
+        assertThat(editor.awaitRunBegan()).isEqualTo(2);
+
+        second.vanish();
+
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app was closed.");
+        assertThat(editor.checkFiles()).isEqualTo("run 2, not open: The app was closed.");
+    }
+
+    @Test
     @DisplayName("an editor whose connection is lost lets the page run on")
     void lostEditorLetsGo() throws Exception {
         attach(2);

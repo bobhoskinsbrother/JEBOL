@@ -145,6 +145,24 @@ rule ThePageOpenedLastIsDebugged {
         BreakpointsGivenToPage(after, session)
 }
 
+-- When that page is closed, the one opened last of those still open is debugged
+-- again, as somebody who closes a second window goes on in the first. It is a
+-- run of its own to an editor that follows runs, and one that has ended says so.
+-- A page given its files before the last save is left alone: it loads again by
+-- itself, and is then the page opened last.
+rule AnEarlierPageIsDebuggedAgain {
+    when: PageLost(page, session)
+    requires: is_debugged(page, session)
+    requires: is_any_page_open_with_the_newest_files(session)
+
+    ensures:
+        let earlier = the_page_opened_last_with_the_newest_files(session)
+        BreakpointsGivenToPage(earlier, session)
+        EditorToldRunBegan(session, run_of(earlier))
+        if has_ended(earlier.run):
+            EditorToldRunEnded(session, run_of(earlier))
+}
+
 -- A script started by the editor ends the session when it ends, and the editor is
 -- told what it ended with.
 rule ALaunchedScriptEndsTheSession {

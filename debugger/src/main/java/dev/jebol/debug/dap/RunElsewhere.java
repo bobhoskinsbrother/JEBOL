@@ -2,6 +2,7 @@ package dev.jebol.debug.dap;
 
 import dev.jebol.debug.Debugger;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,12 +41,33 @@ public final class RunElsewhere {
     private record Unanswered(Editor asking, Message request) {
     }
 
+    private static final class OpenApp {
+
+        private final EditorsLine line;
+        private Optional<Integer> start = Optional.empty();
+        private Optional<String> ending = Optional.empty();
+
+        private OpenApp(EditorsLine line) {
+            this.line = line;
+        }
+
+        private void began(int given) {
+            start = Optional.of(given);
+            ending = Optional.empty();
+        }
+
+        private boolean hasFilesOf(int newestStart) {
+            return start.filter(given -> given >= newestStart).isPresent();
+        }
+    }
+
     private final Debugger breakpointsHere;
     private final EditorsNames names;
     private final Map<Integer, Editor> editors = new LinkedHashMap<>();
     private final Map<Integer, Unanswered> unanswered = new HashMap<>();
     private final FollowedRuns runs = new FollowedRuns();
-    private Optional<EditorsLine> app = Optional.empty();
+    private final List<OpenApp> open = new ArrayList<>();
+    private Optional<OpenApp> app = Optional.empty();
     private int asked;
     private int joined;
 
@@ -60,7 +82,12 @@ public final class RunElsewhere {
 
     public void opened(EditorsLine line, int start) {
         connected(line);
+        noteBegan(line, start);
         runBegan(start);
+    }
+
+    private synchronized void noteBegan(EditorsLine line, int start) {
+        find(line).ifPresent(opened -> opened.began(start));
     }
 
     private void runBegan(int start) {
@@ -71,8 +98,14 @@ public final class RunElsewhere {
     synchronized void connected(EditorsLine line) {
         listSetUp().forEach(editor -> letAppGo(editor, false));
         loseApp();
-        app = Optional.of(line);
+        OpenApp opened = new OpenApp(line);
+        open.add(opened);
+        app = Optional.of(opened);
         listSetUp().forEach(this::setUpInApp);
+    }
+
+    private synchronized Optional<OpenApp> find(EditorsLine line) {
+        return open.stream().filter(each -> each.line == line).findFirst();
     }
 
     private Stream<Editor> listSetUp() {
@@ -84,14 +117,29 @@ public final class RunElsewhere {
     }
 
     public synchronized void closed(EditorsLine line) {
-        if (isApp(line)) {
+        boolean wasDebugged = isApp(line);
+        open.removeIf(each -> each.line == line);
+        if (wasDebugged) {
             loseApp();
             runs.ended(WAS_CLOSED);
+            findLastWithNewestFiles().ifPresent(this::debugAgain);
         }
     }
 
+    private Optional<OpenApp> findLastWithNewestFiles() {
+        int newestStart = runs.newestStart();
+        return open.reversed().stream().filter(each -> each.hasFilesOf(newestStart)).findFirst();
+    }
+
+    private void debugAgain(OpenApp earlier) {
+        app = Optional.of(earlier);
+        earlier.start.ifPresent(runs::began);
+        listSetUp().forEach(this::setUpInApp);
+        earlier.ending.ifPresent(runs::ended);
+    }
+
     private synchronized boolean isApp(EditorsLine line) {
-        return app.equals(Optional.of(line));
+        return app.filter(debugged -> debugged.line == line).isPresent();
     }
 
     public void willStartAgain() {
@@ -123,6 +171,7 @@ public final class RunElsewhere {
     }
 
     void hear(EditorsLine line, Message message) {
+        noteRun(line, message);
         if (!isApp(line)) {
             return;
         }
@@ -132,10 +181,27 @@ public final class RunElsewhere {
         }
         String event = message.text("event").orElse("");
         switch (event) {
-            case DapSession.RUN_BEGAN -> runBegan(message.part("body").number(DapSession.START).orElse(0));
-            case DapSession.RUN_ENDED -> runs.ended(message.part("body").text("ending").orElse(""));
+            case DapSession.RUN_BEGAN -> runBegan(readStart(message));
+            case DapSession.RUN_ENDED -> runs.ended(readEnding(message));
             default -> passOnEvent(event, message);
         }
+    }
+
+    private synchronized void noteRun(EditorsLine line, Message message) {
+        switch (message.text("event").orElse("")) {
+            case DapSession.RUN_BEGAN -> noteBegan(line, readStart(message));
+            case DapSession.RUN_ENDED ->
+                    find(line).ifPresent(speaking -> speaking.ending = Optional.of(readEnding(message)));
+            default -> { }
+        }
+    }
+
+    private static int readStart(Message message) {
+        return message.part("body").number(DapSession.START).orElse(0);
+    }
+
+    private static String readEnding(Message message) {
+        return message.part("body").text("ending").orElse("");
     }
 
     private synchronized void passOnEvent(String event, Message message) {
@@ -228,7 +294,7 @@ public final class RunElsewhere {
 
     private int sendToApp(Editor from, Message request) {
         asked++;
-        app.ifPresent(line -> line.send(
+        app.ifPresent(debugged -> debugged.line.send(
                 request.with("seq", asked).with(SessionsInApp.EDITOR, from.number).write()));
         return asked;
     }
