@@ -756,6 +756,7 @@ rule TheJebolCommandIsPackagedAsAnAppIs {
     ensures: package.command = "jebol"
     ensures: package.version = the_release_of_jebol()
     ensures: package.holds = {jebol_full, dev_tools, r3s_extensions, licence}
+    ensures: holds_the_dev_tools_that_the_release_gives_out(package)
     ensures: needs_a_whole_jdk(package, config.java_version)
     ensures: brings_fakeroot_when_apt_installs_it(package)
     ensures: carries_no_java(package)

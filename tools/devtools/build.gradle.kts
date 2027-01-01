@@ -1,5 +1,3 @@
-import java.security.MessageDigest
-import java.util.HexFormat
 
 plugins {
     id("tools-java")
@@ -280,7 +278,7 @@ tasks.register<Sync>("releaseDevtoolsJar") {
     }
     into(tools.layout.buildDirectory.dir("release"))
     preserve {
-        include("jebol-devtools-*")
+        include("jebol-devtools-*", "jebol-$JEBOL_RELEASE*", "brew/**", "winget/**")
     }
     val missing = buildList {
         if (!hasAndroidRuntime) add("Android's, which needs the Android SDK")
@@ -292,10 +290,7 @@ tasks.register<Sync>("releaseDevtoolsJar") {
         }
     }
     doLast {
-        val jar = destinationDir.resolve("jebol-devtools.jar")
-        val digest = MessageDigest.getInstance("SHA-256").digest(jar.readBytes())
-        destinationDir.resolve("jebol-devtools.jar.sha256")
-            .writeText("${HexFormat.of().formatHex(digest)}  ${jar.name}\n")
+        writeChecksumBeside(destinationDir.resolve("jebol-devtools.jar"))
     }
 }
 
@@ -305,7 +300,8 @@ val jebolCommand = tasks.register<Sync>("assembleJebolCommand") {
     from(fullJar) {
         rename { "jebol.jar" }
     }
-    from(devtoolsJar) {
+    val releasedJar = providers.gradleProperty("releasedJar")
+    from(if (releasedJar.isPresent) file(releasedJar.get()) else devtoolsJar) {
         rename { "jebol-devtools.jar" }
     }
     from(contentsOf(jebolDistribution)) {
@@ -338,7 +334,28 @@ fun packagesJebolFor(manager: String) =
             tools.layout.buildDirectory.dir("jebol-packages").get().asFile.path)
     }
 
-listOf("brew", "apt", "winget").forEach(::packagesJebolFor)
+packagesJebolFor("apt")
+
+fun releasesJebolFor(manager: String, downloads: String, ending: String, instructions: String): TaskProvider<Copy> {
+    val packaged = packagesJebolFor(manager)
+    return tasks.register<Copy>("releaseJebolFor${manager.replaceFirstChar(Char::uppercase)}") {
+        group = "publishing"
+        description = "The command jebol for $manager as it is given out, its checksum, and what goes to $manager's own repository"
+        dependsOn(packaged)
+        val made = tools.layout.buildDirectory.dir("jebol-packages/$manager")
+        from(made.map { it.dir(downloads) }) { include(ending) }
+        from(made.map { it.dir(instructions) }) { into(manager) }
+        includeEmptyDirs = false
+        into(tools.layout.buildDirectory.dir("release"))
+        doLast {
+            made.get().dir(downloads).asFileTree.matching { include(ending) }
+                .forEach { writeChecksumBeside(destinationDir.resolve(it.name)) }
+        }
+    }
+}
+
+releasesJebolFor("brew", "downloads", "*.tar.gz", "tap")
+releasesJebolFor("winget", "package", "*.msi", "package/manifests")
 
 tasks.withType<Test>().configureEach {
     systemProperty("jebol.gradleClient", tools.file("gradle/wrapper/gradle-wrapper.jar").path)
