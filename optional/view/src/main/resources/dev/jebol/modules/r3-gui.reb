@@ -1239,19 +1239,27 @@ natural-size?: funct [
 "The size a face takes when it is given no other."
 face [object!]
 ] [
-either is-sized-by-its-faces? face [
+raise-to-min-size face either is-sized-by-its-faces? face [
 face/grid/tot-sizes/1 + total-spacing? face
 ] [any [get-facet face 'size 0x0]]
+]
+raise-to-min-size: funct [
+"The size, and no less than the face's min-size, unless the face has a size in the layout."
+face [object!]
+size [pair!]
+] [
+least: get-facet face 'min-size
+either any [select face/options 'size not least] [size] [max size least]
 ]
 natural-width?: funct [
 "The width a face takes when it is given no other, a wrapping panel's faces all in one row."
 face [object!]
 ] [
-unless is-sized-by-its-faces? face [return first any [get-facet face 'size 0x0]]
+unless is-sized-by-its-faces? face [return first natural-size? face]
 margin: get-facet face 'margin
 spacer: get-facet face 'spacer
 cols: either wraps? face [length? face/faces] [face/grid/cols]
-(2 * margin/x) + width-in-columns face/faces max 1 cols spacer/x
+first raise-to-min-size face as-pair (2 * margin/x) + width-in-columns face/faces max 1 cols spacer/x 0
 ]
 width-in-columns: funct [
 "The natural width of faces laid in cols columns, gap apart."

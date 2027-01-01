@@ -374,6 +374,27 @@ invariant EachStyleIsAsTheTableAbove {
 }
 
 ------------------------------------------------------------
+-- The room a face takes
+------------------------------------------------------------
+
+-- A face with no size in the layout is as large as its style is, or as the size
+-- facet it is given instead, and never smaller than its min-size. A panel and a
+-- window are made as large as what they hold, so they have to count the same
+-- size as the face is then drawn with, or the last face in a row lies outside
+-- the window. A size said in the layout itself, as in `text 100x24`, is taken
+-- as it is said.
+rule AWindowHasRoomForTheLeastSizeOfItsFaces {
+    when: a_panel_is_sized_by_its_faces(panel)
+
+    ensures:
+        for face in panel.faces:
+            if has_a_size_in_the_layout(face):
+                natural_size(face) = size_in_the_layout(face)
+            else:
+                natural_size(face) = the_larger_each_way(size_facet(face), least_size(face))
+}
+
+------------------------------------------------------------
 -- The controls R3's GUI lacks
 ------------------------------------------------------------
 

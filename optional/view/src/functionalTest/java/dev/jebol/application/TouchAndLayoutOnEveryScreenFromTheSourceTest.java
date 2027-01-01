@@ -952,6 +952,79 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     .isEqualTo("[#(true) #(true) #(true)]");
         }
 
+        @ParameterizedTest
+        @CsvSource({"group 2", "panel 2", "group"})
+        @DisplayName("has room for a row with a face whose min-size is wider and higher than its style's size")
+        void hasRoomForALeastSize(String holder) {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    w: view/no-wait [%s [
+                        words: text "a row" options [min-size: 380x90 max-size: 380x90]
+                        go: button "Press"
+                    ]]
+                    words: face-named w 'words
+                    go: face-named w 'go""".formatted(holder));
+
+            assertThat(answerTo(interpreter, "words/gob/size")).isEqualTo("380x90");
+            assertThat(answerTo(interpreter, "faces-within? w w/size/x")).isEqualTo(TRUE);
+            assertThat(answerTo(interpreter, """
+                    bottom: on-the-screen words/gob words/gob/size
+                    bottom/y <= (w/offset/y + w/size/y)""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("is as wide for a row with a min-size as for one with that size")
+        void countsALeastSizeAsASize() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+
+            assertThat(answerTo(interpreter, """
+                    width-with: func [settings] [
+                        w: view/no-wait compose/deep [group 2 [text "a row" options [(settings)] button "Press"]]
+                        also w/size/x unview w
+                    ]
+                    (width-with [min-size: 380x24 max-size: 380x24]) = width-with [size: 380x24]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("has room for a panel whose own min-size is wider than the faces in it")
+        void hasRoomForAPanelsLeastSize() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    w: view/no-wait [group 2 [
+                        side: panel [text 40x24 "a"] options [min-size: 380x90 max-size: 380x90]
+                        go: button "Press"
+                    ]]
+                    side: face-named w 'side""");
+
+            assertThat(answerTo(interpreter, "side/gob/size")).isEqualTo("380x90");
+            assertThat(answerTo(interpreter, "faces-within? w w/size/x")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("is no wider for a min-size that its style's size already is over")
+        void aLeastSizeUnderTheSizeChangesNothing() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+
+            assertThat(answerTo(interpreter, """
+                    width-with: func [settings] [
+                        w: view/no-wait compose/deep [group 2 [field options [(settings)] button "Press"]]
+                        also w/size/x unview w
+                    ]
+                    (width-with [min-size: 10x10]) = width-with []""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("takes a size said in the layout as it is said, over the face's min-size")
+        void aSizeOfItsOwnIsTakenAsItIs() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    w: view/no-wait [group 2 [words: text "a row" 100x24 options [min-size: 380x24] button "Press"]]
+                    words: face-named w 'words""");
+
+            assertThat(answerTo(interpreter, "words/gob/size/x = 100")).isEqualTo(TRUE);
+            assertThat(answerTo(interpreter, "w/size/x < 380")).isEqualTo(TRUE);
+        }
+
         @Test
         @DisplayName("a grid whose last row is short is as wide as all its columns, not only its last")
         void aShortLastRowCountsEveryColumn() {
