@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -62,11 +63,12 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
     }
 
     @AfterEach
-    void stop() throws InterruptedException {
-        if (session != null) {
-            session.destroyForcibly().waitFor();
-        }
-        programs.forEach(ProcessHandle::destroyForcibly);
+    void stop() {
+        List<ProcessHandle> started = Stream.concat(Stream.ofNullable(session).map(Process::toHandle),
+                programs.stream()).toList();
+        List<CompletableFuture<ProcessHandle>> ends = started.stream().map(ProcessHandle::onExit).toList();
+        started.forEach(ProcessHandle::destroyForcibly);
+        ends.forEach(end -> end.orTimeout(20, TimeUnit.SECONDS).join());
     }
 
     private void save(String name, String contents) throws IOException {

@@ -87,9 +87,10 @@ class TheCompanionJarStartsTheWindowEndToEndTest {
         List<ProcessHandle> left = ProcessHandle.allProcesses()
                 .filter(each -> each.info().commandLine().filter(line -> line.contains(scratch.toString())).isPresent())
                 .toList();
+        List<CompletableFuture<ProcessHandle>> ends = left.stream().map(ProcessHandle::onExit).toList();
         left.forEach(ProcessHandle::destroyForcibly);
-        for (ProcessHandle each : left) {
-            each.onExit().get(10, TimeUnit.SECONDS);
+        for (CompletableFuture<ProcessHandle> end : ends) {
+            end.get(10, TimeUnit.SECONDS);
         }
     }
 
