@@ -300,6 +300,23 @@ class WindowsOnOneSurfaceTest {
         }
 
         @Test
+        @DisplayName("once a window has opened over the one pressed in belongs to it, until a press says otherwise")
+        void belongsToAWindowThatOpens() {
+            reportThePointer(ScreenEventType.DOWN, 20, 30);
+            reportThePointer(ScreenEventType.UP, 20, 30);
+            deliverWhatWasReported();
+            GobValue third = makeAWindowAt(400, 400, 50, 50);
+            showing.add(third);
+
+            report(ScreenEventType.KEY, typedA);
+            assertThat(deliverWhatWasReported()).containsExactly(makeAnEvent(ScreenEventType.KEY, third, typedA));
+
+            reportThePointer(ScreenEventType.DOWN, 20, 30);
+            report(ScreenEventType.KEY, typedA);
+            assertThat(deliverWhatWasReported()).last().isEqualTo(makeAnEvent(ScreenEventType.KEY, lower, typedA));
+        }
+
+        @Test
         @DisplayName("once the window pressed in has closed belongs to the topmost window again")
         void onceThePressedWindowClosesBelongsToTheTopmost() {
             GobValue third = makeAWindowAt(400, 400, 50, 50);

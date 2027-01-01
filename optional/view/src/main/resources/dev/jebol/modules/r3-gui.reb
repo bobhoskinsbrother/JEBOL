@@ -235,6 +235,7 @@ default: [set-word!]
 options: [block!]
 debug: [block!]
 look: [word!]
+tab-order: [block!]
 ]
 system-cursors: context [
 app-start: 32650
@@ -484,7 +485,8 @@ gob: first gob
 gob/data
 ]
 ]
-focus: func [face] [
+focus: func [face /clicked] [
+guie/keys/hide-outline
 if all [guie/focal-face guie/focal-face <> face] [
 do-style guie/focal-face 'on-focus false
 guie/focal-face: none
@@ -492,43 +494,254 @@ guie/focal-face: none
 if face [
 do-style face 'on-focus true
 guie/focal-face: face
-if in face/facets 'text-edit [guie/typed/ask-for-keyboard face]
+either in face/facets 'text-edit [guie/typed/ask-for-keyboard face] [
+unless any [clicked guie/keys/takes-typing face] [guie/keys/show-outline face]
+]
 ]
 ]
 unfocus: does [focus none]
 guie/keys: context [
-	first-in: func [
-		"The first of these faces that takes the keys, itself or in the faces it holds; the last with back?."
-		faces [block!] back? /local found
+	given-order: none
+	outlined: none
+	outline: make gob! [offset: 0x0 size: 1x1]
+	takes-typing: func [face] [has-actor? face 'on-focus]
+	declared-tab-stop: func [
+		"What a face, or else its style, says of being a tab stop; none when neither does."
+		face [object!]
 	] [
-		foreach face either back? [reverse copy faces] [faces] [
-			if found: either has-actor? face 'on-focus [face] [
-				first-in any [select face 'faces []] back?
-			] [return found]
+		either in face/facets 'tab-stop [face/facets/tab-stop] [select select style-of face 'facets 'tab-stop]
+	]
+	is-stop: func [face [object!] /local said] [
+		said: declared-tab-stop face
+		true? either logic? said [said] [
+			any [takes-typing face all [has-actor? face 'on-click select face 'reactors]]
+		]
+	]
+	has-keys: func [face] [same? face guie/focal-face]
+	group-of: func [
+		"A radio with the others of its panel, or any other face alone."
+		face [object!]
+	] [
+		if 'on-mutex <> get-facet face 'related [return reduce [face]]
+		collect [
+			foreach each select parent-face? face 'faces [
+				if 'on-mutex = get-facet each 'related [keep each]
+			]
+		]
+	]
+	is-stop-of-group: func [face [object!] /local group stop] [
+		group: group-of face
+		stop: first group
+		foreach each group [if all [1 < length? group get-face each] [stop: each]]
+		same? stop face
+	]
+	stops-in: func [
+		"The faces Tab goes through in a window, or in another face that holds faces, in order."
+		holder [object!] /local found
+	] [
+		found: collect [
+			foreach face any [select holder 'faces []] [
+				case [
+					not face/gob/parent []
+					has-keys face [keep face]
+					false = declared-tab-stop face []
+					is-stop face [if is-stop-of-group face [keep face]]
+					true [keep stops-in face]
+				]
+			]
+		]
+		either select holder 'tab-order [put-named-first found holder] [found]
+	]
+	put-named-first: func [stops [block!] holder [object!] /local ahead named] [
+		ahead: collect [
+			foreach name holder/tab-order [
+				named: face-named holder name
+				foreach face either is-stop named [group-of named] [stops-in named] [
+					if find/same stops face [keep face]
+				]
+			]
+		]
+		append ahead collect [foreach face stops [unless find/same ahead face [keep face]]]
+	]
+	face-named: func [holder [object!] name [word!] /local found] [
+		foreach face any [select holder 'faces []] [
+			if found: either name = select face 'name [face] [face-named face name] [return found]
 		]
 		none
 	]
-	face-beside: func [
-		"The next face of the window that takes the keys, in the order the layout is written; the one before with back?."
-		face [object!] back? /local outer faces at found
-	] [
-		while [
-			all [face/gob/parent object? outer: face/gob/parent/data faces: select outer 'faces]
-		] [
-			if at: find faces face [
-				if found: first-in either back? [copy/part faces at] [next at] back? [return found]
+	check-order: func [panel [object!]] [
+		foreach name panel/tab-order [
+			unless all [word? name face-named panel name] [
+				fail-gui ["tab-order names a face that is not in its layout:" mold name]
 			]
-			face: outer
+		]
+	]
+	root-of: func [face [object!] /local outer] [
+		while [all [face/gob/parent object? outer: face/gob/parent/data]] [face: outer]
+		face
+	]
+	is-in-window: func [face [object!] window] [
+		any [none? window same? window/data root-of face]
+	]
+	stop-beside: func [
+		"The stop after a face, or before it with back?, round from the last to the first."
+		stops [block!] face [object! none!] back? /local at
+	] [
+		at: all [face find/same stops face]
+		either back? [
+			either all [at not head? at] [first back at] [last stops]
+		] [
+			either all [at not tail? next at] [second at] [first stops]
+		]
+	]
+	move-from: func [
+		"Gives the keys to the next stop of a window, or the one before."
+		holder [object!] from [object! none!] back? /local stops
+	] [
+		if empty? stops: stops-in holder [exit]
+		move-to stop-beside stops from back?
+	]
+	move-to: func [
+		"Gives a face the keys as Tab does: in view, and with a field's text selected."
+		face [object!]
+	] [
+		focus face
+		if all [in face/facets 'text-edit not get-facet face 'lines] [
+			select-all face
+			update-text-caret face
+			show-later face
+		]
+		bring-into-view face
+	]
+	next-typing: func [face [object!] /local at] [
+		at: find/same stops-in root-of face face
+		while [all [at not tail? at: next at]] [if takes-typing first at [return first at]]
+		none
+	]
+	bring-into-view: func [face [object!] /local gob top] [
+		gob: face/gob
+		top: 0
+		while [all [gob/parent gob/parent <> system/view/screen-gob]] [
+			top: top + gob/offset/y
+			gob: gob/parent
+		]
+		case [
+			top < 0 [scroll-window-by gob negate top]
+			top + face/gob/size/y > gob/size/y [scroll-window-by gob gob/size/y - top - face/gob/size/y]
+		]
+	]
+	take-key: func [
+		"Presses the face with a key that presses it, and gives back any other event."
+		face [object!] event [event!] /local presses
+	] [
+		presses: any [get-facet face 'press-keys [#" " #"^M" #"^/"]]
+		unless all [
+			event/type = 'key
+			has-actor? face 'on-click
+			not takes-typing face
+			find presses event/key
+		] [return event]
+		foreach kind [down up] [
+			do-style face 'on-click make event! compose [
+				type: (to lit-word! kind) window: (event/window) gob: (face/gob) offset: (face/gob/size / 2)
+			]
 		]
 		none
+	]
+	take-click: func [
+		"Gives a face that is clicked the keys, unless a field being typed in should keep them."
+		face finger?
+	] [
+		if all [
+			object? face
+			not takes-typing face
+			is-stop face
+			any [
+				none? guie/focal-face
+				not takes-typing guie/focal-face
+				all [not finger? get-facet face 'takes-arrows]
+			]
+		] [focus/clicked face]
+	]
+	choose-radio: func [face [object!] event [event!] /local group at step] [
+		step: all [event/type = 'control select [up -1 left -1 down 1 right 1] event/key]
+		group: group-of face
+		if any [none? step 2 > length? group] [return event]
+		at: 1 + modulo (index? find/same group face) - 1 + step length? group
+		focus group/:at
+		set-face group/:at true
+		do-face group/:at
+		none
+	]
+	move-slider: func [face [object!] event [event!] /local by now] [
+		by: all [
+			event/type = 'control
+			select [left -1% down -1% right 1% up 1% page-down -10% page-up 10% home -100% end 100%] event/key
+		]
+		unless by [return event]
+		if all ['y = face-axis? face not find [left right] event/key] [by: negate by]
+		now: any [get-face face 0%]
+		by: max 0% min 100% round/to now + by 0.01%
+		if by <> now [set-face face by]
+		none
+	]
+	show-outline: func [face [object!]] [
+		outlined: face
+		fit-outline
+	]
+	outline-room: 4
+	fit-outline: func [
+		"Draws the outline around the face that has the keys, a little outside it."
+		/local gob at inset size top corner
+	] [
+		gob: outlined/gob
+		inset: inset-for-touch outlined
+		size: gob/size - (2 * inset) + (2 * outline-room)
+		at: inset - outline-room
+		while [all [gob/parent gob/parent/parent gob/parent/parent <> system/view/screen-gob]] [
+			at: at + gob/offset
+			gob: gob/parent
+		]
+		unless all [gob/parent object? top: gob/data] [exit]
+		corner: any [get-facet outlined 'outline-corner 6]
+		outline/offset: at
+		outline/size: size
+		outline/draw: compose [
+			fill-pen false
+			pen (any [get-facet top 'outline-halo 255.255.255]) line-width 4
+			box 2x2 (size - 2x2) (corner)
+			pen (any [get-facet top 'outline-color 0.0.0]) line-width 2
+			box 1x1 (size - 1x1) (corner)
+		]
+		unless same? outline/parent gob [append gob outline]
+		show-later gob
+	]
+	hide-outline: func [/local from] [
+		unless outlined [exit]
+		outlined: none
+		unless from: outline/parent [exit]
+		remove find from outline
+		show-later from
+	]
+	map-past-outline: func [
+		"MAP-EVENT, with the outline out of the way."
+		event [event!] /local under
+	] [
+		if under: outline/parent [remove find under outline]
+		event: map-event event
+		if under [append under outline]
+		event
 	]
 ]
 next-focus: funct [
-	"Gives the keys to the next face that takes them, or nobody after the last."
+	"Gives the keys to the next face that Tab goes to, and after the last to the first."
 	face
 	/back "To the one before"
+	/typing "To the next that takes typing, and after the last to nobody"
 ] [
-	focus guie/keys/face-beside face true? back
+	either typing [
+		either next-face: guie/keys/next-typing face [guie/keys/move-to next-face] [unfocus]
+	] [guie/keys/move-from guie/keys/root-of face face true? back]
 ]
 tall-face?: funct [
 {Returns TRUE if the face is taller than it is wide.}
@@ -795,6 +1008,7 @@ face/gob/text: drw/2
 ] [
 face/gob/draw: drw
 ]
+if same? face guie/keys/outlined [guie/keys/fit-outline]
 unless no-show [show-later face]
 ]
 --- "R3 GUI - Face: reactors"
@@ -919,7 +1133,11 @@ change/only d get-facet panel to-word c
 ]
 outer-look: guie/looking
 guie/looking: any [select panel 'look current-look]
+outer-order: guie/keys/given-order
+guie/keys/given-order: none
 faces: parse-panel block
+if guie/keys/given-order [extend panel 'tab-order guie/keys/given-order]
+guie/keys/given-order: outer-order
 guie/looking: outer-look
 trigs: none
 remove-each face faces [
@@ -937,6 +1155,7 @@ foreach face faces [
 do-style face 'on-make none
 append panel/gob face/gob
 ]
+if select panel 'tab-order [guie/keys/check-order panel]
 either no-grid [
 size: any [get-facet panel 'size 100x100]
 ] [
@@ -1048,6 +1267,7 @@ dial: skip said 2
 unless find the-looks arg [fail-gui ["Unknown look:" any [arg said/2]]]
 guie/looking: arg
 ]
+word = 'tab-order [guie/keys/given-order: arg]
 style-in-look current-look word [
 last-face: make-face word make-options word next opts
 if name [extend last-face 'name name name: none]
@@ -1648,7 +1868,11 @@ chars: [
 either get-facet face 'lines [
 insert-text-face face pick [#"^-" #"^/"] key = tab
 ] [
-either all [key = tab shift?] [next-focus/back face] [next-focus face]
+case [
+key <> tab [next-focus/typing face]
+shift? [next-focus/back face]
+true [next-focus face]
+]
 do-face face
 ]
 ]
@@ -2273,7 +2497,7 @@ map-face-event: func [
 event [event!]
 /local face
 ] [
-event: map-event event
+event: guie/keys/map-past-outline event
 face: event/gob/data
 if all [takes-a-press? face event/gob = face/gob] [
 event/offset: event/offset - inset-for-touch face
@@ -2286,7 +2510,7 @@ event [event!]
 /local point nearest best walk
 ] [
 if 'reach <> select system/view 'touch-target [return event]
-point: map-event event
+point: guie/keys/map-past-outline event
 if takes-a-press? point/gob/data [return event]
 point: event/offset
 nearest: best: none
@@ -2334,6 +2558,7 @@ where: event/offset
 finger: either find any [event/flags []] 'touch [reduce [where none false where]] [none]
 event: map-face-event reach-press event
 face: event/gob/data
+guie/keys/take-click face true? finger
 until [
 not all [
 event? event: do-style face 'on-click event
@@ -2459,16 +2684,21 @@ do-style face 'on-over event/offset
 resize: context [
 do-event: func [event] [
 do-style event/window/data 'on-resize event/offset
+if guie/keys/outlined [guie/keys/fit-outline]
 show-later event/window
 ]
 ]
 key: control: control-up: key-up: context [
-do-event: func [event /local win face] [
-if face: guie/focal-face [
-until [
+do-event: func [event /local face root] [
+root: all [event/window event/window/data]
+face: all [guie/focal-face guie/keys/is-in-window guie/focal-face event/window guie/focal-face]
+if face [
 event: do-style face 'on-key event
-not all [face: parent-face? face event? event]
+if event? event [event: guie/keys/take-key face event]
+while [all [event? event face: parent-face? face]] [event: do-style face 'on-key event]
 ]
+if all [event? event event/type = 'key event/key = #"^-" object? root] [
+guie/keys/move-from root guie/focal-face true? find any [event/flags []] 'shift
 ]
 ]
 ]
@@ -3501,6 +3731,7 @@ facets: [
 size: 28x28
 area-color: 60.70.150
 edge-color: 96.96.96
+tab-stop: true
 ]
 options: [
 size: [pair!]
@@ -3552,6 +3783,7 @@ wide: [percent!]
 toggle: button [
 about: "Dual action button with text and LED indicator."
 facets: [
+press-keys: [#" "]
 led-colors: reduce [green coal]
 text-body: "Toggle"
 ]
@@ -3632,6 +3864,7 @@ set-facet face 'size s + size-text-face face 2000x100
 ]
 radio: check [
 facets: [
+takes-arrows: true
 related: 'on-mutex
 text-body: "Radio"
 ]
@@ -3647,6 +3880,7 @@ circle 5x5 2.5
 reset-matrix
 ]
 actors: [
+on-key: [guie/keys/choose-radio face arg]
 on-click: [
 if arg/type = 'down [
 set-face face true
@@ -3670,6 +3904,7 @@ set-face face false
 arrow-button: clicker [
 about: "Single action button with arrow (but no text)."
 facets: [
+tab-stop: false
 size: 22x22
 arrow-color: snow
 ]
@@ -3871,6 +4106,9 @@ face/facets/bar-size: as-pair v * size/x size/y
 slider: [
 about: "Slide-bar for numeric input (0% - 100%)"
 facets: [
+tab-stop: true
+takes-arrows: true
+press-keys: []
 size: 200x22
 max-size: 1000x22
 edge-color: 96.96.96
@@ -3900,6 +4138,7 @@ translate knob-xy
 triangle -6x16 0x2 6x16
 ]
 actors: [
+on-key: [guie/keys/move-slider face arg]
 on-resize: [
 face/gob/size: arg
 face/facets/area-size: arg - 2 * 1x0 + 0x6
@@ -3949,6 +4188,7 @@ do-style face 'on-update none
 scroller: [
 about: "Scroll bar with end arrows."
 facets: [
+tab-stop: false
 size: 22x22
 max-size: -1x-1
 min-size: 22x22
@@ -4733,10 +4973,58 @@ true 'area-color
 ]
 mark-list-cell face n get-facet face color
 ]
+choose-list-row: funct [
+"Marks one row of a list in place of the one that was."
+face row [integer! none!]
+] [
+if prior: face/state/value [
+remove find face/state/selected prior
+color-list-cell face prior false
+]
+face/state/value: row
+if row [
+append face/state/selected row
+color-list-cell face row false
+]
+show-later face
+]
+row-by-key: funct [
+"The row a key goes to from the one that is chosen, or none."
+face event [event!]
+] [
+count: length? face/facets/contents
+now: any [face/state/value 0]
+page: max 1 to integer! face/gob/size/y / face/facets/row-size/y
+row: all [
+event/type = 'control
+count > 0
+select reduce [
+'up now - 1 'down now + 1 'page-up now - page 'page-down now + page 'home 1 'end count
+] event/key
+]
+if row [max 1 min count row]
+]
+see-list-row: funct [
+"Scrolls a list so that a row is in view."
+face row [integer!]
+] [
+gob: sub-gob? face
+high: face/facets/row-size/y
+above: row - 1 * high
+below: above + high + 2 - face/gob/size/y
+from: negate gob/offset/y
+gob/offset: 0x-1 * max below min above from
+unless is-list-view-drawn? face [do-style face 'on-update none]
+update-scrollers face gob
+show-later face
+]
 stylize [
 text-list-box: box [
 about: "List of selectable text lines (no scrollbar)."
 facets: [
+tab-stop: true
+takes-arrows: true
+press-keys: []
 size: 100x100
 min-size: 64x64
 area-color: snow
@@ -4763,6 +5051,16 @@ first-row: 1
 last-row: 0
 ]
 actors: [
+on-key: [
+row: row-by-key face arg
+unless row [return arg]
+if row <> face/state/value [
+choose-list-row face row
+see-list-row face row
+do-face face
+]
+none
+]
 on-make: [
 append face/gob gob: make gob! [
 size: face/facets/size
@@ -4818,16 +5116,8 @@ on-click: [
 n: find-list-cell face arg/offset/y
 act: none
 if arg/type = 'down [
-v: face/state/value
-if v [
-remove find face/state/selected v
-color-list-cell face v false
-]
-face/state/value: n
-if n [
-append face/state/selected n
-act: true
-]
+choose-list-row face n
+act: n
 ]
 if n [color-list-cell face n false]
 show-later face
@@ -4851,7 +5141,10 @@ face/state/value: none
 foreach [word val] arg [
 switch word [
 value [
-if integer? val [face/state/value: val]
+if integer? val [
+face/state/value: val
+if all [val > 0 val <= length? face/facets/contents] [append face/state/selected val]
+]
 do-style face 'on-update none
 update-scrollers face sub-gob? face
 ]

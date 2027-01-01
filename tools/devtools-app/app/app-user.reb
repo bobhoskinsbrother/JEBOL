@@ -295,7 +295,18 @@ unless select system/options 'app-user [
 
         point: func [kind [word!] what /local place] [
             place: place-of what
+            pointed-at: reduce [place/1 length? list-windows]
             give compose [type: (to lit-word! kind) window: (place/1) offset: (place/2)]
+        ]
+
+        pointed-at: [none 0]
+
+        typed-in: func [
+            "The window the keys go to: the one last pointed at, or the newest since."
+        ] [
+            either all [find list-windows pointed-at/1 pointed-at/2 = length? list-windows] [
+                pointed-at/1
+            ] [last list-windows]
         ]
 
         strike: func [key [char! word!] /local kinds pressed] [
@@ -309,7 +320,7 @@ unless select system/options 'app-user [
             kinds: either char? key [[key key-up]] [[control control-up]]
             foreach kind kinds [
                 unless empty? list-windows [
-                    give compose [type: (to lit-word! kind) window: (last list-windows) (pressed)]
+                    give compose [type: (to lit-word! kind) window: (typed-in) (pressed)]
                 ]
             ]
         ]

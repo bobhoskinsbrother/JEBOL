@@ -378,6 +378,13 @@ differs from Rebol's:
     (GUIE/KEYS, NEXT-FOCUS/BACK). 2010's looked only among the faces of the same
     panel, and went forward with Shift too. TheKeysMoveAmongFieldsAndWithinThemTest
     pins it.
+  - **The keyboard works every control.** Tab stops at each face that takes a
+    press, in the order the layout is written or the one TAB-ORDER gives, a new
+    word of the dialect, and goes round; a TAB-STOP facet of false leaves a face
+    out. The face with the keys is outlined, Space and Enter press it, and the
+    arrows choose in a radio, slider, tab bar, drop-down and list (GUIE/KEYS). A
+    key goes to no face of another window. SET-FACE marks the row of a list that
+    it chooses. TheKeyboardWorksWhatTheMouseDoesTest pins these.
   - **A false** that a style's actor gives is a false to DO-STYLE, and so to
     GET-FACE, to the action of a check, a toggle or a switch and to REQUEST/ASK
     when No is pressed, where 2010's gave none. GET-FACE/FIELD gives a field's `hidden`. A text or label is drawn in its

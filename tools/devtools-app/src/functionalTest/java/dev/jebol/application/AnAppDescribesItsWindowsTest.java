@@ -120,6 +120,31 @@ class AnAppDescribesItsWindowsTest {
     }
 
     @Test
+    @DisplayName("a key goes to the window that a step last clicked in, and to one opened since")
+    void pressesAKeyInTheWindowClicked() {
+        app.answerTo("""
+                view/no-wait [entry: field "abc"]
+                view/no-wait/options [other: field "xyz"] [offset: 600x400]
+                user: system/options/app-user
+                deliver: does [loop 4 [wait [gui-event-port 0]]]
+                written: does [
+                    to tag! rejoin [get-face user/actions/face entry " " get-face user/actions/face other]
+                ]
+                user/point 'down 'entry  user/point 'up 'entry  deliver
+                user/strike 'home  user/strike #"1"  deliver
+                """);
+        assertThat(app.answerTo("written")).isEqualTo("<1abc xyz>");
+
+        app.answerTo("""
+                view/no-wait [third: field "new"]
+                focus user/actions/face third
+                user/strike 'home  user/strike #"2"  deliver
+                """);
+        assertThat(app.answerTo("to tag! get-face user/actions/face third")).isEqualTo("<2new>");
+        assertThat(app.answerTo("written")).isEqualTo("<1abc xyz>");
+    }
+
+    @Test
     @DisplayName("sees takes the name of a face, and the words a word holds when no face has that name")
     void seesAWordsValue() {
         app.answerTo("""

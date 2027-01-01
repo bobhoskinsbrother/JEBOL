@@ -102,6 +102,24 @@ guie/controls: context [
 		do-face face
 	]
 
+	choose-by-key: func [
+		"Chooses a text with the arrows, Home and End, and gives back any other event."
+		face [object!] event [event!] /local count now number
+	][
+		count: length? face/facets/texts
+		now: any [face/state/value 0]
+		number: all [
+			event/type = 'control
+			count > 0
+			select reduce [
+				'up now - 1 'left now - 1 'down now + 1 'right now + 1 'home 1 'end count
+			] event/key
+		]
+		unless number [return event]
+		choose face max 1 min count number
+		none
+	]
+
 	size-tabs: func [face [object!] /local wide high] [
 		wide: 0
 		foreach text face/facets/texts [
@@ -381,6 +399,10 @@ guie/controls: context [
 					if row [take row]
 					true
 				]
+				all [event/type = 'key event/key = #"^-"] [
+					close
+					false
+				]
 				find [key control] event/type [
 					take-key event/key
 					true
@@ -560,6 +582,9 @@ stylize [
 	tab-bar: [
 		about: "Tabs: one of a list of texts, chosen by its number."
 		facets: [
+			tab-stop: true
+			takes-arrows: true
+			press-keys: []
 			size: 200x28
 			min-size: 80x28
 			max-size: 4000x28
@@ -588,6 +613,7 @@ stylize [
 		]
 		draw: []
 		actors: [
+			on-key: [guie/controls/choose-by-key face arg]
 			on-make: [
 				guie/controls/size-tabs face
 				guie/controls/place-tabs face first get-facet face 'size
@@ -622,6 +648,8 @@ stylize [
 	drop-down: [
 		about: "One of a list of texts, chosen by its number from a menu that opens when it is pressed."
 		facets: [
+			tab-stop: true
+			takes-arrows: true
 			size: 160x26
 			min-size: 60x26
 			max-size: 400x26
@@ -663,6 +691,7 @@ stylize [
 			reset-matrix
 		]
 		actors: [
+			on-key: [guie/controls/choose-by-key face arg]
 			on-make: [
 				unless select face/options 'size [
 					size: get-facet face 'size

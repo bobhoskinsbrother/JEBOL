@@ -42,7 +42,7 @@
 <tr><td><code>set name value</code></td><td>sets a face's value</td></tr>
 <tr><td><code>attach name</code></td><td>sets a face to this face's value</td></tr>
 <tr><td><code>reset</code>, <code>clear name</code></td><td>resets the panel's faces to their initial values, or clears one</td></tr>
-<tr><td><code>focus name</code></td><td>sends typing to a face</td></tr>
+<tr><td><code>focus name</code></td><td>gives a face the <a href="#keyboard">focus</a></td></tr>
 <tr><td><code>of name</code></td><td>makes faces sharing a name exclusive</td></tr>
 <tr><td><code>submit target</code></td><td>sends the panel's values to a url, file or function</td></tr>
 <tr><td><code>close</code>, <code>alert "text"</code></td><td>closes the window, or shows a message</td></tr>
@@ -144,6 +144,36 @@ stylize [
 <p>A window larger than the screen is resized if its flags include <code>resize</code>, and scaled down otherwise. An R3 GUI window lays out again for the available width and scrolls when taller than the screen.</p>
 
 <p><code>size-class? none</code> returns the screen's size class and <code>size-class? window</code> a window's: <code>compact</code> under 600 wide, <code>medium</code> under 840, <code>expanded</code> from 840.</p>
+
+<h2 id="keyboard">Keyboard</h2>
+
+<p>Tab goes through the controls of a window in the order the layout is written, and after the last one to the first. Shift with Tab goes back. It stops at fields, buttons, checks, radios, switches, sliders, drop-downs, tab bars and lists, at styles made from one of them with <code>stylize</code>, and at any other face that has an action and can be clicked. The control that has the focus is outlined. A field shows its caret, and its text is selected, so that typing replaces it.</p>
+
+<table>
+<tr><th>Key</th><th>What it does</th></tr>
+<tr><td>Space or Enter</td><td>presses a button, or opens a drop-down</td></tr>
+<tr><td>Space</td><td>changes a check, toggle, switch or radio</td></tr>
+<tr><td>the arrows, Home and End</td><td>choose a radio, a tab, a drop-down's text or a list's row, or move a slider</td></tr>
+<tr><td>Page Up, Page Down</td><td>move a slider by a tenth, or a list by what it shows</td></tr>
+<tr><td>Enter in a field</td><td>goes to the next field, and runs the field's action</td></tr>
+<tr><td>Tab in an area</td><td>types a tab</td></tr>
+</table>
+
+<p>The radios of a panel are one stop, as on a web page: Tab goes to the chosen one, and the arrows choose another.</p>
+
+<p><code>tab-order</code> in a layout names the faces that go first. The others follow in the order they are written. The name of a group stands for everything in it. <code>tab-stop: false</code> leaves a face out, or a group with everything in it:</p>
+
+<pre class="language-rebol">view [
+    tab-order [address pass sign-in create]
+    address: field
+    group 2 [pass: password-field  button "Show" options [tab-stop: false]]
+    create: button "Create an account"
+    sign-in: button "Sign in"
+]</pre>
+
+<p>A style says the same in its facets: <code>stylize [eye: clicker [facets: [size: 20x20 tab-stop: false]]]</code>.</p>
+
+<p>Clicking a button, a check or a switch leaves the focus in the field that is being typed in. <code>focus face</code> moves it from a script.</p>
 
 <h2 id="pointer">Mouse, touch and gestures</h2>
 

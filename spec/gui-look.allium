@@ -582,27 +582,110 @@ rule ALineOfTextIsShownWhole {
     ensures: height(face) >= height_of_a_line_of_its_font(face)
 }
 
--- Tab and Enter in a field go to the next face that takes the keys, in the order
--- the layout is written: into a group or a panel, and out of one to what follows
--- it. R3's 2010 GUI looked only among the faces of the same panel, and skipped
--- every field in a group. Tab with Shift goes to the one before, where R3's went
--- forward too. After the last one, or before the first, nothing has the keys.
-rule TabGoesToTheNextFaceInTheWindow {
-    when: tab_or_enter_pressed(window, face, pressed)
-    requires: not takes_more_than_a_line(face)
-    requires: not (is_tab(pressed) and shift_is_held(pressed))
+-- Tab goes through every face of a window that the keyboard can work, as it does
+-- through a web form: fields, buttons, checks, radios, switches, sliders,
+-- drop-downs, tab bars and lists, whatever is made from one of them with
+-- STYLIZE, and any other face that has an action to do when it is clicked. R3's
+-- 2010 GUI went from field to field, and only among those of one panel.
+--
+-- The order is the one the layout is written in, into a group or a panel and out
+-- of it. TAB-ORDER in a layout names faces that go first, in its order, and a
+-- group named there stands for all it holds. A face with TAB-STOP false is left
+-- out with all it holds. After the last face Tab goes to the first, and Shift
+-- with Tab goes the other way. With the keys nowhere, or in another window, it
+-- starts at the first, or at the last with Shift.
+--
+-- Radios of one panel are one stop: the chosen one, or the first of them.
+rule TabGoesRoundTheWindow {
+    when: tab_pressed(window, pressed)
+    requires: not takes_more_than_a_line(the_face_with_the_keys(window))
 
-    ensures: has_the_keys(window,
-        the_next_that_takes_keys_as_the_layout_is_written(window, face))
+    ensures: has_the_keys(window, the_stop_beside(
+        tab_stops_in_order(window), the_face_with_the_keys(window),
+        back: shift_is_held(pressed)))
+    ensures: is_in_view(window, the_face_with_the_keys(window))
 }
 
-rule ShiftAndTabGoBack {
-    when: tab_or_enter_pressed(window, face, pressed)
-    requires: not takes_more_than_a_line(face)
-    requires: is_tab(pressed) and shift_is_held(pressed)
+rule ATabOrderNamesFacesThatAreThere {
+    when: a_layout_is_made(layout)
+    requires: not every_face_is_in(layout, layout.tab_order)
+
+    ensures: says_which_name_has_no_face(layout)
+}
+
+-- Enter in a field goes to the next field, past the buttons between them. After
+-- the last field nothing has the keys.
+rule EnterGoesToTheNextField {
+    when: enter_pressed(window, face)
+    requires: takes_typing(face) and not takes_more_than_a_line(face)
 
     ensures: has_the_keys(window,
-        the_one_before_that_takes_keys_as_the_layout_is_written(window, face))
+        the_next_that_takes_typing(tab_stops_in_order(window), face))
+}
+
+-- What is typed then replaces the text that was there. An area keeps its text.
+rule TheTextOfAFieldGoneToIsSelected {
+    when: tab_or_enter_goes_to(window, face)
+    requires: takes_typing(face) and not takes_more_than_a_line(face)
+
+    ensures: selected_text(face) = text(face)
+}
+
+-- The face that has the keys is outlined when it got them from the keyboard or
+-- from the app. One that was clicked is not, and a field shows it in its own way.
+rule TheFaceWithTheKeysIsOutlined {
+    when: a_face_is_given_the_keys(window, face, how)
+    requires: not takes_typing(face)
+
+    ensures: is_outlined(face) = (how != clicked)
+}
+
+-- A click gives a face the keys, with one exception: a button, a check or a
+-- switch leaves them in the field that is being typed in, so that a Send button
+-- does not end the typing. The same holds for anything touched with a finger.
+rule AClickGivesTheKeys {
+    when: a_tab_stop_is_clicked(window, face, pointer)
+    requires: not takes_typing(the_face_with_the_keys(window))
+        or (arrows_work(face) and not is_a_finger(pointer))
+
+    ensures: has_the_keys(window, face)
+}
+
+-- Space and Enter press a button, a link and a drop-down. Space alone changes a
+-- check, a toggle, a switch and a radio.
+rule AKeyPressesTheFaceThatHasTheKeys {
+    when: key_pressed(window, face, pressed)
+    requires: presses(face, pressed)
+
+    ensures: does_what_a_click_does(face)
+}
+
+-- The arrows move a slider by a hundredth, and Page Up and Page Down by a tenth.
+-- They choose among radios, going round, and among the tabs of a tab bar, the
+-- texts of a drop-down and the rows of a list, stopping at the ends. Home and
+-- End go to the first and the last. Each does what a click there does.
+rule TheArrowsChoose {
+    when: arrow_pressed(window, face, pressed)
+    requires: arrows_work(face)
+
+    ensures: value(face) = the_value_beside(face, pressed)
+    ensures: is_in_view(window, the_chosen_part(face))
+    ensures: if value_changed(face): does_its_action(face)
+}
+
+rule ARowAScriptChoosesIsMarked {
+    when: a_list_is_set(list, row)
+    requires: row > 0 and row <= count(list.rows)
+
+    ensures: is_marked(list, row)
+}
+
+-- A key goes to the window it was pressed in, and never to a field of another.
+rule AKeyStaysInItsWindow {
+    when: key_pressed(window, face, pressed)
+    requires: window_of(face) != window
+
+    ensures: takes_no_key(face)
 }
 
 -- A double click, and the keys that go by a word, would say where the words

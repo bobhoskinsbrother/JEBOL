@@ -17,7 +17,25 @@ to have, and that is not started unless the owner asks for it, is in
 Ordered by importance. The owner, 2026-12-22: these get the port ready to be
 used in earnest, so that use finds what is wrong with it.
 
-The next new one is number 46.
+The next new one is number 47.
+
+### 46. An event waits for the action that is running
+
+The owner, 2027-01-01: before the rest of the packaging. In WhatsUp a click that came
+while an action was in a `wait` ran its own action inside that wait. Eight of them, each
+inside the last, ended the page with "Maximum call stack size exceeded".
+
+1. **While an event's action runs, a plain `wait` takes no event of the windows.** It lets
+   the time pass and the windows draw, as `wait/only` does. The events stay in the queue,
+   in order, and their actions run when that one has ended. A wait for the windows
+   themselves still takes them: `alert`, `request`, `do-events` and
+   `wait gui-event-port`. So does a wait outside any action. R3's `wait` takes them in
+   every case, and Rebol's own tests do not check it.
+2. **Too much nesting of any kind is R3's `stack-overflow` error,** which a script can
+   catch, before the browser's own limit ends the page.
+
+**Done when** both are in the spec and the guide, the WhatsUp session's two small apps
+pass in a browser with 30 clicks, and a page that nests too deep goes on.
 
 ### 37. The dev tools follow the life of an app
 
@@ -31,6 +49,18 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    finds more than trying each platform by hand, which is no longer asked for. The
    app is a chat between devices, all in REBOL. Add a test that repeats each fault it
    finds, and fix it. The goal is done when the owner says so.
+
+   Found and not yet fixed:
+   - **`test --web` says only that the time ran out when the page dies,** and gives no
+     result for the tests that had already passed. It says that the page died, and why.
+   - **Tests do not start on a page while the script is in a long `wait`,** such as
+     `wait 0:5:00` as its last line. In a window they do, as far as WhatsUp's session saw.
+   - **`open --screen=web` ends with status 1 when its browser goes away,** with "no browser
+     is attached to this screen" at `show`. It waits for a browser to come back.
+   - **The debugger's calls leave out an action that is in a `wait`** while another one
+     runs inside it. Stopped in the inner one, only that one is listed.
+   - **`ai <app>` gives a misleading message** (`AiSettings`): the owner has not said yet
+     whether to correct it.
 
 #### How to deliver each feature
 
@@ -172,7 +202,8 @@ downloaded from GitHub before it goes to any system's store.
     anybody's app, and JEBOL's own command with `packageJebolForApt`, `packageJebolForBrew`
     and `packageJebolForWinget`. WinGet's install, upgrade and removal are a test on
     Windows, and APT's are one in an Ubuntu with no network, in Docker. What is left of it:
-    Homebrew's, on the Mac; `ci release` makes the packages and publishes them; and
+    Homebrew's, on the Mac, whose test is written and has never run (it is in
+    `spikes/held/` until it has); `ci release` makes the packages and publishes them; and
     `winget install` from Microsoft's repository, which can be tried only once it is there.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager; and beside the dev tools'

@@ -114,7 +114,7 @@ class TheKeysMoveAmongFieldsAndWithinThemTest {
 
         @ParameterizedTest(name = "in the look {0}")
         @EnumSource(GuiLook.class)
-        @DisplayName("Tab goes into a group, through it and out again, past what takes no keys, and after the last nobody has them")
+        @DisplayName("Tab goes into a group, through it and out again, past what only shows, and round to the first")
         void goesThroughAGroup(GuiLook look) {
             start(look);
             answerTo("""
@@ -122,37 +122,37 @@ class TheKeysMoveAmongFieldsAndWithinThemTest {
                         title "Tab"
                         one: field
                         two: password-field
-                        group 2 [three: field button "x" four: field text "y"]
+                        group 2 [three: field go: button "x" four: field text "y"]
                         five: field
                     ]""");
 
-            walkFrom("one", TAB, "two", "three", "four", "five", "nobody");
+            walkFrom("one", TAB, "two", "three", "go", "four", "five", "one");
         }
 
         @ParameterizedTest(name = "in the look {0}")
         @EnumSource(GuiLook.class)
-        @DisplayName("Shift and Tab go back the same way, and before the first nobody has the keys")
+        @DisplayName("Shift and Tab go back the same way and round to the last, and Shift with Enter goes on")
         void goesBackThroughAGroup(GuiLook look) {
             start(look);
             answerTo("""
                     w: view/no-wait [
                         one: field
-                        group 2 [two: field button "x" panel [three: field]]
+                        group 2 [two: field go: button "x" panel [three: field]]
                         text "y"
                         four: field
                     ]""");
 
-            walkFrom("four", TAB, SHIFT, "three", "two", "one", "nobody");
+            walkFrom("four", TAB, SHIFT, "three", "go", "two", "one", "four");
             walkFrom("one", ENTER, SHIFT, "two");
         }
 
         @ParameterizedTest(name = "in the look {0}")
         @EnumSource(GuiLook.class)
-        @DisplayName("Enter goes the same way")
-        void entersTheSameWay(GuiLook look) {
+        @DisplayName("Enter goes to the next field, past the buttons between, and after the last nobody has the keys")
+        void entersTheNextField(GuiLook look) {
             start(look);
             answerTo("""
-                    w: view/no-wait [one: field group [two: field] three: field]""");
+                    w: view/no-wait [one: field button "x" group [check "y" two: field] three: field button "z"]""");
 
             walkFrom("one", ENTER, "two", "three", "nobody");
         }
@@ -170,7 +170,28 @@ class TheKeysMoveAmongFieldsAndWithinThemTest {
                         three: field
                     ]""");
 
-            walkFrom("one", TAB, "two", "three", "nobody");
+            walkFrom("one", TAB, "two", "three", "one");
+        }
+
+        @ParameterizedTest(name = "in the look {0}")
+        @EnumSource(GuiLook.class)
+        @DisplayName("the text of a field that Tab or Enter goes to is selected, so what is typed replaces it")
+        void selectsTheFieldsText(GuiLook look) {
+            start(look);
+            answerTo("""
+                    w: view/no-wait [one: field "1" two: field "2" three: field notes: area "4"]
+                    focus named 'one""");
+
+            for (int key : new int[] {TAB, ENTER, TAB, 'd'}) {
+                type(key);
+                if (key != 'd') {
+                    type('c');
+                }
+            }
+
+            assertThat(answerTo("""
+                    to tag! rejoin [get-face named 'one get-face named 'two get-face named 'three get-face named 'notes]"""))
+                    .isEqualTo("<1cccd4>");
         }
 
         @ParameterizedTest(name = "in the look {0}")

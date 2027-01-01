@@ -415,6 +415,15 @@ rule ABrowserArrangesAWindowOnItsPage {
             window.port.keyboard_with = window
 }
 
+-- Where windows share one surface, a window that opens has the keyboard, as a
+-- desktop gives it to a new one, whatever was pressed in before.
+rule AWindowThatOpensHasTheKeyboard {
+    when: a_window_opens_over_the_others(window)
+    requires: shares_one_surface(window.port)
+
+    ensures: window.port.keyboard_with = window
+}
+
 -- A window says what happened to it, whether the script changed it or the
 -- operator did, on the desktop and in a browser. That is WM_SIZE in R3's
 -- win32 host-event.c: minimize alone on minimising, and resize followed by

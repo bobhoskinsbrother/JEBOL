@@ -14,6 +14,7 @@ public final class WindowsOnOneSurface {
 
     private Optional<GobValue> pressedIn = Optional.empty();
     private Optional<GobValue> keyboardWith = Optional.empty();
+    private List<GobValue> shownBefore = List.of();
 
     private Function<GobValue, ShownWindow> shownAt = WindowsOnOneSurface::showWhereItIs;
 
@@ -27,6 +28,7 @@ public final class WindowsOnOneSurface {
                                      Function<GobValue, ShownWindow> whereShown) {
         shownAt = whereShown;
         forgetWindowsNoLongerShowing(showingFromBottomToTop);
+        giveKeyboardToNewWindow(showingFromBottomToTop);
         List<GobValue> heardBy = switch (kind) {
             case DOWN, ALT_DOWN, AUX_DOWN -> findWhoHearsPress(detail, showingFromBottomToTop);
             case MOVE, UP, ALT_UP, AUX_UP, SCROLL_LINE, SCROLL_PAGE, ZOOM, ROTATE ->
@@ -52,6 +54,14 @@ public final class WindowsOnOneSurface {
     private void forgetWindowsNoLongerShowing(List<GobValue> showing) {
         pressedIn = pressedIn.filter(window -> isShowing(window, showing));
         keyboardWith = keyboardWith.filter(window -> isShowing(window, showing));
+    }
+
+    private void giveKeyboardToNewWindow(List<GobValue> showing) {
+        Optional<GobValue> opened = findTopmostWindow(showing).filter(window -> !isShowing(window, shownBefore));
+        if (opened.isPresent()) {
+            keyboardWith = opened;
+        }
+        shownBefore = List.copyOf(showing);
     }
 
     private boolean isShowing(GobValue window, List<GobValue> showing) {

@@ -254,6 +254,8 @@ material-look/dress: use [m] [
 		backdrop: panel [
 			facets: [
 				area-color: (m/surface)
+				outline-color: (m/primary)
+				outline-halo: (m/surface)
 				margin: (material-look/window-margin)
 			]
 			draw: [
@@ -267,6 +269,7 @@ material-look/dress: use [m] [
 				size: 96x40
 				min-size: 64x40
 				max-size: 400x40
+				outline-corner: 23
 				area-color: (m/primary)
 				content-color: (m/on-primary)
 				edge-color: none
