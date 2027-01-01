@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.List;
@@ -263,6 +264,45 @@ class TheKeysMoveAmongFieldsAndWithinThemTest {
             type('s');
 
             assertThat(answerTo("to tag! get-face one")).isEqualTo("<two swords>");
+        }
+
+        @ParameterizedTest(name = "in the look {0}")
+        @EnumSource(GuiLook.class)
+        @DisplayName("what is typed after a script sets or clears the text goes on from there")
+        void goesOnAfterTextAScriptSets(GuiLook look) {
+            showTwoWords(look);
+            press("left", SHIFT);
+
+            answerTo("set-face one {}");
+            type('a');
+            type('b');
+            assertThat(answerTo("to tag! get-face one")).isEqualTo("<ab>");
+
+            answerTo("set-face one {xyz}");
+            type('!');
+            assertThat(answerTo("to tag! get-face one")).isEqualTo("<xyz!>");
+
+            press("left", SHIFT);
+            answerTo("do-style one 'on-clear none");
+            type('c');
+            assertThat(answerTo("to tag! get-face one")).isEqualTo("<c>");
+
+            answerTo("unfocus set-face one {new} focus one move-cursor one 'tail 1 none");
+            type('d');
+            assertThat(answerTo("to tag! get-face one")).isEqualTo("<newd>");
+        }
+
+        @ParameterizedTest(name = "a {0}")
+        @ValueSource(strings = {"area", "password-field"})
+        @DisplayName("so it does in an area and in a field that hides its text")
+        void goesOnInTheOthers(String style) {
+            start(GuiLook.MATERIAL);
+            answerTo("w: view/no-wait [one: " + style + " {old}] one: named 'one focus one");
+
+            answerTo("set-face one {new}");
+            type('a');
+
+            assertThat(answerTo("to tag! get-face one")).isEqualTo("<newa>");
         }
 
         @ParameterizedTest(name = "in the look {0}")

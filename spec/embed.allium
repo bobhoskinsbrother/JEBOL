@@ -280,6 +280,12 @@ value HostMachine {
     -- data directory. Asked for one, a machine that can answers its path, and
     -- one that cannot answers nothing.
     makes_launchers: Boolean
+
+    -- Whether so little of the stack is left that going on deeper may end the
+    -- program. A JVM raises an error of its own that the interpreter turns into
+    -- one of the script's, and answers no. A browser ends the whole page, so a
+    -- page looks before it goes deeper.
+    stack_is_nearly_full: Boolean
 }
 
 -- What crosses the boundary when a script starts another program.

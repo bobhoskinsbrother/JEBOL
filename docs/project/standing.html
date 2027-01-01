@@ -139,6 +139,10 @@ default a script can no longer delete a file outside its own folder. A name
 covers what is beneath it and not a longer name that begins the same way.
 The <code>net</code> rule judges the host and port really connected to, not the port's
 <code>ref</code>, each datagram is checked, and in a browser http asks it too. Finding <a href="findings/ports.html#finding-265">265</a>.</li>
+<li><strong>An event waits for the action that is running, where R3 runs its action
+inside that one's <code>wait</code>, on purpose.</strong> A <code>wait</code> that names the event
+port takes events as R3's does. Decision <a href="decisions/screens.html#decision-115">115</a>.
+<code>AnEventWaitsForTheActionThatIsRunningTest</code>.</li>
 <li><strong>An address in an error of the http client has no password in it, where R3's
 has, on purpose.</strong> Opening the port takes it out of <code>spec/ref</code>; <code>spec/pass</code>
 keeps it. <code>APasswordInAnAddressStaysOutOfErrorsTest</code>.</li>

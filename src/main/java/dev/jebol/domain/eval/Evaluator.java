@@ -32,6 +32,8 @@ public final class Evaluator {
 
     private Context runtimeContext;
     private final int maximumDepth;
+    private final StackCheck stackCheck;
+    private int eventsBeingHandled;
     private static final String ESCAPE_NOTICE = "[ESC]\n";
 
     private static final long PAUSE_SLICE_MILLISECONDS = 50;
@@ -155,6 +157,19 @@ public final class Evaluator {
     public void tellWatcherOfHalt() {
         if (watch != null) {
             watch.beforeHalt();
+        }
+    }
+
+    public boolean isHandlingEvent() {
+        return eventsBeingHandled > 0;
+    }
+
+    public boolean handleEvent(BooleanSupplier handling) {
+        eventsBeingHandled++;
+        try {
+            return handling.getAsBoolean();
+        } finally {
+            eventsBeingHandled--;
         }
     }
 
@@ -403,6 +418,7 @@ public final class Evaluator {
         this.wording = new ErrorWording(systemContext);
         this.output = new UnfinishedLine(output);
         this.maximumDepth = maximumDepth;
+        this.stackCheck = new StackCheck(ports.machine());
         this.interruption = interruption;
         this.checkEvery = checkEvery;
     }
@@ -670,7 +686,7 @@ public final class Evaluator {
         applying.appliedNative = applied;
         frames.push(applying);
         int walksOpenBefore = walksInProgress.size();
-        walksInProgress.push(frames);
+        openWalk(frames);
         try {
             return call.get();
         } catch (Raised raised) {
@@ -899,7 +915,7 @@ public final class Evaluator {
         frame.sink = (produced, startedAt, stoppedBefore) -> false;
         frame.forgivesStrandedOperator = true;
         int walksOpenBefore = walksInProgress.size();
-        walksInProgress.push(frames);
+        openWalk(frames);
         Value produced;
         try {
             produced = walkFrames(frames);
@@ -1015,7 +1031,7 @@ public final class Evaluator {
         frames.push(root);
         int callsOpenBeforeWalk = functionsBeingRun.size();
         int walksOpenBefore = walksInProgress.size();
-        walksInProgress.push(frames);
+        openWalk(frames);
         try {
             return walkFrames(frames);
         } finally {
@@ -1024,6 +1040,11 @@ public final class Evaluator {
                 handBackFrameTakenOverBy(functionsBeingRun.pop());
             }
         }
+    }
+
+    private void openWalk(Deque<Frame> frames) {
+        stackCheck.refuseIfFull(walksInProgress.size() + 1);
+        walksInProgress.push(frames);
     }
 
     private void closeWalksDownTo(int walksOpen) {

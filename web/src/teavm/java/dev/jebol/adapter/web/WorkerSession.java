@@ -2,7 +2,6 @@ package dev.jebol.adapter.web;
 
 import dev.jebol.adapter.host.ClasspathFiles;
 import dev.jebol.adapter.host.DrawingJson;
-import dev.jebol.adapter.host.PropertiesMachine;
 import dev.jebol.application.Bounds;
 import dev.jebol.application.DefaultFont;
 import dev.jebol.application.Extension;
@@ -66,7 +65,7 @@ final class WorkerSession implements PageViewer {
         camera = new PageCamera(page);
         HostPorts ports = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
-                .withMachine(new PropertiesMachine())
+                .withMachine(new BrowserMachine())
                 .withPause(new PageListeningPause(new ThreadPause(), this::takePostedLines))
                 .withDigests(new BrowserDigests())
                 .withConsole(console)

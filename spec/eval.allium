@@ -91,7 +91,10 @@ entity Evaluation {
     raised_steps: steps where status = raised
 
     any_step_raised: raised_steps.count > 0
+    -- The machine is asked now and then as calls nest, and not each time round a
+    -- loop, so it has to say so while there is still room for a few more.
     exceeded_depth: depth > config.max_evaluation_depth
+        or nests_on_a_stack_that_is_nearly_full(this)
 
     -- An operator ran here with nothing on its left and no argument slot
     -- open, and whether this walk is one R3 runs without its balance check

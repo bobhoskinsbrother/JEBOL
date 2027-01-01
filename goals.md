@@ -19,24 +19,6 @@ used in earnest, so that use finds what is wrong with it.
 
 The next new one is number 47.
 
-### 46. An event waits for the action that is running
-
-The owner, 2027-01-01: before the rest of the packaging. In WhatsUp a click that came
-while an action was in a `wait` ran its own action inside that wait. Eight of them, each
-inside the last, ended the page with "Maximum call stack size exceeded".
-
-1. **While an event's action runs, a plain `wait` takes no event of the windows.** It lets
-   the time pass and the windows draw, as `wait/only` does. The events stay in the queue,
-   in order, and their actions run when that one has ended. A wait for the windows
-   themselves still takes them: `alert`, `request`, `do-events` and
-   `wait gui-event-port`. So does a wait outside any action. R3's `wait` takes them in
-   every case, and Rebol's own tests do not check it.
-2. **Too much nesting of any kind is R3's `stack-overflow` error,** which a script can
-   catch, before the browser's own limit ends the page.
-
-**Done when** both are in the spec and the guide, the WhatsUp session's two small apps
-pass in a browser with 30 clicks, and a page that nests too deep goes on.
-
 ### 37. The dev tools follow the life of an app
 
 The owner, 2026-12-26, after using the app on an Intel Mac: the window is confusing and
@@ -51,6 +33,16 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    finds, and fix it. The goal is done when the owner says so.
 
    Found and not yet fixed:
+   - **The dev tools' window in a browser uses a third of a processor** while nobody
+     touches it: 33 minutes of work in 103, measured 2027-01-01.
+   - **A JEBOL that is killed leaves its `jebol-boot` launcher in the temporary folder.** 3,540
+     had gathered on the dev machine in nine days, most of them from tests.
+   - **`set-facet` given false leaves the facet as it was,** so an app cannot turn
+     `tab-stop` off while it runs. `extend` skips a false value, and `get-facet` goes on to
+     the style's value when the face's is false.
+   - **The debugger's tools cannot work with an app whose script ends in a loop that
+     waits,** `forever [wait 0:00:01 ...]`: a test is not taken and a breakpoint does not stop
+     it. With `do-events` as the last line they do.
    - **`test --web` says only that the time ran out when the page dies,** and gives no
      result for the tests that had already passed. It says that the page died, and why.
    - **Tests do not start on a page while the script is in a long `wait`,** such as
@@ -73,23 +65,6 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    `:devtools-app:endToEndTests` and `:devtools:endToEndTests` with `./gradlew -p tools`,
    after `./gradlew publishJebol` if JEBOL changed. Try it on the systems it affects, with
    `ci try-windows` and `ci try-mac`. Commit each part separately.
-
-### 44. A field that hides what is typed
-
-The owner, 2027-01-01: before the rest of the packaging. WhatsUp's sign-in window needs it,
-and `request-password` is a dialog of its own.
-
-- **`password-field`** is a style beside `field`, whose text shows as dots. Its value is the
-  text typed. Copying and cutting do nothing while it is hidden.
-- **`set-face/field pass false 'hidden`** shows the text, and `true` hides it again, with the
-  cursor and the focus kept.
-- **On a page a password manager fills it in.**
-- **A phone's keyboard is told** that it is a password, and does not remember it.
-
-The rules are in `spec/gui-look.allium`, `spec/web.allium`, `spec/android.allium` and
-`spec/ios.allium`. Left: its iOS test, which CI's Mac runs.
-**Done when** a sign-in window with one works in a window, in a browser and on both phones,
-and is in the guide.
 
 ### 34. Publishing JEBOL
 

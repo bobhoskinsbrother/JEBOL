@@ -4394,10 +4394,31 @@ rule EveryWaitServesTheWindows {
 
     ensures:
         the_windows_are_painted_while_it_waits()
-        if not has_refinement(only): what_is_done_in_the_windows_is_handled_while_it_waits()
+        if names_the_event_port(waited_on)
+            or (not has_refinement(only) and not an_event_is_being_handled())
+            or never_ends(waited_on):
+            what_is_done_in_the_windows_is_handled_while_it_waits()
 
     @guidance
         -- What is handled does not shorten the wait.
+}
+
+-- What is done in the windows is handled one thing at a time. An action that
+-- waits, as one that moves a face a step at a time does, is not interrupted by
+-- the next click: that stays in the queue, in its order, and its own action runs
+-- when this one has ended. R3 runs it inside the wait, so each waiting action
+-- holds the one before it open, and enough of them use up the stack.
+--
+-- An action that waits for the windows themselves says so, by naming the event
+-- port. ALERT, REQUEST, VIEW of a modal window and DO-EVENTS do, as somebody has
+-- to press the button that ends them.
+rule AnEventWaitsForTheActionThatIsRunning {
+    when: something_is_done_in_a_window(event)
+    requires: an_event_is_being_handled()
+    requires: not waits_for_the_windows(the_action_that_is_running())
+
+    ensures: event in the_events_in_their_order()
+    ensures: is_handled_after(event, the_action_that_is_running())
 }
 
 -- Bytes that came back are put in the port's DATA rather than answered, and

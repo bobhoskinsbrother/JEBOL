@@ -31,6 +31,11 @@ public interface MachinePort {
      */
     Value launcherFor(String root, String dataDirectory);
 
+    /** Whether so little of the stack is left that going on deeper may end the program. Asked now and then as a script nests. */
+    default boolean isStackNearlyFull() {
+        return false;
+    }
+
     /** A machine that answers nothing, which is what an evaluator built without an interpreter has. */
     static MachinePort none() {
         return new MachinePort() {

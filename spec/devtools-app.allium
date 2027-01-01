@@ -783,10 +783,13 @@ rule AnExpiredTestOrPackageCommandStops {
 -- The code of a test runs inside the app's event loop. If it waits, the loop
 -- runs again within it, and must not take the test's next step or end the test.
 -- A click is different: what it opens may wait for the next step to answer it.
+-- A step that clicks or presses a key waits for an action that is still running,
+-- as what a person does would, unless that action waits for the windows.
 rule ATestIsJudgedByItsOwnCodeEvenIfThatWaits {
     when: TestCodeRan(test, code)
 
     ensures: no_other_step_was_taken_while_the_code_ran(test, code)
+    ensures: no_click_or_key_was_given_inside_the_plain_wait_of_an_action(test)
     ensures: an_error_in_the_code_fails_this_test_and_no_other(test, code)
     ensures: code_that_leaves_with_break_continue_return_exit_or_throw_fails_this_test(test, code)
 }

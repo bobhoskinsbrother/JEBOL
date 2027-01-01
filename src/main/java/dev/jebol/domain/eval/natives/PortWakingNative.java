@@ -8,6 +8,7 @@ import dev.jebol.domain.value.PortValue;
 import dev.jebol.domain.value.Value;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public abstract class PortWakingNative extends DefaultNative {
 
@@ -19,7 +20,12 @@ public abstract class PortWakingNative extends DefaultNative {
         if (!(awake instanceof AnyFunctionValue)) {
             return true;
         }
-        return evaluator.applyFunction(awake, List.of(event)) instanceof LogicValue(boolean truth)
-                && truth;
+        BooleanSupplier asking = () ->
+                evaluator.applyFunction(awake, List.of(event)) instanceof LogicValue(boolean truth) && truth;
+        return isEventPort(port) ? evaluator.handleEvent(asking) : asking.getAsBoolean();
+    }
+
+    protected static boolean isEventPort(PortValue port) {
+        return port.schemeName().equals("event");
     }
 }

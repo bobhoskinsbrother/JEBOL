@@ -52,6 +52,23 @@
 
 <p><code>view</code> waits for the window to close; <code>view/no-wait</code> returns the window immediately. <code>get-panel-var window 'entry</code> returns the face named <code>entry</code>. <code>get-face</code> and <code>set-face</code> get and set a face's value, and <code>do-face</code> runs its actions.</p>
 
+<p>Actions run one at a time. A click or a key that comes while an action is running waits, and its own action runs when that one has ended. So an action can move a face a step at a time: a <code>wait</code> between the steps lets time pass and the window draw.</p>
+
+<pre class="language-rebol">view [
+    state: text "Ready" 200
+    button "Start" do [
+        loop 3 [
+            set-face state "Working..."   wait 0.3
+            set-face state "Working"      wait 0.3
+        ]
+        set-face state "Done"
+    ]
+]</pre>
+
+<p>On a web page a function can call itself about a hundred times, each call inside the last, before the browser's stack is full. Then it gets a <code>stack-overflow</code> error, which <code>try</code> catches. Use a loop for a long list.</p>
+
+<p>An action that needs an answer from a window takes its events while it waits: <code>alert</code>, <code>request</code>, <code>view</code> and <code>do-events</code> do, and so does a <code>wait</code> that is given <code>system/ports/event</code>.</p>
+
 <h2 id="controls">Tabs, drop-downs and other controls</h2>
 
 <p>JEBOL adds these styles to the R3 GUI's. They are in every <a href="#looks">look</a>.</p>
@@ -158,6 +175,8 @@ stylize [
 <tr><td>Enter in a field</td><td>goes to the next field, and runs the field's action</td></tr>
 <tr><td>Tab in an area</td><td>types a tab</td></tr>
 </table>
+
+<p>A panel laid over a window with <code>append window panel/gob</code> keeps the focus to itself: Tab goes round the controls in the panel, and never to those under it. <code>focus</code> gives a face the focus, and for a group or an area the first control in it.</p>
 
 <p>The radios of a panel are one stop, as on a web page: Tab goes to the chosen one, and the arrows choose another.</p>
 

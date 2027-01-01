@@ -420,6 +420,51 @@ class TheKeyboardWorksWhatTheMouseDoesTest {
 
     @ParameterizedTest(name = "in the look {0}")
     @EnumSource(GuiLook.class)
+    @DisplayName("Tab and Enter stay in a panel laid over the window, and come back to the window once it is taken away")
+    void staysInThePanelOnTop(GuiLook look) {
+        start(look);
+        answerTo("""
+                w: view/no-wait [one: field two: button "Send" space: drawing 300x300 []]
+                over: make-panel 'panel [three: field group [four: field] five: button "Go"] none
+                resize-panel over 250x150
+                over/gob/offset: 40x120
+                append w over/gob
+                show w
+                focus over/names/three""");
+
+        tab("four");
+        tab("five");
+        assertThat(outlined()).isEqualTo("five");
+        tab("three");
+        tabBack("five");
+
+        answerTo("focus over/names/four");
+        type(13);
+        assertThat(answerTo("who")).isEqualTo("nobody");
+
+        answerTo("focus over/names/three remove find w over/gob show w");
+        tab("one");
+        tab("two");
+        tab("one");
+    }
+
+    @ParameterizedTest(name = "in the look {0}")
+    @EnumSource(GuiLook.class)
+    @DisplayName("an area and a group that are given the keys pass them to the first in them that takes some")
+    void passesTheKeysOn(GuiLook look) {
+        start(look);
+        answerTo("w: view/no-wait [one: area 200x60 two: group [text {x} three: button {y} four: field]]");
+
+        answerTo("focus named 'one");
+        type('a');
+        assertThat(answerTo("to tag! get-face named 'one")).isEqualTo("<a>");
+
+        answerTo("focus named 'two");
+        assertThat(answerTo("who")).isEqualTo("three");
+    }
+
+    @ParameterizedTest(name = "in the look {0}")
+    @EnumSource(GuiLook.class)
     @DisplayName("a key pressed in a window over another goes to none of the faces behind")
     void staysInItsWindow(GuiLook look) {
         start(look);

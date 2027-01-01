@@ -287,10 +287,27 @@ unless select system/options 'app-user [
 
         later: func [step [block!]] [append/only queue step]
 
-        give: func [spec [block!]] [
-            if gui-event-port/awake make event! spec [
-                append system/ports/system/data gui-event-port
+        actions-running: 0
+
+        give: func [spec [block!] /local woken] [
+            actions-running: actions-running + 1
+            set/any 'woken try [wake-up gui-event-port make event! spec]
+            actions-running: actions-running - 1
+            if error? :woken [do :woken]
+            if woken [append system/ports/system/data gui-event-port]
+        ]
+
+        names-event-port: func [ports [block! none!]] [
+            foreach each any [ports []] [
+                if all [port? each each/spec/scheme = 'event] [break/return true]
             ]
+        ]
+
+        waits-for-action: func [
+            "Whether a step has to wait for the action that is running: it clicks or presses a key, and that action does not wait for the windows"
+            step [block!] ports [block! none!]
+        ] [
+            all [actions-running > 0 find [point strike] step/1 not names-event-port ports]
         ]
 
         point: func [kind [word!] what /local place] [
@@ -449,9 +466,10 @@ unless select system/options 'app-user [
             began: now/precise
         ]
 
-        go-on: does [
+        go-on: func ["Takes the steps that can be taken in a wait for these ports" ports [block! none!]] [
             unless running-code [forever [
                 case [
+                    all [not empty? queue waits-for-action first queue ports] [break]
                     not empty? queue [unless do-queued take queue [break]]
                     not tail? script [do-script]
                     running [end-test]
@@ -605,7 +623,7 @@ unless select system/options 'app-user [
     ]
     system/options/app-user/original-awake: get in system/ports/system 'awake
     system/ports/system/awake: func [sport [port!] ports [block! none!] /only] bind [
-        go-on
+        go-on ports
         either only [original-awake/only sport ports] [original-awake sport ports]
     ] system/options/app-user
 ]

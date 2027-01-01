@@ -1189,6 +1189,37 @@ Firefox would otherwise fill it again each time it was hidden.</li>
 <li><strong><code>show-password-keyboard</code> is JEBOL's own command,</strong> beside R3's
 <code>show-soft-keyboard</code>, whose refinements stay R3's.</li>
 </ul>
+
+<h2 id="decision-115">115. An event waits for the action that is running</h2>
+
+<p>R3's <code>wait</code> runs the action of any event that comes while it waits. So an
+action that waits is interrupted by the next click, and each such action holds the
+one before it open. In a chat made with JEBOL, eight clicks on a button that moved a
+panel ended the page with "Maximum call stack size exceeded". The owner,
+2027-01-01, chose that an action's <code>wait</code> lets time pass and the windows draw,
+and leaves the events in the queue. Nothing in Rebol's suite checks R3's way.</p>
+
+<ul>
+<li><strong>A wait that names the event port still takes events.</strong>
+<code>alert</code>, <code>request</code>, a <code>view</code> that waits and
+<code>do-events</code> do, or nobody could press their buttons. So does a wait with
+nothing to wait for, as <code>wait none</code>, which would otherwise never end.</li>
+<li><strong>The steps of a test keep to it.</strong> A step that clicks or presses a key
+waits for the action, as what a person does would.</li>
+<li><strong>A page asks how much stack is left.</strong> A JVM raises an error when its
+stack is full, and the interpreter makes it R3's <code>stack-overflow</code>. A browser ends the
+page. So as blocks nest, the evaluator asks the <code>MachinePort</code>, and a page tries to
+call a small WebAssembly function as deep as a fifth of the stack.</li>
+<li><strong>It is measured, not counted,</strong> because natives differ: Chrome's stack
+held 162 levels of <code>either</code>, 74 of <code>sort/compare</code>, and Firefox's 364 and
+164. With a fifth kept back Chrome holds 128 and 58. A fixed limit would have to be
+under the least of them.</li>
+<li><strong>Not arguments of a JavaScript call,</strong> which was tried first: Firefox does
+not keep them on the stack.</li>
+<li><strong>The function is measured for 25 milliseconds as the worker starts,</strong>
+because Chrome compiles it again once it is used much, and then four times as many
+levels fit.</li>
+</ul>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

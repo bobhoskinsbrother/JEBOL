@@ -129,7 +129,7 @@ public class WaitNative extends PortWakingNative {
         long left = milliseconds.map(asked -> Math.max(0, asked)).orElse(0L);
         while (true) {
             evaluator.deliverWhatWasPosted();
-            if (isOnlyThese) {
+            if (isOnlyThese || evaluator.isHandlingEvent()) {
                 evaluator.ports().screen().offerShown();
             } else {
                 serveWindows(evaluator);
@@ -273,7 +273,7 @@ public class WaitNative extends PortWakingNative {
     }
 
     private boolean isAnEventPort(Value asked) {
-        return asked instanceof PortValue port && port.schemeName().equals("event");
+        return asked instanceof PortValue port && isEventPort(port);
     }
 
     private Optional<PortValue> findEventPortAmong(List<Value> waitedOn) {

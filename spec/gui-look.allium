@@ -606,6 +606,25 @@ rule TabGoesRoundTheWindow {
     ensures: is_in_view(window, the_face_with_the_keys(window))
 }
 
+-- A panel that an app lays over a window, by appending its gob to the window's,
+-- is a layer of its own. What is under it may not be reachable with the mouse,
+-- so Tab and Enter stay in the layer that has the keys.
+rule TheKeysStayInTheirLayer {
+    when: tab_or_enter_goes_to(window, face)
+    requires: has_the_keys_before(window, previous)
+
+    ensures: layer_of(face) = layer_of(previous)
+}
+
+-- An area is a panel with a text and a scroll bar in it, and a group holds what
+-- is written in it. Neither takes keys, so the first in it that does gets them.
+rule WhatHoldsControlsPassesTheKeysOn {
+    when: a_script_gives_the_keys_to(face)
+    requires: holds_tab_stops(face) and not takes_keys(face)
+
+    ensures: has_the_keys(window_of(face), first_of(tab_stops_in_order(face)))
+}
+
 rule ATabOrderNamesFacesThatAreThere {
     when: a_layout_is_made(layout)
     requires: not every_face_is_in(layout, layout.tab_order)
@@ -629,6 +648,16 @@ rule TheTextOfAFieldGoneToIsSelected {
     requires: takes_typing(face) and not takes_more_than_a_line(face)
 
     ensures: selected_text(face) = text(face)
+}
+
+-- A script may set the text of the field that is being typed in, as a chat
+-- empties its box when the message is sent. What is typed next goes after it.
+rule TypingGoesOnAfterTextAScriptSets {
+    when: a_script_sets_the_value_of(face, text)
+    requires: takes_typing(face) and has_the_keys(face)
+
+    ensures: cursor_of(face) = the_end_of(text)
+    ensures: selected_text(face) = ""
 }
 
 -- The face that has the keys is outlined when it got them from the keyboard or

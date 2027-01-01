@@ -308,6 +308,41 @@ class AnAppDescribesItsWindowsTest {
     }
 
     @Test
+    @DisplayName("a click waits for an action that is still running, and what is expected is looked at meanwhile")
+    void clicksAfterTheActionThatRuns() {
+        app.answerTo("""
+                user: system/options/app-user
+                done: copy []
+                deep: deepest: 0
+                view/no-wait [
+                    button "Move" do [
+                        deep: deep + 1  deepest: max deep deepest
+                        append done 'moves  loop 5 [wait 0.02]  append done 'moved
+                        deep: deep - 1
+                    ]
+                    button "Fail" do [append done 'fails  do make error! "no"]
+                ]
+                user/take-steps {
+                    click "Move"  expect [done = [moves]]
+                    loop 12 [click "Move"]  press 'tab
+                    expect [(length? done) = 26]
+                }
+                until [wait [gui-event-port 0.02]  user/is-done?]
+                """);
+
+        assertThat(app.answerTo("reduce [deepest empty? user/results/1/2]")).isEqualTo("[1 #(true)]");
+        assertThat(app.answerTo("done = collect [loop 13 [keep [moves moved]]]")).isEqualTo("#(true)");
+        app.answerTo("""
+                user/take-steps {click "Fail"}
+                try [loop 9 [wait 0.02]]
+                clear done
+                user/take-steps {click "Move"}
+                loop 9 [wait 0.02]
+                """);
+        assertThat(app.answerTo("done")).isEqualTo("[moves moved]");
+    }
+
+    @Test
     @DisplayName("a click whose code asks a question lets the next steps answer it")
     void answersAQuestionTheClickAsks() {
         assertThat(outcomesOf("""

@@ -1,6 +1,51 @@
 var inbox = [];
 var waitingAnswers = new Map();
 
+const jebolDescend = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([
+  0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+  0x01, 0x06, 0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f,
+  0x03, 0x02, 0x01, 0x00,
+  0x07, 0x08, 0x01, 0x04, 0x64, 0x6f, 0x77, 0x6e, 0x00, 0x00,
+  0x0a, 0x17, 0x01, 0x15, 0x00,
+  0x20, 0x00, 0x45, 0x04, 0x7f, 0x41, 0x00,
+  0x05, 0x20, 0x00, 0x41, 0x01, 0x6b, 0x10, 0x00, 0x41, 0x01, 0x6a, 0x0b, 0x0b,
+]))).exports.down;
+
+const jebolShareOfTheStackToSpare = 0.2;
+const jebolMillisecondsUntilTheBrowserHasCompiledItWell = 25;
+const jebolLevelsToSpare = Math.floor(jebolMeasureStack() * jebolShareOfTheStackToSpare);
+
+function jebolMeasureStack() {
+  var most = 0;
+  var started = performance.now();
+  do {
+    most = Math.max(most, jebolCountLevelsThatFit());
+  } while (performance.now() - started < jebolMillisecondsUntilTheBrowserHasCompiledItWell);
+  return most;
+}
+
+function jebolCountLevelsThatFit() {
+  var levels = 1024;
+  while (jebolCanDescend(levels * 2)) levels *= 2;
+  for (var more = levels / 2; more >= 256; more /= 2) {
+    if (jebolCanDescend(levels + more)) levels += more;
+  }
+  return levels;
+}
+
+function jebolCanDescend(levels) {
+  try {
+    jebolDescend(levels);
+    return true;
+  } catch (tooDeep) {
+    return false;
+  }
+}
+
+function jebolHasStackToSpare() {
+  return jebolCanDescend(jebolLevelsToSpare);
+}
+
 function jebolAsk(number, written) {
   return new Promise(function (answered) {
     waitingAnswers.set(number, answered);

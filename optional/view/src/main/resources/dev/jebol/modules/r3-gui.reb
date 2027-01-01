@@ -486,6 +486,7 @@ gob/data
 ]
 ]
 focus: func [face /clicked] [
+if face [face: guie/keys/first-to-take-keys face]
 guie/keys/hide-outline
 if all [guie/focal-face guie/focal-face <> face] [
 do-style guie/focal-face 'on-focus false
@@ -580,6 +581,24 @@ guie/keys: context [
 		while [all [face/gob/parent object? outer: face/gob/parent/data]] [face: outer]
 		face
 	]
+	layer-of: func [
+		"The top face of a window, or of a panel laid over it, that holds a face."
+		face [object!] /local outer
+	] [
+		while [all [
+			face/gob/parent
+			object? outer: face/gob/parent/data
+			find/same any [select outer 'faces []] face
+		]] [face: outer]
+		face
+	]
+	first-to-take-keys: func [
+		"The face, or when it only holds others the first of them that takes keys."
+		face [object!]
+	] [
+		if any [takes-typing face is-stop face] [return face]
+		any [pick stops-in face 1 face]
+	]
 	is-in-window: func [face [object!] window] [
 		any [none? window same? window/data root-of face]
 	]
@@ -614,7 +633,7 @@ guie/keys: context [
 		bring-into-view face
 	]
 	next-typing: func [face [object!] /local at] [
-		at: find/same stops-in root-of face face
+		at: find/same stops-in layer-of face face
 		while [all [at not tail? at: next at]] [if takes-typing first at [return first at]]
 		none
 	]
@@ -741,7 +760,7 @@ next-focus: funct [
 ] [
 	either typing [
 		either next-face: guie/keys/next-typing face [guie/keys/move-to next-face] [unfocus]
-	] [guie/keys/move-from guie/keys/root-of face face true? back]
+	] [guie/keys/move-from guie/keys/layer-of face face true? back]
 ]
 tall-face?: funct [
 {Returns TRUE if the face is taller than it is wide.}
@@ -2018,6 +2037,13 @@ place [string! none!]
 ] [
 if place [at last face/gob/pane/1/text index? place]
 ]
+go-to-end: funct [
+"Puts the cursor of a face that is being typed in after its text, with nothing marked."
+face [object!]
+] [
+face/state/mark-head: face/state/mark-tail: none
+if face/state/cursor [goto-caret face tail face/facets/text-edit]
+]
 place-in-typed: funct [
 "Where a place in a face's gob's text is in the text typed."
 face [object!]
@@ -2689,16 +2715,17 @@ show-later event/window
 ]
 ]
 key: control: control-up: key-up: context [
-do-event: func [event /local face root] [
+do-event: func [event /local face root holder] [
 root: all [event/window event/window/data]
 face: all [guie/focal-face guie/keys/is-in-window guie/focal-face event/window guie/focal-face]
+holder: either face [guie/keys/layer-of face] [root]
 if face [
 event: do-style face 'on-key event
 if event? event [event: guie/keys/take-key face event]
 while [all [event? event face: parent-face? face]] [event: do-style face 'on-key event]
 ]
 if all [event? event event/type = 'key event/key = #"^-" object? root] [
-guie/keys/move-from root guie/focal-face true? find any [event/flags []] 'shift
+guie/keys/move-from holder guie/focal-face true? find any [event/flags []] 'shift
 ]
 ]
 ]
@@ -4442,6 +4469,7 @@ value [
 face/facets/text-edit: reform any [face/state/value: arg/2 ""]
 clear-text-caret face
 do-style face 'on-update none
+guie/typed/go-to-end face
 fit-text-gob face face/gob/size - (2 * inset-for-touch face) - 2
 ]
 locate [
@@ -4470,6 +4498,7 @@ hidden [guie/typed/hides? face]
 on-clear: [
 clear face/facets/text-edit
 guie/typed/put-in-gob face
+guie/typed/go-to-end face
 show-later face
 ]
 on-scroll: [
