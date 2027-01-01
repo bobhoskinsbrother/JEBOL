@@ -202,6 +202,16 @@ rule AnAppIsStartedWithItsDebugger {
     ensures: every_breakpoint_is_given(server)
 }
 
+-- Java can fail while it starts the app, as it does with no screen to open a window
+-- on. What it wrote is then the only thing that says why, so that is the answer, in
+-- the terminal as to an LLM.
+rule AnAppThatNeverStartedSaysWhy {
+    when: the_process_of_an_app_being_started_ends(app)
+    requires: app.status = starting
+
+    ensures: the_request_fails_with(what_the_process_wrote(app))
+}
+
 -- The LLM finds the app through the local dev tools service. The service forgets
 -- the runner when its debugger disconnects.
 rule AnAppThatIsOpenIsJoined {

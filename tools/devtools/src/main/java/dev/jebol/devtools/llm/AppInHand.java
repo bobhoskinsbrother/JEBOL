@@ -104,6 +104,23 @@ final class AppInHand implements AutoCloseable {
     }
 
     String begin(Collection<AskedBreakpoint> breakpoints, String errorsToStopAt, Wait wait) {
+        try {
+            String standing = attach(breakpoints, errorsToStopAt, wait);
+            requireProcess();
+            return standing;
+        } catch (ToolFailed notBegun) {
+            requireProcess();
+            throw notBegun;
+        }
+    }
+
+    private void requireProcess() {
+        if (debuggee.isLost()) {
+            process.requireStarted();
+        }
+    }
+
+    private String attach(Collection<AskedBreakpoint> breakpoints, String errorsToStopAt, Wait wait) {
         line.ask("initialize", Message.empty().with("clientID", "jebol-mcp")
                 .with("clientName", "LLM").with("linesStartAt1", true));
         line.ask("attach");
@@ -230,8 +247,8 @@ final class AppInHand implements AutoCloseable {
     }
 
     private void requireItStarted() {
-        if (debuggee.isLost() && debuggee.run() == 0) {
-            process.requireStarted();
+        if (debuggee.run() == 0) {
+            requireProcess();
         }
     }
 

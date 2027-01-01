@@ -42,8 +42,8 @@ final class DebuggerLine {
             debuggee.tellLost();
         }
         isLost = true;
-        unanswered.values().forEach(each -> each.completeExceptionally(new ToolFailed(LOST)));
         debuggee.tellLost();
+        unanswered.values().forEach(each -> each.completeExceptionally(new ToolFailed(LOST)));
     }
 
     private void hear(Message message) {
