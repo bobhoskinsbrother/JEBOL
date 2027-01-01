@@ -506,14 +506,8 @@ guie/keys: context [
 	outlined: none
 	outline: make gob! [offset: 0x0 size: 1x1]
 	takes-typing: func [face] [has-actor? face 'on-focus]
-	declared-tab-stop: func [
-		"What a face, or else its style, says of being a tab stop; none when neither does."
-		face [object!]
-	] [
-		either in face/facets 'tab-stop [face/facets/tab-stop] [select select style-of face 'facets 'tab-stop]
-	]
 	is-stop: func [face [object!] /local said] [
-		said: declared-tab-stop face
+		said: get-facet face 'tab-stop
 		true? either logic? said [said] [
 			any [takes-typing face all [has-actor? face 'on-click select face 'reactors]]
 		]
@@ -545,7 +539,7 @@ guie/keys: context [
 				case [
 					not face/gob/parent []
 					has-keys face [keep face]
-					false = declared-tab-stop face []
+					false = get-facet face 'tab-stop []
 					is-stop face [if is-stop-of-group face [keep face]]
 					true [keep stops-in face]
 				]
@@ -847,31 +841,29 @@ face [object!]
 word [word!]
 value
 ] [
-extend face/facets word :value
+put face/facets to set-word! word :value
+]
+facet-of: func [
+"Returns what a face says of a facet, false included, or else what its style says."
+face [object!]
+field [any-word!]
+/local style
+] [
+field: to word! field
+either any [
+not none? select face/facets field
+not style: style-of face
+] [select face/facets field] [select style/facets field]
 ]
 get-facet: funct [
 "Get a named facet(s) from the face or style."
 face [object!]
 field [word! block!] "A word or block of words (set-words allowed)."
 ] [
-either word? field [
-any [
-select face/facets field
-all [
-style: style-of face
-select style/facets field
-]
-]
-] [
+either word? field [facet-of face field] [
 foreach word field [
 if any-word? :word [
-set to word! :word any [
-select face/facets to-word word
-all [
-style: style-of face
-select style/facets to-word word
-]
-]
+set to word! :word facet-of face word
 ]
 ]
 ]

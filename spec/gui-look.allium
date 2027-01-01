@@ -595,6 +595,9 @@ rule ALineOfTextIsShownWhole {
 -- with Tab goes the other way. With the keys nowhere, or in another window, it
 -- starts at the first, or at the last with Shift.
 --
+-- A script changes TAB-STOP while the window is open with SET-FACET. What a face is
+-- given, false included, counts before what its style says.
+--
 -- Radios of one panel are one stop: the chosen one, or the first of them.
 rule TabGoesRoundTheWindow {
     when: tab_pressed(window, pressed)

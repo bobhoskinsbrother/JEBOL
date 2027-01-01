@@ -33,13 +33,8 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    finds, and fix it. The goal is done when the owner says so.
 
    Found and not yet fixed:
-   - **`set-facet` given false leaves the facet as it was,** so an app cannot turn
-     `tab-stop` off while it runs. `extend` skips a false value, and `get-facet` goes on to
-     the style's value when the face's is false.
    - **`open --screen=web` ends with status 1 when its browser goes away,** with "no browser
      is attached to this screen" at `show`. It waits for a browser to come back.
-   - **`ai <app>` gives a misleading message** (`AiSettings`): the owner has not said yet
-     whether to correct it.
 
 #### How to deliver each feature
 

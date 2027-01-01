@@ -13,6 +13,7 @@ import dev.jebol.domain.render.TextMeasurement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.Duration;
@@ -174,6 +175,41 @@ class TheKeyboardWorksWhatTheMouseDoesTest {
                 ]""");
 
         tab("one", "four", "one");
+    }
+
+    @ParameterizedTest(name = "in the look {0}")
+    @EnumSource(GuiLook.class)
+    @DisplayName("a script takes a face out of the order while the window is open, and puts it back")
+    void changesAStopWhileItRuns(GuiLook look) {
+        start(look);
+        answerTo("""
+                w: view/no-wait [one: button "1" two: button "2" three: button "3"]
+                middle-one: named 'two
+                set-facet middle-one 'tab-stop false""");
+        tab("one", "three", "one");
+
+        answerTo("set-facet middle-one 'tab-stop true");
+
+        tab("two", "three");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "set-facet one 'size 50x50 get-facet one 'size | 50x50",
+            "set-facet one 'mine false get-facet one 'mine | #(false)",
+            "set-facet one 'mine true set-facet one 'mine false get-facet one 'mine | #(false)",
+            "set-facet one 'mine true set-facet one 'mine false get-facet one [mine] mine | #(false)",
+            "set-facet one 'mine true set-facet one 'mine none get-facet one 'mine | _",
+            "get-facet one 'nobodys | _",
+            "equal? get-facet one 'text-style select select style-of one 'facets 'text-style | #(true)",
+            "set-facet one 'text-style false get-facet one 'text-style | #(false)"})
+    @DisplayName("a facet of a face is what it was set to, false included, and its style's while it has none")
+    void keepsAFacetThatIsFalse(String asked, String given) {
+        start(GuiLook.values()[0]);
+        answerTo("w: view/no-wait [only: button {1}] mine: none");
+        answerTo("one: named 'only");
+
+        assertThat(answerTo(asked)).isEqualTo(given);
     }
 
     @ParameterizedTest(name = "in the look {0}")
