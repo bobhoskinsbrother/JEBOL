@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.within;
 class TheClockOnAPageEndToEndTest {
 
     private static final DateTimeFormatter AS_PRINTED =
-            DateTimeFormatter.ofPattern("yyyy-M-d H:mm:ss", Locale.ROOT);
+            DateTimeFormatter.ofPattern("yyyy-M-d H:mm[:ss]", Locale.ROOT);
     private static final String TELLING_THE_TIME = """
             Rebol [title: "Clock"]
             tell: func [moment] [
