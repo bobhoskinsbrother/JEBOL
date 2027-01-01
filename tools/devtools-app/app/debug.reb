@@ -168,6 +168,7 @@ debugger: make object! [
 
     hear: func [event /local port] [
         port: event/port
+        unless same? port connection [exit]
         switch event/type [
             lookup [open port]
             connect [greet]
@@ -175,7 +176,7 @@ debugger: make object! [
                 append heard port/data
                 clear port/data
                 foreach message take-messages [receive message]
-                if connection [read port]
+                if same? port connection [read port]
             ]
             wrote [
                 is-sending: false

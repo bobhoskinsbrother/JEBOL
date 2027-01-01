@@ -95,6 +95,7 @@ public final class DevTools {
         Runnable startAgain = debugged.countStart(server::startPagesAgain);
         ChangedScripts scripts = servePage(command, server, startAgain, say);
         debugged.openPort(command, new AppElsewhere(debugged.run(), server, scripts, startAgain), say);
+        server.beginAnswering();
     }
 
     private record DebuggedElsewhere(FilesOnThisMachine files, Debugger breakpoints, RunElsewhere run) {
@@ -379,7 +380,9 @@ public final class DevTools {
     private static DevServer startServer(DevCommand command, Optional<EditorsPages> editorsPages) throws IOException {
         try {
             if (command.site().isPresent()) {
-                return DevServer.servePage(command.folder(), command.site().get(), editorsPages, command.port());
+                return editorsPages.isPresent()
+                        ? DevServer.holdPage(command.folder(), command.site().get(), editorsPages.get(), command.port())
+                        : DevServer.servePage(command.folder(), command.site().get(), command.port());
             }
             if (command.simulatorApp().isPresent()) {
                 return DevServer.serveSimulator(command.folder(), editorsPages, command.port());

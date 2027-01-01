@@ -246,6 +246,10 @@ rule TheCommandCanServeAlone {
 --
 -- Nothing runs on this machine, so jebol's switches and the app's arguments
 -- have nothing to act on, and are refused.
+--
+-- With a debug port the page is answered only once the dev tools' service knows
+-- of the run. A browser opened before that waits, and `test --web` started with
+-- the page finds it.
 rule TheCommandCanRunTheAppOnItsOwnPage {
     when: the_dev_command_is_given(path, options)
     requires: is_a_packaged_site(options.site)

@@ -16,6 +16,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -75,9 +79,9 @@ class AnAppOnItsOwnPageIsDebuggedEndToEndTest {
                 StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE).toString();
     }
 
-    private void startServing() throws IOException {
-        session = new ProcessBuilder(JAVA, "-jar", System.getProperty("jebol.devJar"), "--debug-port", "0",
-                "--site", directory.resolve("site").toString(), app.toString())
+    private void startServing(String... javaOptions) throws IOException {
+        session = new ProcessBuilder(Stream.concat(Stream.concat(Stream.of(JAVA), Stream.of(javaOptions)), Stream.of("-jar", System.getProperty("jebol.devJar"), "--debug-port", "0",
+                "--site", directory.resolve("site").toString(), app.toString())).toList())
                 .directory(directory.toFile()).redirectErrorStream(true).start();
         BufferedReader said = session.inputReader(StandardCharsets.UTF_8);
         assertThat(said.readLine()).startsWith("Serving ");
@@ -99,6 +103,21 @@ class AnAppOnItsOwnPageIsDebuggedEndToEndTest {
 
     private AnOperatorAtThePage openPage() {
         return new AnOperatorAtThePage(browsers, "chrome", address).opensThePage();
+    }
+
+    @Test
+    @DisplayName("the page is answered only once the dev tools' service knows of the run, so a test started with the page finds it")
+    void answersOnceItIsRegistered() throws Exception {
+        save("main.reb", "Rebol [] print {hi}");
+        Path service = AServiceThatTriesThePage.packInto(directory.resolve("service.jar"));
+
+        startServing("-Djebol.devtools.announce=" + service);
+
+        assertThat(directory.resolve(AServiceThatTriesThePage.OUTCOME)).hasContent("held back");
+        try (HttpClient browser = HttpClient.newHttpClient()) {
+            assertThat(browser.send(HttpRequest.newBuilder(URI.create(address)).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        }
     }
 
     @Test

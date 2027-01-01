@@ -111,17 +111,31 @@ public final class DevServer implements AutoCloseable {
         editorsPages().ifPresent(EditorsPages::closeAll);
     }
 
+    static DevServer holdPage(Path folder, Path site, EditorsPages editorsPages, int port) throws IOException {
+        return open(ServedFolder.givenTo("web", folder),
+                watched -> Optional.of(DevSite.at(site, watched, Optional.of(editorsPages))), port);
+    }
+
+    void beginAnswering() {
+        server.start();
+    }
+
     private static DevServer start(ServedFolder served, MakesServedApp app, int port) throws IOException {
+        DevServer opened = open(served, app, port);
+        opened.beginAnswering();
+        return opened;
+    }
+
+    private static DevServer open(ServedFolder served, MakesServedApp app, int port) throws IOException {
         WatchedFiles watched = new WatchedFiles(served);
         try {
             Optional<ServedApp> elsewhere = app.make(watched);
             HttpServer listening = HttpServer.create(
                     new InetSocketAddress(InetAddress.getByAddress(LOOPBACK_NAME, LOOPBACK), port), 0);
-            DevServer started = new DevServer(listening, served, watched, elsewhere);
-            listening.createContext(TOP, started::answer);
-            listening.setExecutor(started.serving);
-            listening.start();
-            return started;
+            DevServer opened = new DevServer(listening, served, watched, elsewhere);
+            listening.createContext(TOP, opened::answer);
+            listening.setExecutor(opened.serving);
+            return opened;
         } catch (IOException | IllegalArgumentException notStarted) {
             watched.close();
             throw notStarted;

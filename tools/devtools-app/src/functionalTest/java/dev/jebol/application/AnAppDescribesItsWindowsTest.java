@@ -97,6 +97,65 @@ class AnAppDescribesItsWindowsTest {
     }
 
     @Test
+    @DisplayName("a key a step presses by name moves the cursor of the field that has the keys")
+    void pressesAKeyByName() {
+        app.answerTo("""
+                view/no-wait [entry: field "abc"]
+                user: system/options/app-user
+                entry: user/actions/face entry
+                focus entry
+                move-cursor entry 'tail 1 none
+                strikes: func [keys [block!]] [
+                    foreach key keys [user/strike key loop 4 [wait [gui-event-port 0]]]
+                    to tag! get-face entry
+                ]
+                """);
+
+        assertThat(app.answerTo("""
+                strikes [left #"1"]""")).isEqualTo("<ab1c>");
+        assertThat(app.answerTo("""
+                strikes [home #"2" right delete]""")).isEqualTo("<2a1c>");
+        assertThat(app.answerTo("""
+                strikes [end #"3"]""")).isEqualTo("<2a1c3>");
+    }
+
+    @Test
+    @DisplayName("sees takes the name of a face, and the words a word holds when no face has that name")
+    void seesAWordsValue() {
+        app.answerTo("""
+                view/no-wait [entry: field "apples" text "some oranges here"]
+                user: system/options/app-user
+                shown: "oranges"
+                absent: "pears"
+                """);
+
+        assertThat(app.answerTo("user/actions/sees entry")).isEqualTo("#(true)");
+        assertThat(app.answerTo("user/actions/sees 'entry")).isEqualTo("#(true)");
+        assertThat(app.answerTo("user/actions/sees shown")).isEqualTo("#(true)");
+        assertThat(app.answerTo("user/actions/sees absent")).isEqualTo("#(false)");
+        assertThat(app.answerTo("user/actions/sees gone")).isEqualTo("#(false)");
+    }
+
+    @Test
+    @DisplayName("text a field hides is described as the dots the user sees, until the field shows it")
+    void describesHiddenTextAsDots() {
+        app.answerTo("""
+                view/no-wait [pass: password-field "open sesame"]
+                user: system/options/app-user
+                """);
+
+        assertThat(app.answerTo("user/describe-windows"))
+                .contains("password-field pass ", "•••••••••••").doesNotContain("sesame");
+        assertThat(app.answerTo("mold user/window-data none false")).doesNotContain("sesame");
+        assertThat(app.answerTo("user/actions/sees {open sesame}")).isEqualTo("#(false)");
+
+        app.answerTo("set-face/field user/actions/face pass false 'hidden");
+
+        assertThat(app.answerTo("user/describe-windows")).contains("open sesame");
+        assertThat(app.answerTo("user/actions/sees {open sesame}")).isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("tabs, a drop-down, a switch, a status and the two other lists say what they offer and what is chosen")
     void showsTheOtherControls() {
         openControls();

@@ -45,8 +45,13 @@ unless select system/options 'app-user [
             found
         ]
 
+        text-typed: func ["The text of a face that takes typing, as the user sees it" face /local text] [
+            text: get-facet face 'text-edit
+            either all [text select face/facets 'hidden] [append/dup copy "" #"•" length? text] [text]
+        ]
+
         words-of-face: func [face /local text] [
-            text: any [get-facet face 'text-edit get-facet face 'text-body get-facet face 'text]
+            text: any [text-typed face get-facet face 'text-body get-facet face 'text]
             if block? text [
                 text: rejoin collect [foreach part text [if string? part [keep part]]]
             ]
@@ -293,12 +298,18 @@ unless select system/options 'app-user [
             give compose [type: (to lit-word! kind) window: (place/1) offset: (place/2)]
         ]
 
-        strike: func [key [char! word!] /local kinds] [
+        strike: func [key [char! word!] /local kinds pressed] [
             if empty? list-windows [do make error! "the app has no window open"]
+            pressed: either word? key [
+                reduce [quote code: index? any [
+                    find system/catalog/event-keys key
+                    do make error! ajoin ["there is no key named " key]
+                ]]
+            ] [reduce [quote key: key]]
             kinds: either char? key [[key key-up]] [[control control-up]]
             foreach kind kinds [
                 unless empty? list-windows [
-                    give compose [type: (to lit-word! kind) window: (last list-windows) key: (either word? key [to lit-word! key] [key])]
+                    give compose [type: (to lit-word! kind) window: (last list-windows) (pressed)]
                 ]
             ]
         ]
@@ -496,11 +507,12 @@ unless select system/options 'app-user [
                 get-face pick require-face what 4
             ]
             sees: func [
-                "Whether a window has a face with this name or these words, or words with these in them"
-                'what [word! lit-word! string!]
+                "Whether a window has a face with this name or these words, or words with these in them. A word no face has as its name stands for the words it holds"
+                'what [word! lit-word! string!] /local held
             ] [
                 to logic! any [
                     find-face what
+                    all [word? what string? held: attempt [get what] what: held find-face what]
                     all [
                         string? what
                         foreach window list-windows [

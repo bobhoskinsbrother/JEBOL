@@ -9,8 +9,11 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -101,6 +104,36 @@ class TheServiceChecksItsClientsRequestsTest {
                     equal? changes-in owner-inbox [[llm-connected name "Helper"] [llm-disconnected name "Helper"]]
                 ]
                 """);
+    }
+
+    @Test
+    @DisplayName("what a debugger's old connection still reports after it was given up changes nothing")
+    void ignoresAnOldConnection() throws IOException {
+        try (ServerSocket debugger = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            app.answerTo(String.format("""
+                    open-notes owner-client
+                    debug: owner-client/current-app/debug
+                    debug/connect %d
+                    old: debug/connection
+                    late: func [type] [
+                        either error? outcome: try/all [
+                            debug/hear make event! compose [type: (to lit-word! type) port: (old)] false
+                        ] [outcome/id] ['nothing]
+                    ]
+                    outcome: none
+                    debug/lose""", debugger.getLocalPort()));
+
+            for (String type : List.of("lookup", "connect", "read", "wrote", "close", "error")) {
+                assertThat(app.answerTo("late '" + type)).as(type).isEqualTo("nothing");
+            }
+            app.answerTo("debug/connect " + debugger.getLocalPort());
+            app.answerTo("newer: debug/connection");
+            for (String type : List.of("read", "wrote", "close", "error")) {
+                assertThat(app.answerTo("late '" + type)).as(type).isEqualTo("nothing");
+                assertTrue("same? newer debug/connection");
+            }
+            app.answerTo("debug/lose");
+        }
     }
 
     private void watchAnLlm() {

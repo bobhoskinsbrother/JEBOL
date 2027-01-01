@@ -1032,6 +1032,7 @@ rule AnAppDescribesItsOwnWindows {
     ensures: the_windows_are_numbered_from_one_back_to_front_with_titles_and_sizes(debugger)
     ensures: only_the_last_window_is_marked_front(debugger)
     ensures: faces_with_names_words_or_values_include_their_style_position_and_size(debugger)
+    ensures: text_a_field_hides_is_described_as_the_dots_the_user_sees(debugger)
     ensures: checkboxes_and_radio_buttons_report_on_or_off_even_when_unchecked(debugger)
     ensures: a_list_of_any_kind_reports_its_rows_in_order_as_data(debugger)
     ensures: tabs_and_drop_downs_report_their_choices_and_which_is_chosen(debugger)
@@ -1307,6 +1308,7 @@ rule WhenAnIndependentRunnerEndsItsPortIsForgotten {
     ensures: requests_for_its_debug_port_fail(folder)
     ensures: clients_looking_at_the_app_see_that_it_ended(folder)
     ensures: a_subsequent_runner_can_register_for_the_same_folder(folder)
+    ensures: what_its_connection_reports_later_changes_nothing_and_does_not_end_the_service(workbench)
 }
 
 ------------------------------------------------------------
