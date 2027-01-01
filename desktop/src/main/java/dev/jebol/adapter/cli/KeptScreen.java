@@ -102,7 +102,7 @@ abstract class KeptScreen implements AutoCloseable {
                 page.announceTo(out);
             }
             HostPorts attached = page.showScreenOf(ports);
-            page.waitForBrowser(givenUp);
+            page.waitForBrowser(out, givenUp);
             return attached;
         }
 

@@ -104,6 +104,101 @@ class AScriptOnTheWebScreenWaitsForABrowserEndToEndTest {
 
     @Test
     @Timeout(60)
+    @DisplayName("a script whose browser went away waits for one at its next window, says so, and goes on in it")
+    void waitsForABrowserToComeBack(@TempDir Path directory) throws Exception {
+        CompletableFuture<Integer> running = startTheCommandLine(directory, """
+                view/no-wait make gob! [size: 100x100 color: 1.1.1]
+                print {showing}
+                do-events
+                print {closed}
+                view/no-wait make gob! [size: 100x100 color: 2.2.2]
+                print {showing again}
+                """);
+        String address = awaitTheAddress();
+        closeTab(openABrowser(address), address);
+
+        awaitPrinted("closed");
+        awaitPrinted("open it again");
+        assertThat(readWhatHasBeenPrinted()).doesNotContain("showing again");
+        assertThat(running).isNotDone();
+
+        InputStream thePictures = openABrowser(address);
+        try {
+            assertThat(running.get()).as(readWhatHasBeenPrinted()).isZero();
+        } finally {
+            thePictures.close();
+        }
+        assertThat(readWhatHasBeenPrinted()).contains("showing again").doesNotContain("no browser is attached");
+    }
+
+    private void closeTab(InputStream pictures, String address) throws Exception {
+        awaitPrinted("showing");
+        pictures.close();
+        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(address + "event"))
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"type":"close"}""")).build(), HttpResponse.BodyHandlers.discarding());
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a script whose tab somebody closed has its windows closed and ends, waiting for no browser")
+    void endsWhenItsTabIsClosed(@TempDir Path directory) throws Exception {
+        CompletableFuture<Integer> running = startTheCommandLine(directory, """
+                view/no-wait [title "Closing"]
+                print {showing}
+                do-events
+                print {closed}
+                """);
+        String address = awaitTheAddress();
+
+        closeTab(openABrowser(address), address);
+
+        assertThat(running.get()).as(readWhatHasBeenPrinted()).isZero();
+        assertThat(readWhatHasBeenPrinted()).contains("closed").doesNotContain("open it again");
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a script whose browser was lost without a word goes on in the next one, its window still open")
+    void goesOnAfterALostBrowser(@TempDir Path directory) throws Exception {
+        CompletableFuture<Integer> running = startTheCommandLine(directory, """
+                shown: make gob! [size: 100x100 color: 1.1.1]
+                view/no-wait shown
+                print {showing}
+                forever [
+                    wait 0.1
+                    shown/size: shown/size + 1x0
+                    show shown
+                    if exists? %stop [break]
+                ]
+                print [{ended with} length? system/view/screen-gob]
+                """);
+        String address = awaitTheAddress();
+        InputStream lost = openABrowser(address);
+        awaitPrinted("showing");
+        lost.close();
+        awaitPrinted("open it again");
+
+        InputStream thePictures = openABrowser(address);
+        try {
+            Files.writeString(directory.resolve("stop"), "");
+            assertThat(running.get()).as(readWhatHasBeenPrinted()).isZero();
+        } finally {
+            thePictures.close();
+        }
+        assertThat(readWhatHasBeenPrinted()).contains("ended with 1");
+    }
+
+    private void awaitPrinted(String wanted) {
+        while (!readWhatHasBeenPrinted().contains(wanted)) {
+            assertThat(Thread.interrupted()).as("still waiting for " + wanted + " after " + readWhatHasBeenPrinted())
+                    .isFalse();
+            Thread.onSpinWait();
+        }
+    }
+
+    @Test
+    @Timeout(60)
     @DisplayName("a script that views a layout block, as the 2010 GUI's guide writes it, opens the GUI's window with nothing loaded first")
     void viewsALayoutBlock(@TempDir Path directory) throws Exception {
         CompletableFuture<Integer> running = startTheCommandLine(directory, """

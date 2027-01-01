@@ -297,6 +297,11 @@ public final class OneSurfaceScreen extends GobScreen {
     }
 
     @Override
+    protected boolean awaitDisplay() {
+        return viewer.awaitConnection();
+    }
+
+    @Override
     protected Denied refuseWithNoService() {
         return new Denied("no-service", "no browser is attached to this screen");
     }
@@ -666,6 +671,9 @@ public final class OneSurfaceScreen extends GobScreen {
 
     public interface Viewer {
         boolean isConnected();
+        default boolean awaitConnection() {
+            return isConnected();
+        }
         void paint(List<DrawingCommand> painting);
         TextMeasurement textMeasurement(DefaultFont carried);
         default void takePostedLines() {

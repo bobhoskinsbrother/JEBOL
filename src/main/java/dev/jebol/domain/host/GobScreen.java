@@ -112,7 +112,7 @@ public abstract class GobScreen implements ScreenPort {
 
     @Override
     public void show(GobValue gob) {
-        if (!hasDisplay()) {
+        if (!hasDisplay() && !onlyClosesWindows(gob) && !awaitDisplay()) {
             throw refuseWithNoService();
         }
         if (root == null) {
@@ -149,6 +149,19 @@ public abstract class GobScreen implements ScreenPort {
     }
 
     protected abstract void arrangeOpenWindow(GobValue window, WindowArrangement arrangement);
+
+    private boolean onlyClosesWindows(GobValue gob) {
+        if (root == null) {
+            return false;
+        }
+        return gob.sharesStorageWith(root)
+                ? rootPaneChildren().isEmpty() && !gobWithWindow().isEmpty()
+                : !isInRootsPane(gob) && hasWindow(gob);
+    }
+
+    protected boolean awaitDisplay() {
+        return hasDisplay();
+    }
 
     protected abstract Denied refuseWithNoService();
 

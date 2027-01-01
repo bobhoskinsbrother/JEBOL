@@ -31,7 +31,7 @@ public final class ServedPage implements AutoCloseable {
         HostPorts attached = page.showScreenOf(ports);
         if (forScript) {
             page.announceTo(out);
-            page.waitForBrowser(() -> false);
+            page.waitForBrowser(out, () -> false);
         } else {
             page.announceTo(out, " -- open it, then VIEW.");
         }
@@ -85,7 +85,15 @@ public final class ServedPage implements AutoCloseable {
                 .withWindows(new PageWindows(serving, picked));
     }
 
-    public void waitForBrowser(BooleanSupplier givenUp) {
+    public void waitForBrowser(PrintStream out, BooleanSupplier givenUp) {
+        serving.waitForBrowserWith(() -> {
+            announceTo(out, " -- the script waits until you open it again.");
+            waitUntilConnected(givenUp);
+        });
+        waitUntilConnected(givenUp);
+    }
+
+    private void waitUntilConnected(BooleanSupplier givenUp) {
         while (!serving.isConnected() && !givenUp.getAsBoolean()) {
             try {
                 Thread.sleep(BROWSER_POLLING_WAIT_MILLISECONDS);

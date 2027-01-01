@@ -664,6 +664,13 @@ rule EachCommandLineScreenBringsItsOwnDialogs {
 -- that is what happened to the first person to try it, on 2026-10-09. At the
 -- console, with no script, nothing waits: the prompt says to open the page
 -- before VIEW, and a person can do that in either order.
+--
+-- A browser can go away while the script runs, which closes the windows on the page.
+-- The next SHOW that puts something on the page waits for one as the start did, and
+-- the address is printed again, so the script goes on in the browser that opens it. A
+-- SHOW that only takes windows away does not wait, so a script whose page somebody
+-- closed can end. The page is written to every second, so one that has gone is known
+-- to have.
 rule AScriptOnTheWebScreenWaitsForABrowser {
     when: run: ScriptRun.created
     requires: the_screen_asked_for_is_the_web()
@@ -671,6 +678,7 @@ rule AScriptOnTheWebScreenWaitsForABrowser {
     ensures:
         the_page_address_is_printed()
         the_script_starts_after(a_browser_has_opened_the_page())
+        each_show_of_something_while_no_browser_has_the_page_waits_until_one_opens_it_again()
 }
 
 -- A script run from the command line has no time limit, as `r3 script.r3`

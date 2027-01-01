@@ -32,6 +32,8 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -51,13 +53,19 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     private final String root = "/" + makeKey() + "/";
     private final HistoryMessage history = new HistoryMessage();
 
+    private static final byte[] BEAT = ":\n\n".getBytes(StandardCharsets.UTF_8);
+    private static final long SECONDS_BETWEEN_BEATS = 1;
+
     private final HttpServer server;
     private final DefaultFont font;
     private final List<OutputStream> browserConnections = new CopyOnWriteArrayList<>();
+    private final ScheduledExecutorService beating = Executors.newSingleThreadScheduledExecutor(
+            work -> Thread.ofPlatform().daemon().name("browser-beat").unstarted(work));
     private final AtomicInteger asksMade = new AtomicInteger();
     private final Map<Integer, CompletableFuture<PageAnswer>> waitingForAnswers = new ConcurrentHashMap<>();
     private final CarriedFaces faces;
     private volatile OneSurfaceScreen screen;
+    private volatile Runnable waitForBrowser = () -> { };
     private volatile String capturedFunctionKeys;
     private volatile boolean hasUnsavedWork;
     private volatile int width;
@@ -93,6 +101,8 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
                     exchange -> serving.serveCarriedScript(exchange, CARRIED_SCRIPTS + script));
         }
         listening.start();
+        serving.beating.scheduleWithFixedDelay(() -> serving.writeToRegisteredBrowsers(BEAT),
+                SECONDS_BETWEEN_BEATS, SECONDS_BETWEEN_BEATS, TimeUnit.SECONDS);
         return serving;
     }
 
@@ -136,6 +146,18 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     @Override
     public boolean isConnected() {
         return !browserConnections.isEmpty();
+    }
+
+    @Override
+    public boolean awaitConnection() {
+        if (!isConnected()) {
+            waitForBrowser.run();
+        }
+        return isConnected();
+    }
+
+    void waitForBrowserWith(Runnable waiting) {
+        waitForBrowser = waiting;
     }
 
     @Override
@@ -204,6 +226,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     @Override
     public void close() {
+        beating.shutdownNow();
         server.stop(0);
         browserConnections.clear();
     }
@@ -287,7 +310,10 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     }
 
     private void dispatchToRegisteredBrowsers(String event, String payload) {
-        byte[] message = eventBytes(event, payload);
+        writeToRegisteredBrowsers(eventBytes(event, payload));
+    }
+
+    private void writeToRegisteredBrowsers(byte[] message) {
         for (OutputStream stream : browserConnections) {
             try {
                 synchronized (stream) {
