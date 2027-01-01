@@ -554,3 +554,36 @@ the script.
 
 **Done when** no Python is left in the project, and each shell script left is one of those
 that stay.
+
+### 42. Passkeys: logging in with a fingerprint, a face or a PIN
+
+The owner, 2027-01-01, from building WhatsUp, which begins with passwords and does not wait
+for this. An app can log somebody in with what unlocks their device, and the service keeps
+only a public key, so it has no secret to lose.
+
+**What a script can do:**
+
+1. **Ask whether this device can do it,** so the app offers a password where it cannot.
+2. **Make a passkey for an account,** from the service's challenge and who the account is
+   for. It gets back what the service has to keep.
+3. **Log in with one,** from a challenge. The device asks for the fingerprint, face or PIN,
+   and the script gets back a signed answer to send to the service.
+4. **Check that answer in the service,** which is a REBOL script too: the signature, the
+   challenge, the site it was made for, and that the count of its uses went up.
+
+Somebody who cancels is a clear answer and not an error, so the app can offer the password.
+
+**Where, in this order:** a page in a browser, through WebAuthn, then the desktop, then
+Android if it comes as part of it. A platform that cannot do it says so.
+
+**To settle first:**
+
+- How it looks in REBOL.
+- Whether it belongs in an extension.
+- What each desktop lets an app do with no paid membership and no library JEBOL cannot
+  carry. macOS may ask for an entitlement that only a paid Apple account gives, and Linux may
+  have nothing that every desktop shares.
+- Which site an app that is not on a page belongs to, as a passkey is made for one site.
+
+**Done when** an app on a page makes a passkey and logs in with it, a service on JEBOL
+checks the answer and refuses a wrong one, and each platform does it or says that it cannot.
