@@ -1,5 +1,6 @@
 package dev.jebol.devtools;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 final class StartScript {
@@ -12,40 +13,38 @@ final class StartScript {
             for java in /usr/lib/jvm/java-%d-openjdk-*/bin/java; do
                 [ -x "$java" ] && break
             done""".formatted(JavaRequired.VERSION);
-    private static final String TYPED = "-Djebol.started=typed ";
-    private static final String STARTED_FROM_A_MENU = "";
 
     private StartScript() {
     }
 
-    static String besideTheApp(AppDeclaration declaration) {
+    static String besideItsFiles(Launched launched) {
         String chooseArguments = """
                 if [ "$(uname)" = Darwin ]; then
-                    set -- %s %s "-Xdock:icon=$here/%s" %s "$@"
+                    set -- %s %s "$@"
                 else
                     set -- %s "$@"
-                fi""".formatted(PackageMac.MAC_GESTURES_EXPORTED, quote("-Xdock:name=" + declaration.title()),
-                DesktopPackage.APP_ICON_FILE, DesktopPackage.MAIN_CLASS, DesktopPackage.MAIN_CLASS);
-        return write(declaration, OWN_FOLDER, chooseArguments, JAVA_OF_ITS_CALLER, TYPED);
+                fi""".formatted(quoteAll(launched.optionsOnMac()), launched.mainClass(), launched.mainClass());
+        return write(launched, OWN_FOLDER, chooseArguments, JAVA_OF_ITS_CALLER, launched.optionsWhenTyped());
     }
 
-    static String typedOnLinux(AppDeclaration declaration, String installed) {
-        return write(declaration, installed, startMainClass(), JAVA_OF_UBUNTU, TYPED);
+    static String typedOnLinux(Launched launched, String installed) {
+        return write(launched, installed, startMainClass(launched), JAVA_OF_UBUNTU, launched.optionsWhenTyped());
     }
 
-    static String fromLinuxMenu(AppDeclaration declaration, String installed) {
-        return write(declaration, installed, startMainClass(), JAVA_OF_UBUNTU, STARTED_FROM_A_MENU);
+    static String fromLinuxMenu(Launched launched, String installed) {
+        return write(launched, installed, startMainClass(launched), JAVA_OF_UBUNTU, List.of());
     }
 
-    private static String startMainClass() {
+    private static String startMainClass(Launched launched) {
         return """
                 set -- %s "$@"
-                """.formatted(DesktopPackage.MAIN_CLASS).stripTrailing();
+                """.formatted(launched.mainClass()).stripTrailing();
     }
 
-    private static String write(AppDeclaration declaration, String folder, String chooseArguments, String findJava,
-                                String started) {
-        String properties = LaunchProperties.list(declaration).stream().map(StartScript::quoteWithFolder)
+    private static String write(Launched launched, String folder, String chooseArguments, String findJava,
+                                List<String> startedWith) {
+        String typed = startedWith.stream().map(option -> option + " ").collect(Collectors.joining());
+        String options = launched.options().stream().map(StartScript::quoteWithFolder)
                 .collect(Collectors.joining(" \\\n    "));
         return """
                 #!/bin/sh
@@ -55,11 +54,15 @@ final class StartScript {
                 exec "$java" %s\\
                     %s \\
                     -cp "$here/*" "$@"
-                """.formatted(folder, chooseArguments, findJava, started, properties);
+                """.formatted(folder, chooseArguments, findJava, typed, options);
     }
 
-    private static String quoteWithFolder(String property) {
-        return quote(property).replace(LaunchProperties.APP_FOLDER, """
+    private static String quoteAll(List<String> options) {
+        return options.stream().map(StartScript::quoteWithFolder).collect(Collectors.joining(" "));
+    }
+
+    private static String quoteWithFolder(String option) {
+        return quote(option).replace(LaunchProperties.APP_FOLDER, """
                 '"$here"'""");
     }
 

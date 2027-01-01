@@ -107,6 +107,11 @@ public final class AppFiles {
         }
     }
 
+    static Path writeText(Path file, String text) throws IOException {
+        Files.createDirectories(file.getParent());
+        return Files.writeString(file, text);
+    }
+
     public static void deleteRecursively(Path target) {
         if (!Files.exists(target)) {
             return;

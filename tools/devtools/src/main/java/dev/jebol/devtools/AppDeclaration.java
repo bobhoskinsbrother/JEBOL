@@ -32,4 +32,10 @@ public record AppDeclaration(
         Optional<String> downloads,
         Optional<String> repository,
         Optional<String> licence) {
+
+    AppDeclaration withVersion(String released) {
+        return new AppDeclaration(directory, title, identity, released, build, icon, summary, publisher, contact, website,
+                category, colour, declaredColour, look, uses, requires, product, files, entry, iconForeground, command,
+                downloads, repository, licence);
+    }
 }

@@ -5,14 +5,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 
 final class PackageApt implements AppPackage {
 
-    private static final String DESKTOP_TEMPLATE = "app.desktop";
-    private static final String MENU_LAUNCHER = "launch";
     private static final int KILOBYTE = 1024;
 
     private final Workshop workshop;
@@ -23,22 +21,35 @@ final class PackageApt implements AppPackage {
 
     @Override
     public void make() {
-        AppDeclaration declaration = workshop.readDeclarationFor(Platform.LINUX);
-        ManagersFields fields = ManagersFields.require("APT", declaration,
-                List.of(ManagersFields.Field.COMMAND, ManagersFields.Field.REPOSITORY));
-        AptSigning signing = AptSigning.require(workshop, declaration, System.getenv());
+        AppContents app = new AppContents(workshop.readDeclarationFor(Platform.LINUX));
+        ManagersFields fields = requireFields(app.declaration());
+        AptSigning signing = AptSigning.require(workshop, app.declaration(), System.getenv());
         workshop.generate(Platform.LINUX);
+        make(app, fields, signing);
+    }
+
+    void make(CommandContents contents) {
+        ManagersFields fields = requireFields(contents.declaration());
+        make(contents, fields, AptSigning.require(workshop, contents.declaration(), System.getenv()));
+    }
+
+    private static ManagersFields requireFields(AppDeclaration declaration) {
+        return ManagersFields.require("APT", declaration,
+                List.of(ManagersFields.Field.COMMAND, ManagersFields.Field.REPOSITORY));
+    }
+
+    private void make(CommandContents contents, ManagersFields fields, AptSigning signing) {
+        AppDeclaration declaration = contents.declaration();
         Path work = workshop.work().resolve("apt");
         AppFiles.deleteRecursively(work);
         Path root = work.resolve("root");
         AptRepository repository = new AptRepository(work.resolve("repository"));
         try {
-            List<Path> runnable = layOut(declaration, fields.command(), root);
+            List<Path> runnable = layOut(contents, fields.command(), root);
             Files.createDirectories(repository.folder());
             Path deb = repository.folder().resolve(fields.command() + "_" + declaration.version() + "_all.deb");
-            String control = writeControl(declaration, fields.command(), root);
-            long changedAt = Files.getLastModifiedTime(declaration.directory().resolve(AppReb.FILE)).toMillis() / 1000;
-            DebArchive.write(deb, control, root, runnable, changedAt);
+            String control = writeControl(contents, fields.command(), root);
+            DebArchive.write(deb, control, root, runnable, contents.changedAt());
             repository.writeIndex(control, deb);
             repository.writeSignedRelease(declaration, Instant.now(), signing, workshop, work.resolve("Release"));
             Path publicKey = work.resolve("key.asc");
@@ -51,39 +62,17 @@ final class PackageApt implements AppPackage {
         }
     }
 
-    private List<Path> layOut(AppDeclaration declaration, String command, Path root) throws IOException {
+    private static List<Path> layOut(CommandContents contents, String command, Path root) throws IOException {
         String installed = "/usr/share/" + command;
-        String identity = declaration.identity();
-        Path share = root.resolve("usr/share");
-        Path own = share.resolve(command);
-        AppFiles.copy(declaration, Platform.LINUX, own.resolve(DesktopPackage.CARRIED_FOLDER), Set.of());
-        DesktopPackage.copyRuntime(declaration, own);
-        Path typed = writeText(root.resolve("usr/bin").resolve(command), StartScript.typedOnLinux(declaration, installed));
-        Path launcher = writeText(own.resolve(MENU_LAUNCHER), StartScript.fromLinuxMenu(declaration, installed));
-        IconSizes.writePng(IconImage.read(declaration.icon()), PackageDeb.ICON_SIZE,
-                share.resolve("icons/hicolor/256x256/apps").resolve(identity + ".png"));
-        Path template = Projects.folderFor(workshop.app(), Platform.LINUX).resolve(DESKTOP_TEMPLATE);
-        if (Files.isRegularFile(template)) {
-            writeText(share.resolve("applications").resolve(identity + ".desktop"),
-                    writeMenuEntry(declaration, template, installed + "/" + MENU_LAUNCHER));
-        }
-        if (PackageDeb.isStartedByDBus(declaration.uses())) {
-            writeText(share.resolve("dbus-1/services").resolve(identity + ".service"),
-                    PackageDeb.dbusServiceFor(identity, installed + "/" + MENU_LAUNCHER));
-        }
-        return List.of(typed, launcher);
+        contents.copyInto(root.resolve(installed.substring(1)), Platform.LINUX);
+        List<Path> runnable = new ArrayList<>(contents.addToLinuxDesktop(root, installed));
+        runnable.add(AppFiles.writeText(root.resolve("usr/bin").resolve(command),
+                StartScript.typedOnLinux(contents.launched(), installed)));
+        return runnable;
     }
 
-    private static String writeMenuEntry(AppDeclaration declaration, Path template, String launcher) throws IOException {
-        String filled = Placeholders.of(declaration).fill(Files.readString(template), Placeholders.Escaping.PLAIN);
-        String jpackages = "/opt/" + Placeholders.packageName(declaration);
-        String name = Placeholders.launcherName(declaration);
-        return PackageDeb.desktopEntryFor(filled, declaration.uses())
-                .replace(jpackages + "/bin/" + name, launcher)
-                .replace(jpackages + "/lib/" + name + ".png", declaration.identity());
-    }
-
-    private static String writeControl(AppDeclaration declaration, String command, Path root) throws IOException {
+    private static String writeControl(CommandContents contents, String command, Path root) throws IOException {
+        AppDeclaration declaration = contents.declaration();
         return """
                 Package: %s
                 Version: %s
@@ -95,14 +84,9 @@ final class PackageApt implements AppPackage {
                 Priority: optional
                 %sDescription: %s
                 """.formatted(command, declaration.version(), AptSigning.maintainer(declaration), kilobytesIn(root),
-                requiredPackage(declaration.product()),
+                contents.javaFromApt(),
                 declaration.website().map(website -> "Homepage: " + website + "\n").orElse(""),
                 AptRepository.onOneLine(declaration.summary()));
-    }
-
-    private static String requiredPackage(Product product) {
-        String whole = "openjdk-" + JavaRequired.VERSION + "-jre";
-        return product == Product.CORE ? whole + "-headless" : whole;
     }
 
     private static long kilobytesIn(Path folder) throws IOException {
@@ -113,10 +97,5 @@ final class PackageApt implements AppPackage {
             }
         }
         return Math.ceilDiv(bytes, KILOBYTE);
-    }
-
-    private static Path writeText(Path file, String text) throws IOException {
-        Files.createDirectories(file.getParent());
-        return Files.writeString(file, text);
     }
 }

@@ -312,6 +312,30 @@ val jebolCommand = tasks.register<Sync>("assembleJebolCommand") {
     into(tools.layout.buildDirectory.dir("jebol-command"))
 }
 
+val release = sourceSets.create("release")
+release.compileClasspath += sourceSets.main.get().output
+release.runtimeClasspath += sourceSets.main.get().output
+configurations.named(release.implementationConfigurationName) {
+    extendsFrom(configurations["implementation"])
+}
+sourceSets["endToEndTest"].compileClasspath += release.output
+sourceSets["endToEndTest"].runtimeClasspath += release.output
+
+val jebolDeclaration = tools.file("jebol-command")
+
+fun packagesJebolFor(manager: String) =
+    tasks.register<JavaExec>("packageJebolFor${manager.replaceFirstChar(Char::uppercase)}") {
+        group = "publishing"
+        description = "The command jebol as a package for $manager, and what installs it, in build/jebol-packages"
+        dependsOn(jebolCommand)
+        classpath = release.runtimeClasspath
+        mainClass = "dev.jebol.devtools.JebolPackages"
+        args(manager, jebolDeclaration.path, jebolCommand.get().destinationDir.path, JEBOL_RELEASE,
+            tools.layout.buildDirectory.dir("jebol-packages").get().asFile.path)
+    }
+
+listOf("brew", "apt").forEach(::packagesJebolFor)
+
 tasks.withType<Test>().configureEach {
     systemProperty("jebol.gradleClient", tools.file("gradle/wrapper/gradle-wrapper.jar").path)
     systemProperty("jebol.templates", file("src/templates").path)
@@ -327,6 +351,7 @@ tasks.named<Test>("endToEndTests") {
     dependsOn(publishDevtools, jebolCommand)
     runsTheDevtoolsJar()
     systemProperty("jebol.commandFolder", jebolCommand.get().destinationDir.path)
+    systemProperty("jebol.commandDeclaration", jebolDeclaration.path)
     if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {
         maxParallelForks = 1
     }
