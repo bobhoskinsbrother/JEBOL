@@ -150,10 +150,9 @@ downloaded from GitHub before it goes to any system's store.
     for JEBOL's own.
   - **Done,** and decision 113 says how: `package --apt`, `--brew` and `--winget` for
     anybody's app, and JEBOL's own command with `packageJebolForApt`, `packageJebolForBrew`
-    and `packageJebolForWinget`. What is left of it: Homebrew on a Mac, and whether macOS
-    warns; what each manager's trial did by hand becomes a test; `ci release` makes the
-    packages and publishes them; and `winget install` from Microsoft's repository, which can
-    be tried only once it is there.
+    and `packageJebolForWinget`. What is left of it: what each manager's trial did by hand
+    becomes a test; `ci release` makes the packages and publishes them; and `winget install`
+    from Microsoft's repository, which can be tried only once it is there.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager; and beside the dev tools'
     app of another version, as the two share one service. The install command goes in
@@ -199,8 +198,8 @@ downloaded from GitHub before it goes to any system's store.
 
 The path to the rest:
 
-1. The owner: an account on the Plugin Portal, a signing key, and a user token for
-   Central, which its site shows only once. The account on Central is had.
+1. The owner: an account on the Plugin Portal and a signing key. The account on Central
+   and its user token are had; the token is with CI's other secrets.
 2. The build: for each jar its sources, documentation, POM, checksums and
    signature, and a project outside this one that takes JEBOL from a local
    repository made so.
@@ -208,7 +207,11 @@ The path to the rest:
    checked and not yet published, builds the outside project against them, and then
    publishes them there and on the Plugin Portal. The keys live with CI's other
    secrets.
-4. **Getting started says how to get JEBOL, not how to build it.** The owner,
+4. **The docs are brought up to date after the packaging and the release work,** the
+   owner, 2027-01-01: how to install `jebol` with each package manager, how to upgrade and
+   remove it, the dev tools' app, and every page that tells its reader to download the jar
+   or to install Java first. Each command in them is run on the system it is for.
+5. **Getting started says how to get JEBOL, not how to build it.** The owner,
    2026-12-26. The guide's front page opens with the dev tools to download, for
    writing an app, and the libraries on Maven Central, with the lines to paste for
    Gradle and for Maven, for using JEBOL from Java. Building from source comes off

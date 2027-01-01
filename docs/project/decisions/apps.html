@@ -534,7 +534,8 @@ out. The rules are in <code>spec/packaging.allium</code>.</p>
 <p><strong>The manager brings the Java, where it can.</strong> An app's package for APT or Homebrew
 names Java 25 as a dependency and carries none. <code>jebol</code> needs a whole JDK, since the dev
 tools cut down a Java and package apps with it, and names one for all three. The formula
-says <code>openjdk@25</code>, because <code>openjdk</code> is a later one. Ubuntu 22.04, 24.04, 25.10 and 26.04
+says <code>openjdk@25</code>, because <code>openjdk</code> is a later one. macOS gives no warning about
+what Homebrew installs, as it marks nothing it downloads. Ubuntu 22.04, 24.04, 25.10 and 26.04
 have <code>openjdk-25</code>.</p>
 
 <p><strong>APT's repository is always at one address.</strong> APT looks for an upgrade where it found
