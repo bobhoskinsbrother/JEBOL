@@ -13,6 +13,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -155,6 +158,44 @@ class JavaMachineTest {
 
         assertThat(Files.readString(launcher)).contains("""
                 --root "C:\\\\" --data "/C/data/" %*""");
+    }
+
+    private static Path writeLeftover(Path directory, String name, Duration age) throws IOException {
+        Path left = Files.writeString(directory.resolve(name), "left");
+        Files.setLastModifiedTime(left, FileTime.from(Instant.now().minus(age)));
+        return left;
+    }
+
+    private static long numberOfEndedProcess() throws IOException, InterruptedException {
+        Process ended = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-version")
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        ended.waitFor();
+        return ended.pid();
+    }
+
+    @Test
+    @DisplayName("writing one takes away what processes that were killed left more than a day ago, and nothing else")
+    void takesAwayWhatKilledProcessesLeft(@TempDir Path directory) throws Exception {
+        long ended = numberOfEndedProcess();
+        long running = ProcessHandle.current().pid();
+        Duration old = Duration.ofHours(25);
+        List<Path> leftovers = List.of(
+                writeLeftover(directory, "jebol-boot-" + ended + "-1.sh", old),
+                writeLeftover(directory, "jebol-boot-" + ended + "-1.cmd", old),
+                writeLeftover(directory, "jebol-boot-" + ended + "-1.classpath", old));
+        List<Path> others = List.of(
+                writeLeftover(directory, "jebol-boot-" + ended + "-2.sh", Duration.ofHours(23)),
+                writeLeftover(directory, "jebol-boot-" + running + "-3.sh", old),
+                writeLeftover(directory, "jebol-boot-notes.sh", old),
+                writeLeftover(directory, "something-" + ended + "-4.sh", old));
+
+        Path launcher = launcherPath(machineWith("java.io.tmpdir", directory.toString(), "java.class.path", "lib.jar")
+                .launcherFor("/srv/root", ""));
+
+        assertThat(launcher).exists();
+        assertThat(launcher.getFileName().toString()).startsWith("jebol-boot-" + running + "-");
+        assertThat(leftovers).allSatisfy(left -> assertThat(left).doesNotExist());
+        assertThat(others).allSatisfy(other -> assertThat(other).exists());
     }
 
     @Test

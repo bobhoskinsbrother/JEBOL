@@ -35,8 +35,6 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    Found and not yet fixed:
    - **The dev tools' window in a browser uses a third of a processor** while nobody
      touches it: 33 minutes of work in 103, measured 2027-01-01.
-   - **A JEBOL that is killed leaves its `jebol-boot` launcher in the temporary folder.** 3,540
-     had gathered on the dev machine in nine days, most of them from tests.
    - **`set-facet` given false leaves the facet as it was,** so an app cannot turn
      `tab-stop` off while it runs. `extend` skips a false value, and `get-facet` goes on to
      the style's value when the face's is false.

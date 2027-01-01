@@ -63,9 +63,7 @@ public final class JavaMachine implements MachinePort {
     public Value launcherFor(String root, String dataDirectory) {
         boolean onWindows = fileSeparator() == WINDOWS_SEPARATOR;
         try {
-            Path launcher = Files.createTempFile(Path.of(property("java.io.tmpdir")), "jebol-boot",
-                    onWindows ? ".cmd" : ".sh");
-            launcher.toFile().deleteOnExit();
+            Path launcher = new BootLaunchers(Path.of(property("java.io.tmpdir"))).create(onWindows ? ".cmd" : ".sh");
             Files.writeString(launcher, onWindows
                     ? writeCommandScript(root, dataDirectory)
                     : writeLauncherScript(root, dataDirectory));

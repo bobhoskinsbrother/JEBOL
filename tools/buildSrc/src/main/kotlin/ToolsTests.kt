@@ -75,6 +75,9 @@ private fun Test.keepsTemporaryFilesOnDisk() {
         folder.deleteRecursively()
         folder.mkdirs()
     }
+    doLast {
+        folder.deleteRecursively()
+    }
 }
 
 fun Test.opensRealWindows() {

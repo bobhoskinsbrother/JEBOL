@@ -497,6 +497,10 @@ config {
     default_maximum_nesting: Integer = 10_000
     default_check_every: Integer = 1_000
 
+    -- How old a launcher that an ended interpreter left must be before another
+    -- interpreter takes it away.
+    launcher_kept_at_least: Duration = 1.days
+
     -- How long a port's own CLOSE may take when its interpreter is closed,
     -- and how long all of those written in REBOL may take together. A mail
     -- server that has stopped answering must not hold up the host.
@@ -709,6 +713,17 @@ rule MachineMakesLauncher {
         if interpreter.machine.makes_launchers:
             file_at(machine_launcher(interpreter.machine, root, data_directory))
         else: none
+}
+
+-- A launcher is a file in the temporary folder, and goes when its interpreter
+-- ends. One that is killed cannot take it away, so the next to start does. A day
+-- is let pass, as a process in a container can be one this machine cannot see.
+rule WhatAKilledInterpreterLeftIsTakenAway {
+    when: launcher_settled(interpreter, root, data_directory)
+    requires: interpreter.machine.makes_launchers
+
+    ensures: no_launcher_is_left_by(
+        processes_that_have_ended(), older_than: config.launcher_kept_at_least)
 }
 
 rule NoProcessesNoLauncher {

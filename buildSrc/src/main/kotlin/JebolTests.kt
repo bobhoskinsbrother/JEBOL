@@ -102,6 +102,9 @@ fun Test.keepsTemporaryFilesOnDisk() {
         temporaryFolder.deleteRecursively()
         temporaryFolder.mkdirs()
     }
+    doLast {
+        temporaryFolder.deleteRecursively()
+    }
 }
 
 fun Project.nameTestTarget() {
