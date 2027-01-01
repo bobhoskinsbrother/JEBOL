@@ -13,7 +13,10 @@ import java.util.stream.Collectors;
 final class SiteDeclaration {
 
     private static final String READ = "app: decode 'json written  either block? app/files [app/files] [none]";
-    private static final String WRITE = "app/files: names  encode 'json app";
+    private static final String WRITE = """
+            app/files: names
+            unless empty? tests [app/tests: tests]
+            also encode 'json app remove/key app 'tests""";
 
     private final Interpreter json = new JavaHost().create();
     private final Set<String> packaged;
@@ -31,8 +34,9 @@ final class SiteDeclaration {
         return packaged;
     }
 
-    synchronized byte[] writeNaming(Collection<String> names) {
+    synchronized byte[] writeNaming(Collection<String> names, Collection<String> tests) {
         json.define("names", List.copyOf(names));
+        json.define("tests", List.copyOf(tests));
         return String.valueOf(json.run(WRITE).asHostValue()).getBytes(StandardCharsets.UTF_8);
     }
 }

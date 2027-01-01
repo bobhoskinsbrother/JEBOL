@@ -34,6 +34,31 @@ async function jebolFetchAppFile(name) {
   }
 }
 
+function jebolListAppTests() {
+  return jebolApp && jebolApp.tests || [];
+}
+
+function jebolListAppFiles() {
+  return Array.from(new Set(Array.from(jebolAppFiles.keys()).concat(jebolListAppTests())));
+}
+
+function jebolReadAppFile(name) {
+  if (!jebolAppFiles.has(name) && jebolListAppTests().includes(name)) {
+    jebolFetchAppFileNow(name);
+  }
+  return jebolAppFiles.get(name) || null;
+}
+
+function jebolFetchAppFileNow(name) {
+  var asking = new XMLHttpRequest();
+  asking.open('GET', jebolAddressOf(name), false);
+  asking.responseType = 'arraybuffer';
+  asking.send();
+  if (asking.status === 200) {
+    jebolAppFiles.set(name, new Int8Array(asking.response));
+  }
+}
+
 var JEBOL_FILES_FETCHED_AT_ONCE = 32;
 
 async function jebolFetchAppFiles(names) {

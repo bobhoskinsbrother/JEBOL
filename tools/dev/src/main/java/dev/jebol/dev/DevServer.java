@@ -321,7 +321,7 @@ public final class DevServer implements AutoCloseable {
             refuse(exchange, 404, "there is no " + asked);
             return;
         }
-        respond(exchange, 200, asked.equals(TOP) ? PAGE_CONTENT : contentOf(asked), contents.get());
+        new GivenFile(asked.equals(TOP) ? PAGE_CONTENT : contentOf(asked), contents.get()).answer(exchange);
     }
 
     private Optional<byte[]> read(String asked) throws IOException {
@@ -333,12 +333,9 @@ public final class DevServer implements AutoCloseable {
     }
 
     private static void refuse(HttpExchange exchange, int status, String why) throws IOException {
-        respond(exchange, status, "text/plain; charset=utf-8", (why + "\n").getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static void respond(HttpExchange exchange, int status, String content, byte[] body) throws IOException {
+        byte[] body = (why + "\n").getBytes(StandardCharsets.UTF_8);
         Headers headers = exchange.getResponseHeaders();
-        headers.set("Content-Type", content);
+        headers.set("Content-Type", "text/plain; charset=utf-8");
         headers.set("Cache-Control", "no-store");
         headers.set("X-Content-Type-Options", "nosniff");
         if (exchange.getRequestMethod().equals("HEAD")) {
@@ -346,7 +343,7 @@ public final class DevServer implements AutoCloseable {
             exchange.sendResponseHeaders(status, -1);
             return;
         }
-        exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
+        exchange.sendResponseHeaders(status, body.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(body);
         }

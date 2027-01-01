@@ -78,13 +78,39 @@ rule TheDevServerIsOnlyReadFrom {
 ------------------------------------------------------------
 
 -- A file is given as it is now: nothing between the server and the script
--- keeps an older one.
+-- uses an older one. A browser may keep what it was given, as long as it asks
+-- each time whether that is still the file.
 rule AFileIsServedAsItIsNow {
     when: a_file_is_asked_for(server, path)
     requires: is_one_of_the_apps_files(server.folder, path)
 
     ensures: gives(contents_now(server.folder, path))
-    ensures: says_it_may_not_be_stored()
+    ensures: names_the_contents_by_their_checksum()
+    ensures: says_it_is_to_be_asked_for_each_time()
+}
+
+-- The program a page runs is 23 MB, and a page is loaded again at each save. So a
+-- browser that has the file already is told so, and is sent nothing else. Asking
+-- is asking all the same: the file is watched.
+rule AFileTheAskerHasIsNotSentAgain {
+    when: a_file_is_asked_for(server, path)
+    requires: is_one_of_the_apps_files(server.folder, path)
+    requires: the_asker_has(checksum(contents_now(server.folder, path)))
+
+    ensures: answers_that_it_has_not_changed()
+    ensures: WatchedFile.created(server: server, path: path,
+        checksum: checksum(contents_now(server.folder, path)))
+}
+
+-- Somebody can work on this machine from another, over a network, so what gets
+-- smaller is compressed for a browser that can read it so. A picture is small as
+-- it is.
+rule AFileIsCompressedForAnAskerThatCanReadIt {
+    when: a_file_is_asked_for(server, path)
+    requires: the_asker_reads_gzip()
+    requires: compressing_makes_smaller(path)
+
+    ensures: gives_compressed(contents_now(server.folder, path))
 }
 
 -- The rest is as though it were not there: a file outside the folder, which a
@@ -390,11 +416,12 @@ rule AReloadedAppKeepsItsWindows {
 -- Reloading a page the app runs in
 ------------------------------------------------------------
 
--- The page fetches every file app.json lists before the app starts, so the
--- list is the app's folder as it is when the page asks: of the files this
--- server gives at all, the ones a new package would carry, and those in the
--- app's folder of tests. No package has those, and a test runs in the app, which
--- may load what the tests share, as it may on the desktop. The web's own copy
+-- The page fetches every file of the app that app.json lists before the app
+-- starts, so the list is the app's folder as it is when the page asks: of the
+-- files this server gives at all, the ones a new package would carry, and those in
+-- the app's folder of tests. No package has those, and a test runs in the app, which
+-- may load what the tests share, as it may on the desktop. They are listed apart,
+-- and the page fetches one only when a script reads it. The web's own copy
 -- of a file, in `web/files`, is given in place of the app's, as
 -- packaging.allium has it. A copy an editor keeps beside the file it is
 -- writing, `main.reb~` or `#main.reb#`, is no file of the app's.
@@ -411,7 +438,16 @@ rule APagesListOfFilesIsMadeWhenItIsAskedFor {
     requires: serves_a_site(server)
     requires: path = "app.json"
 
-    ensures: gives(the_sites_own_naming(the_files_a_package_would_carry_and_the_tests_now(server.folder)))
+    ensures: gives(the_sites_own_naming(the_files_a_package_would_carry_now(server.folder),
+        the_tests_now(server.folder)))
+}
+
+rule AFileOfTheTestsIsFetchedWhenItIsRead {
+    when: a_script_on_the_page_reads(server, path)
+    requires: is_in_the_folder_of_tests(server.folder, path)
+    requires: not has_been_fetched(path)
+
+    ensures: the_script_reads(contents_now(server.folder, path))
 }
 
 -- What the site has of its own is the page, the program and the icons. It also

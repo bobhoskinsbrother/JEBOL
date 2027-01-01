@@ -1,5 +1,7 @@
 package dev.jebol.dev;
 
+import dev.jebol.application.PackagedApp;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -7,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -60,7 +63,7 @@ final class DevSite implements ServedApp {
     public Optional<byte[]> read(String name) throws IOException {
         return switch (name) {
             case "", PAGE -> Optional.of(readPage());
-            case DECLARATION -> Optional.of(declaration.writeNaming(listAppFiles()));
+            case DECLARATION -> Optional.of(writeDeclaration());
             case RELOADER -> Optional.of(readScript("reload.js"));
             case DEBUGGER -> Optional.of(readScript("editor.js"));
             default -> ownFiles.contains(name) ? readOwn(name) : app.readGiven(name);
@@ -86,10 +89,11 @@ final class DevSite implements ServedApp {
         }
     }
 
-    private List<String> listAppFiles() throws IOException {
-        return app.listGiven().stream()
+    private byte[] writeDeclaration() throws IOException {
+        Map<Boolean, List<String>> byWhetherTheyAreTests = app.listGiven().stream()
                 .filter(name -> !MADE_FOR_THE_PAGE.contains(name) && !ownFiles.contains(name))
-                .toList();
+                .collect(Collectors.partitioningBy(PackagedApp::isOfTests));
+        return declaration.writeNaming(byWhetherTheyAreTests.get(false), byWhetherTheyAreTests.get(true));
     }
 
     private byte[] readPage() throws IOException {

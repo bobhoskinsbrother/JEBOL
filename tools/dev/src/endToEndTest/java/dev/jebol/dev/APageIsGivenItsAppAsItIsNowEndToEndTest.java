@@ -135,7 +135,8 @@ class APageIsGivenItsAppAsItIsNowEndToEndTest {
         save("app/tests/.env", "PASSWORD=x");
 
         assertThat(get("app.json")).contains("""
-                "files":["lib/part.reb","main.reb","tests/helpers/help.reb"]""");
+                "files":["lib/part.reb","main.reb"]""", """
+                "tests":["tests/helpers/help.reb"]""");
         assertThat(get("tests/helpers/help.reb")).contains("helped");
         assertThat(ask("tests/.env").statusCode()).isEqualTo(404);
 

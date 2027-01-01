@@ -210,7 +210,7 @@ final class WatchedFiles implements AutoCloseable {
         }
     }
 
-    private static String checksum(byte[] contents) {
+    static String checksum(byte[] contents) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents));
         } catch (NoSuchAlgorithmException impossible) {

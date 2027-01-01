@@ -30,9 +30,9 @@ final class CarriedAppFiles {
                 .map(contents -> new String(BrowserStore.asBytes(contents), StandardCharsets.UTF_8));
     }
 
-    @JSBody(script = "return Array.from(jebolAppFiles.keys());")
+    @JSBody(script = "return jebolListAppFiles();")
     private static native JSArrayReader<JSString> listNames();
 
-    @JSBody(params = "name", script = "return jebolAppFiles.get(name) || null;")
+    @JSBody(params = "name", script = "return jebolReadAppFile(name);")
     private static native Int8Array readContents(String name);
 }

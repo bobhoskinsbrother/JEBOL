@@ -62,10 +62,10 @@ class TheDevServerAnswersThisMachineAloneEndToEndTest {
     }
 
     @Test
-    @DisplayName("a file is given as it is now, and may not be stored")
+    @DisplayName("a file is given as it is now, and a browser that keeps it asks again each time")
     void givesAFile() throws IOException {
         assertThat(ask("GET /main.reb", here())).startsWith("HTTP/1.1 200").endsWith("\r\n\r\nRebol []")
-                .containsIgnoringCase("Cache-Control: no-store");
+                .containsIgnoringCase("Cache-Control: no-cache");
 
         Files.writeString(directory.resolve("main.reb"), "Rebol [title: {now}]");
 
