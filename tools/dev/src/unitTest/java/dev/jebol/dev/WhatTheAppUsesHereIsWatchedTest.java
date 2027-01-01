@@ -96,6 +96,31 @@ class WhatTheAppUsesHereIsWatchedTest {
     }
 
     @Test
+    @DisplayName("what a test loads from an app's folder of tests is not reported when it changes")
+    void leavesOutTheTests() throws Exception {
+        save("app.reb", "title: {Notes}");
+        Files.createDirectories(app.resolve("tests"));
+        save("tests/help.reb", "one");
+        watched.wasRead(app.resolve("tests/help.reb"), bytes("one"));
+
+        save("tests/help.reb", "two");
+
+        assertNothingElseReported();
+    }
+
+    @Test
+    @DisplayName("a folder named tests is as any other where there is no app")
+    void watchesTestsOutsideAnApp() throws Exception {
+        Files.createDirectories(app.resolve("tests"));
+        save("tests/help.reb", "one");
+        watched.wasRead(app.resolve("tests/help.reb"), bytes("one"));
+
+        save("tests/help.reb", "two");
+
+        assertThat(changed.take()).containsExactly("tests/help.reb");
+    }
+
+    @Test
     @DisplayName("a run begins with nothing asked for and nothing written")
     void beginsAfresh() throws Exception {
         watched.willChange(app.resolve("words.txt"));

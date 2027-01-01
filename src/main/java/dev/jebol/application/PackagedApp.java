@@ -9,7 +9,8 @@ public final class PackagedApp {
     public static final String DECLARATION = "app.reb";
 
     private static final String SEPARATOR = "/";
-    private static final Set<String> NOT_THE_APPS = Set.of(DECLARATION, "tests", "build", ".gradle", "gradle",
+    private static final String TESTS = "tests";
+    private static final Set<String> NOT_THE_APPS = Set.of(DECLARATION, TESTS, "build", ".gradle", "gradle",
             "gradlew", "gradlew.bat", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
             "gradle.properties", "local.properties", "android-signing.properties", "ios-signing.properties",
             "apt-signing.properties", ".git",
@@ -26,6 +27,10 @@ public final class PackagedApp {
         int end = name.indexOf(SEPARATOR);
         return !NOT_THE_APPS.contains(end < 0 ? name : name.substring(0, end)) && !isBuildToolsJar(name)
                 && !isSecret(name);
+    }
+
+    public static boolean isOfTests(String name) {
+        return name.equals(TESTS) || name.startsWith(TESTS + SEPARATOR);
     }
 
     private static boolean isBuildToolsJar(String name) {

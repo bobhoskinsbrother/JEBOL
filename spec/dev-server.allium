@@ -127,6 +127,17 @@ rule AFileAskedForIsWatched {
         checksum: checksum_of_what_was_given(path))
 }
 
+-- The tests are not the app, so saving one, or what they share, starts nothing
+-- again. They start the app afresh themselves. Only an app's folder, the one with
+-- app.reb, has a folder of tests.
+rule AFileOfTheTestsIsNoChange {
+    when: a_file_is_changed_or_added(server, path)
+    requires: is_an_app(server.folder)
+    requires: is_in_the_folder_of_tests(server.folder, path)
+
+    ensures: not reports_changed(server, path)
+}
+
 -- The checksum says whether it changed, so a file saved again as it was is no
 -- change. It is taken from the bytes that were given, so a change made while
 -- the file was being read is still one.
@@ -381,14 +392,16 @@ rule AReloadedAppKeepsItsWindows {
 
 -- The page fetches every file app.json lists before the app starts, so the
 -- list is the app's folder as it is when the page asks: of the files this
--- server gives at all, the ones a new package would carry. The web's own copy
+-- server gives at all, the ones a new package would carry, and those in the
+-- app's folder of tests. No package has those, and a test runs in the app, which
+-- may load what the tests share, as it may on the desktop. The web's own copy
 -- of a file, in `web/files`, is given in place of the app's, as
 -- packaging.allium has it. A copy an editor keeps beside the file it is
 -- writing, `main.reb~` or `#main.reb#`, is no file of the app's.
 rule APageIsGivenTheAppsFilesAsTheyAre {
     when: a_file_is_asked_for(server, path)
     requires: serves_a_site(server)
-    requires: a_package_would_carry(server.folder, path)
+    requires: a_package_would_carry(server.folder, path) or is_in_the_folder_of_tests(server.folder, path)
 
     ensures: gives(contents_now(server.folder, the_webs_own_copy_or_the_apps(path)))
 }
@@ -398,7 +411,7 @@ rule APagesListOfFilesIsMadeWhenItIsAskedFor {
     requires: serves_a_site(server)
     requires: path = "app.json"
 
-    ensures: gives(the_sites_own_naming(the_files_a_package_would_carry_now(server.folder)))
+    ensures: gives(the_sites_own_naming(the_files_a_package_would_carry_and_the_tests_now(server.folder)))
 }
 
 -- What the site has of its own is the page, the program and the icons. It also
@@ -503,13 +516,13 @@ rule TheCommandNeedsOnePhone {
 }
 
 -- The list and the files are those a new package for that system would carry,
--- with the system's own copy of a file, in `android/files` or `ios/files`,
--- given in place of the app's. The list has each file's checksum, so that a
+-- and the app's tests, with the system's own copy of a file, in `android/files`
+-- or `ios/files`, given in place of the app's. The list has each file's checksum, so that a
 -- phone asks only for those it has not got.
 rule APhoneIsGivenTheAppsFilesAsTheyAre {
     when: a_file_is_asked_for(server, path)
     requires: serves_a_phone(server)
-    requires: a_package_would_carry(server.folder, path)
+    requires: a_package_would_carry(server.folder, path) or is_in_the_folder_of_tests(server.folder, path)
 
     ensures: gives(contents_now(server.folder, the_systems_own_copy_or_the_apps(path)))
 }
@@ -518,7 +531,7 @@ rule APhonesListOfFilesIsMadeWhenItIsAskedFor {
     when: the_list_is_asked_for(server)
     requires: serves_a_phone(server)
 
-    ensures: gives(each_name_with_its_checksum_now(the_files_a_package_would_carry_now(server.folder)))
+    ensures: gives(each_name_with_its_checksum_now(the_files_a_package_would_carry_and_the_tests_now(server.folder)))
 }
 
 -- The app is told through adb, as it was opened, so it needs no connection of its

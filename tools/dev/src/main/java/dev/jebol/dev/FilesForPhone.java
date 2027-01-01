@@ -16,7 +16,7 @@ final class FilesForPhone implements ServedApp {
 
     @Override
     public Optional<byte[]> read(String name) throws IOException {
-        return name.equals(LIST) ? Optional.of(writeList()) : app.readPackaged(name);
+        return name.equals(LIST) ? Optional.of(writeList()) : app.readGiven(name);
     }
 
     @Override
@@ -26,7 +26,7 @@ final class FilesForPhone implements ServedApp {
 
     private byte[] writeList() throws IOException {
         StringBuilder list = new StringBuilder();
-        app.checksumPackaged().forEach((name, checksum) ->
+        app.checksumGiven().forEach((name, checksum) ->
                 list.append(checksum).append(' ').append(DevServer.encode(name)).append('\n'));
         return list.toString().getBytes(StandardCharsets.UTF_8);
     }

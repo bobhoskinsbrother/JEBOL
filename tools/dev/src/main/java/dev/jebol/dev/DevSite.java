@@ -63,7 +63,7 @@ final class DevSite implements ServedApp {
             case DECLARATION -> Optional.of(declaration.writeNaming(listAppFiles()));
             case RELOADER -> Optional.of(readScript("reload.js"));
             case DEBUGGER -> Optional.of(readScript("editor.js"));
-            default -> ownFiles.contains(name) ? readOwn(name) : app.readPackaged(name);
+            default -> ownFiles.contains(name) ? readOwn(name) : app.readGiven(name);
         };
     }
 
@@ -87,7 +87,7 @@ final class DevSite implements ServedApp {
     }
 
     private List<String> listAppFiles() throws IOException {
-        return app.listPackaged().stream()
+        return app.listGiven().stream()
                 .filter(name -> !MADE_FOR_THE_PAGE.contains(name) && !ownFiles.contains(name))
                 .toList();
     }

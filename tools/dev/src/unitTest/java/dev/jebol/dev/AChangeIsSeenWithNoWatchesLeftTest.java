@@ -77,7 +77,7 @@ class AChangeIsSeenWithNoWatchesLeftTest {
     @Test
     @DisplayName("a file added to an app that is packaged is reported")
     void reportsAFileThatIsAdded() throws Exception {
-        assertThat(watched.listPackaged()).contains("main.reb");
+        assertThat(watched.listGiven()).contains("main.reb");
 
         save("added.reb", "here");
 

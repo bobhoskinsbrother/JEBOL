@@ -129,6 +129,26 @@ class APageIsGivenItsAppAsItIsNowEndToEndTest {
     }
 
     @Test
+    @DisplayName("the app's tests and what they share are given too, though no package carries them, and saving one is no change")
+    void givesTheTests() throws Exception {
+        save("app/tests/helpers/help.reb", "Rebol [] helped: {yes}");
+        save("app/tests/.env", "PASSWORD=x");
+
+        assertThat(get("app.json")).contains("""
+                "files":["lib/part.reb","main.reb","tests/helpers/help.reb"]""");
+        assertThat(get("tests/helpers/help.reb")).contains("helped");
+        assertThat(ask("tests/.env").statusCode()).isEqualTo(404);
+
+        get("main.reb");
+        save("app/tests/helpers/help.reb", "Rebol [] helped: {again}");
+        save("app/tests/first.reb", "Rebol []");
+        save("app/main.reb", "Rebol [] print {after}");
+        assertThat(changed.take()).isEqualTo("main.reb");
+        assertThat(changed).isEmpty();
+        assertThat(get("tests/helpers/help.reb")).contains("again");
+    }
+
+    @Test
     @DisplayName("the web's own copy of a file is given in place of the app's, by the app's name for it")
     void givesTheWebsOwn() throws Exception {
         save("app/web/files/main.reb", "Rebol [] print {on the web}");

@@ -34,7 +34,7 @@ final class ServedFolder {
         return new ServedFolder(folder.toRealPath(), Optional.empty());
     }
 
-    static ServedFolder packagedFor(String system, Path folder) throws IOException {
+    static ServedFolder givenTo(String system, Path folder) throws IOException {
         return new ServedFolder(folder.toRealPath(), Optional.of(system + "/files"));
     }
 
@@ -78,17 +78,25 @@ final class ServedFolder {
         return nameIn(folder, located);
     }
 
-    Optional<Path> locatePackaged(String name) {
+    Optional<Path> locateGiven(String name) {
         if (isEditorsCopy(name)) {
             return Optional.empty();
         }
         Optional<Path> systemsCopy = systemsOwn.flatMap(own -> locate(own + SEPARATOR + name)).filter(this::isServed);
-        return systemsCopy.isPresent() || !PackagedApp.carries(name) ? systemsCopy : locate(name);
+        return systemsCopy.isPresent() || !isGiven(name) ? systemsCopy : locate(name);
     }
 
-    SortedMap<String, Path> listPackaged(Consumer<Path> entering) throws IOException {
+    private static boolean isGiven(String name) {
+        return PackagedApp.carries(name) || PackagedApp.isOfTests(name);
+    }
+
+    boolean isOfAppsTests(Path located) {
+        return PackagedApp.isOfTests(name(located)) && Files.isRegularFile(folder.resolve(PackagedApp.DECLARATION));
+    }
+
+    SortedMap<String, Path> listGiven(Consumer<Path> entering) throws IOException {
         SortedMap<String, Path> files = new TreeMap<>();
-        collect(folder, PackagedApp::carries, entering, files);
+        collect(folder, ServedFolder::isGiven, entering, files);
         if (systemsOwn.isPresent()) {
             Path systemsCopies = folder.resolve(systemsOwn.get());
             if (Files.isDirectory(systemsCopies.getParent())) {

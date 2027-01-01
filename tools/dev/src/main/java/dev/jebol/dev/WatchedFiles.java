@@ -76,22 +76,22 @@ final class WatchedFiles implements AutoCloseable {
         return Optional.of(contents);
     }
 
-    synchronized Set<String> listPackaged() throws IOException {
-        SortedMap<String, Path> files = served.listPackaged(this::watchFolder);
+    synchronized Set<String> listGiven() throws IOException {
+        SortedMap<String, Path> files = served.listGiven(this::watchFolder);
         listed = Optional.of(new HashSet<>(files.values()));
         return files.keySet();
     }
 
-    synchronized SortedMap<String, String> checksumPackaged() throws IOException {
+    synchronized SortedMap<String, String> checksumGiven() throws IOException {
         SortedMap<String, String> found = new TreeMap<>();
-        for (String name : listPackaged()) {
-            readPackaged(name).ifPresent(contents -> found.put(name, checksum(contents)));
+        for (String name : listGiven()) {
+            readGiven(name).ifPresent(contents -> found.put(name, checksum(contents)));
         }
         return found;
     }
 
-    Optional<byte[]> readPackaged(String name) throws IOException {
-        Optional<Path> file = served.locatePackaged(name);
+    Optional<byte[]> readGiven(String name) throws IOException {
+        Optional<Path> file = served.locateGiven(name);
         return file.isPresent() ? read(file.get()) : Optional.empty();
     }
 
@@ -115,7 +115,7 @@ final class WatchedFiles implements AutoCloseable {
     }
 
     private void remember(Path file, String checksum) {
-        if (!writtenByApp.contains(file)) {
+        if (!writtenByApp.contains(file) && !served.isOfAppsTests(file)) {
             checksums.putIfAbsent(file, checksum);
         }
     }
@@ -178,8 +178,8 @@ final class WatchedFiles implements AutoCloseable {
 
     private List<String> findAdded(Set<Path> before) {
         try {
-            return served.listPackaged(this::watchFolder).values().stream()
-                    .filter(before::add).map(served::name).toList();
+            return served.listGiven(this::watchFolder).values().stream()
+                    .filter(before::add).filter(added -> !served.isOfAppsTests(added)).map(served::name).toList();
         } catch (IOException beingWritten) {
             return List.of();
         }

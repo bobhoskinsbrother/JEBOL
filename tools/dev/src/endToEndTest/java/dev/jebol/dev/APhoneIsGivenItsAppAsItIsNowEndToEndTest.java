@@ -48,6 +48,7 @@ class APhoneIsGivenItsAppAsItIsNowEndToEndTest {
         save("app/words.txt", "for every system");
         save("app/android/files/words.txt", "for Android");
         save("app/web/files/words.txt", "for the web");
+        save("app/tests/help.reb", "Rebol []");
         save("app/.env", "PASSWORD=x");
         save("app/upload.jks", "a key");
         server = DevServer.servePhone(directory.resolve("app"), 0);
@@ -96,13 +97,14 @@ class APhoneIsGivenItsAppAsItIsNowEndToEndTest {
     }
 
     @Test
-    @DisplayName("the list has every file a package would carry, as a url writes it, each with its checksum")
+    @DisplayName("the list has every file a package would carry and the app's tests, as a url writes it, each with its checksum")
     void listsTheApp() throws Exception {
         List<String> listed = get(LIST).lines().toList();
 
         assertThat(listed).containsExactly(
                 checksum("photo") + " a%20photo.png",
                 checksum("Rebol [] print {as it is now}") + " main.reb",
+                checksum("Rebol []") + " tests/help.reb",
                 checksum("for Android") + " words.txt");
     }
 

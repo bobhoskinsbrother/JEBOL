@@ -115,6 +115,10 @@ Window 1, "Hello", 248x216:
 
 <p>The folder <code>tests</code> is not put in <a href="../apps/packaging.html">the app's packages</a>, and saving a file in it does not start the app again.</p>
 
+<p>Code that several test files share can go in a folder inside it. A test loads it by its path from the app's folder, on the desktop and on a page alike:</p>
+
+<pre class="language-rebol">do %tests/helpers/accounts.reb</pre>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

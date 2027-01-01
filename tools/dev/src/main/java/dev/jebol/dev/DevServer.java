@@ -89,12 +89,12 @@ public final class DevServer implements AutoCloseable {
 
     static DevServer servePage(Path folder, Path site, Optional<EditorsPages> editorsPages, int port)
             throws IOException {
-        return start(ServedFolder.packagedFor("web", folder),
+        return start(ServedFolder.givenTo("web", folder),
                 watched -> Optional.of(DevSite.at(site, watched, editorsPages)), port);
     }
 
     static DevServer servePhone(Path folder, int port) throws IOException {
-        return start(ServedFolder.packagedFor("android", folder),
+        return start(ServedFolder.givenTo("android", folder),
                 watched -> Optional.of(new FilesForPhone(watched)), port);
     }
 
@@ -103,7 +103,7 @@ public final class DevServer implements AutoCloseable {
     }
 
     static DevServer serveSimulator(Path folder, Optional<EditorsPages> editorsPages, int port) throws IOException {
-        return start(ServedFolder.packagedFor("ios", folder),
+        return start(ServedFolder.givenTo("ios", folder),
                 watched -> Optional.of(new FilesForSimulator(watched, editorsPages)), port);
     }
 

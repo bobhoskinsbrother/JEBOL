@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -117,6 +118,25 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
         app.save("tests/first.reb", """
                 Rebol [title: "Tests"]
                 test "it turns" [expect [turns > 0]]
+                """);
+
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            assertThat(app.ask("test", "--web", "--within", "20")).contains("1 passed, 0 failed");
+            assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a test on the page loads a file that is kept with the tests")
+    void loadsWhatTheTestsShare() throws Exception {
+        Files.createDirectories(app.folder().resolve("tests/helpers"));
+        app.save("tests/helpers/help.reb", """
+                Rebol [title: "Help"]
+                helped: "yes"
+                """);
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it is helped" [do %tests/helpers/help.reb expect [helped = "yes"]]
                 """);
 
         try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
