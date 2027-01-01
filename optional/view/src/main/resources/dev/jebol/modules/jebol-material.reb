@@ -669,6 +669,7 @@ material-look/dress: use [m] [
 						face/state/cursor: none
 						clear-text-caret face
 					]
+					see-caret-across face
 					draw-face face
 					none
 				]

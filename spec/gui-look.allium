@@ -660,6 +660,18 @@ rule TypingGoesOnAfterTextAScriptSets {
     ensures: selected_text(face) = ""
 }
 
+-- A field of one line is scrolled sideways to its cursor, as a web page's is. It
+-- shows no more room after its text than the cursor needs, and its beginning
+-- once it is left.
+rule AFieldFollowsItsCursor {
+    when: text_or_cursor_changed(face)
+    requires: takes_typing(face) and not takes_more_than_a_line(face)
+
+    ensures:
+        if has_the_keys(face): is_in_view(window_of(face), cursor_of(face))
+        else: is_in_view(window_of(face), the_beginning_of(text(face)))
+}
+
 -- The face that has the keys is outlined when it got them from the keyboard or
 -- from the app. One that was clicked is not, and a field shows it in its own way.
 rule TheFaceWithTheKeysIsOutlined {

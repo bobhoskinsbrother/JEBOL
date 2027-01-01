@@ -2137,6 +2137,23 @@ caret-to-offset gob car/caret/1 car/caret/2
 0x0
 ]
 ]
+see-caret-across: funct [
+"Scrolls a face of one line sideways to its caret, or to its beginning when it has none."
+face
+] [
+if get-facet face 'lines [exit]
+gob: first face/gob
+inset: first inset-for-touch face
+text: back tail gob/text
+margin: max 4 first caret-to-offset gob text first text
+end: first caret-to-offset gob text tail first text
+at: either face/state/cursor [first caret-xy? gob] [0]
+room: face/gob/size/x - (2 * inset) - margin
+x: min 0 max gob/offset/x - inset room - end
+if at + x > room [x: room - at]
+if at + x < margin [x: min 0 margin - at]
+gob/offset/x: inset + x
+]
 see-caret: funct [
 "Force window to scroll for caret to be seen."
 face
@@ -2161,6 +2178,7 @@ tgob/offset: inset + min 0x0 (pos - size + rowh * 0x-1)
 true
 ]
 ]
+see-caret-across face
 ]
 move-caret: funct [
 "Move caret vertically. Return cursor string index."
@@ -4471,6 +4489,7 @@ clear-text-caret face
 do-style face 'on-update none
 guie/typed/go-to-end face
 fit-text-gob face face/gob/size - (2 * inset-for-touch face) - 2
+see-caret-across face
 ]
 locate [
 goto-caret face arg/2
@@ -4564,6 +4583,7 @@ update-text-caret face
 face/state/cursor: none
 clear-text-caret face
 ]
+see-caret-across face
 show-later face
 none
 ]

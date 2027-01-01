@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -290,6 +291,87 @@ class TheKeysMoveAmongFieldsAndWithinThemTest {
             answerTo("unfocus set-face one {new} focus one move-cursor one 'tail 1 none");
             type('d');
             assertThat(answerTo("to tag! get-face one")).isEqualTo("<newd>");
+        }
+
+        private void startsWithLongText(GuiLook look, String style) {
+            start(look);
+            answerTo("w: view/no-wait [one: @style options [min-size: 200x56 max-size: 200x56] two: field]"
+                    .replace("@style", style) + """
+                     one: named 'one
+                    x-of: func [place /local text] [
+                        text: one/gob/pane/1/text
+                        one/gob/pane/1/offset/x + first caret-to-offset one/gob/pane/1 back tail text place
+                    ]
+                    cursor-x: does [x-of guie/typed/place-in-gob one one/state/cursor]
+                    start-x: does [x-of last one/gob/pane/1/text]
+                    end-x: does [x-of tail last one/gob/pane/1/text]
+                    shows: func [x] [all [x >= 0 x < one/gob/size/x]]
+                    focus one""");
+            for (int letter : "Long text that goes well past the edge and ends HERE".codePoints().toArray()) {
+                type(letter);
+                assertThat(answerTo("true? shows cursor-x")).isEqualTo("#(true)");
+            }
+        }
+
+        @ParameterizedTest(name = "a {1} in the look {0}")
+        @CsvSource({"MATERIAL, field", "MATERIAL_DARK, field", "R3_2010, field", "MATERIAL, password-field"})
+        @DisplayName("text longer than the field is scrolled so that the cursor stays in view")
+        void followsTheCursor(GuiLook look, String style) {
+            startsWithLongText(look, style);
+            assertThat(answerTo("true? shows start-x")).isEqualTo("#(false)");
+
+            press("home", HeldKeys.NONE);
+            assertThat(answerTo("reduce [true? shows cursor-x true? shows end-x]")).isEqualTo("[#(true) #(false)]");
+            press("end", HeldKeys.NONE);
+            assertThat(answerTo("reduce [true? shows cursor-x true? shows start-x]")).isEqualTo("[#(true) #(false)]");
+            for (int pressed = 0; pressed < 52; pressed++) {
+                press("left", HeldKeys.NONE);
+                assertThat(answerTo("true? shows cursor-x")).isEqualTo("#(true)");
+            }
+            assertThat(answerTo("true? shows start-x")).isEqualTo("#(true)");
+        }
+
+        @ParameterizedTest(name = "in the look {0}")
+        @EnumSource(GuiLook.class)
+        @DisplayName("a click in a field that is scrolled puts the cursor where it is clicked, and scrolls no further")
+        void aClickLandsWhereItIsSeen(GuiLook look) {
+            startsWithLongText(look, "field");
+            answerTo("""
+                    text: one/gob/pane/1
+                    before: text/offset/x
+                    place: skip tail last text/text -5
+                    at-letter: caret-to-offset text back tail text/text place
+                    do-style one 'on-click make event! compose [type: 'down offset: (at-letter + 1x4)]""");
+
+            assertThat(answerTo("to tag! copy one/state/cursor")).isEqualTo("<HERE>".replace("HERE", " HERE"));
+            assertThat(answerTo("equal? before text/offset/x")).isEqualTo("#(true)");
+        }
+
+        @ParameterizedTest(name = "in the look {0}")
+        @EnumSource(GuiLook.class)
+        @DisplayName("a field shows its beginning once it is left, and what a script sets")
+        void showsItsBeginning(GuiLook look) {
+            startsWithLongText(look, "field");
+
+            answerTo("focus named 'two");
+            assertThat(answerTo("true? shows start-x")).isEqualTo("#(true)");
+            answerTo("focus one move-cursor one 'tail 1 none");
+            type('!');
+            assertThat(answerTo("true? shows start-x")).isEqualTo("#(false)");
+            answerTo("set-face one {short}");
+            assertThat(answerTo("reduce [true? shows start-x true? shows end-x]")).isEqualTo("[#(true) #(true)]");
+        }
+
+        @ParameterizedTest(name = "in the look {0}")
+        @EnumSource(GuiLook.class)
+        @DisplayName("deleting from the end fills the field with what is before, and leaves no empty room")
+        void leavesNoEmptyRoom(GuiLook look) {
+            startsWithLongText(look, "field");
+
+            for (int deleted = 0; deleted < 10; deleted++) {
+                type(8);
+                assertThat(answerTo("true? end-x > (one/gob/size/x / 2)")).isEqualTo("#(true)");
+            }
         }
 
         @ParameterizedTest(name = "a {0}")

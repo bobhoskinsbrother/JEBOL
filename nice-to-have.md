@@ -618,3 +618,30 @@ the service's code included, where anybody can read it. Only `tests` is left out
 
 **Done when** a saved file that is named starts nothing again, and is in no package, on each
 platform.
+
+### 47. Turning a control off
+
+Asked for through WhatsUp, 2027-01-01. Its message box and send button are off until a chat
+is open, which it does with styles of its own, as the GUI has no way to say it.
+
+- **A face can be turned off and on again while the app runs,** and a layout can start with it
+  off.
+- **One that is off is drawn paler, in every look,** and takes no click, no key and no Tab.
+  If it has the focus, it loses it.
+- **A group or a panel that is off turns off all it holds.**
+
+**Done when** a button, a field and a group are turned off and on in a window, in a browser
+and on both phones, and the guide says how.
+
+### 48. Enter in a form presses its main button
+
+Asked for through WhatsUp, 2027-01-01, whose forms do it with a style of their own. A web
+form does this. Today Enter goes to the next field, and after the last field nothing has the
+focus.
+
+- **A layout names the button,** and Enter in its last field presses it.
+- **To be decided:** whether Enter in any other field presses it too, as in a web form, or
+  goes to the next field, as now.
+
+**Done when** a sign-in form is sent with Enter in a window, in a browser and on both phones,
+and the guide says how.
