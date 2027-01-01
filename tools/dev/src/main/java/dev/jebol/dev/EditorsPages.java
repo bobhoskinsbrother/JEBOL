@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 final class EditorsPages {
 
@@ -22,10 +23,15 @@ final class EditorsPages {
     private static final String END = "\n\n";
 
     private static final String GONE = "gone";
+    private static final String STILL_HERE = ":" + END;
+    private static final long SECONDS_BETWEEN_BEATS = 1;
+
+    private record Given(int start, boolean saysGoodbye) {
+    }
 
     private final RunElsewhere run;
     private final List<String> namesOfFolder;
-    private final Map<String, Integer> startWhenGiven = new ConcurrentHashMap<>();
+    private final Map<String, Given> awaited = new ConcurrentHashMap<>();
     private final Map<String, OpenPage> open = new ConcurrentHashMap<>();
 
     EditorsPages(RunElsewhere run, List<String> namesOfFolder) {
@@ -38,7 +44,7 @@ final class EditorsPages {
     }
 
     String introduceNextPage() {
-        return identifyNextPage() + "\n" + String.join("\n", namesOfFolder);
+        return identifyNext(false) + "\n" + String.join("\n", namesOfFolder);
     }
 
     void closeAll() {
@@ -46,29 +52,38 @@ final class EditorsPages {
     }
 
     String identifyNextPage() {
+        return identifyNext(true);
+    }
+
+    private String identifyNext(boolean saysGoodbye) {
         String page = UUID.randomUUID().toString();
-        startWhenGiven.put(page, run.newestStart());
+        awaited.put(page, new Given(run.newestStart(), saysGoodbye));
         return page;
     }
 
     boolean awaits(String page) {
-        return startWhenGiven.containsKey(page);
+        return awaited.containsKey(page);
     }
 
     void tell(String page, OutputStream stream) throws IOException, InterruptedException {
-        Integer start = startWhenGiven.remove(page);
-        if (start == null) {
+        Given given = awaited.remove(page);
+        if (given == null) {
             return;
         }
         OpenPage opened = new OpenPage();
         open.put(page, opened);
         try {
-            run.opened(opened, start);
+            run.opened(opened, given.start());
             opened.waiting.add(BEGIN);
-            for (String next = opened.waiting.take(); !next.equals(GONE); next = opened.waiting.take()) {
+            for (String next = opened.takeNext(); !next.equals(GONE); next = opened.takeNext()) {
                 stream.write(next.getBytes(StandardCharsets.UTF_8));
                 stream.flush();
             }
+        } catch (IOException stoppedListening) {
+            if (given.saysGoodbye()) {
+                Optional.ofNullable(open.remove(page)).ifPresent(run::lost);
+            }
+            throw stoppedListening;
         } finally {
             close(page);
         }
@@ -94,6 +109,10 @@ final class EditorsPages {
     private static final class OpenPage implements EditorsLine {
 
         private final BlockingQueue<String> waiting = new LinkedBlockingQueue<>();
+
+        private String takeNext() throws InterruptedException {
+            return Optional.ofNullable(waiting.poll(SECONDS_BETWEEN_BEATS, TimeUnit.SECONDS)).orElse(STILL_HERE);
+        }
 
         @Override
         public void send(String message) {

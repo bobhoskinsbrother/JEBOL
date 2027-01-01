@@ -123,6 +123,18 @@ class OnlyThePageServedHereReachesTheEditorEndToEndTest {
     }
 
     @Test
+    @DisplayName("a page is written to while nothing is said, so that one that has gone is found")
+    void writesToAQuietPage() throws Exception {
+        try (BufferedReader events = listen(openPage().group(1))) {
+            assertThat(events.readLine()).isEqualTo("data: ready");
+            assertThat(events.readLine()).isEmpty();
+            assertThat(events.readLine()).isEqualTo(":");
+            assertThat(events.readLine()).isEmpty();
+            assertThat(events.readLine()).isEqualTo(":");
+        }
+    }
+
+    @Test
     @DisplayName("a page this server did not give, and another site's, are neither told nor heard")
     void refusesStrangers() throws Exception {
         assertThat(post("jebol-dev/editor?page=guessed", EVENT)).isEqualTo(404);

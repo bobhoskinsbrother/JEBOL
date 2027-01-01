@@ -11,10 +11,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.openqa.selenium.WebDriverException;
+import org.openqa.selenium.chrome.ChromeDriver;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -146,6 +151,83 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
         try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
             assertThat(app.ask("test", "--web", "--within", "8")).contains("1 passed, 0 failed");
             assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    private static final String KEEPS_ITS_WORKER = """
+            window.Worker = class extends window.Worker {
+              constructor(...given) { super(...given); window.worker = this; }
+            };
+            """;
+    private static final String FAILS_ITS_WORKER = """
+            const round = {};
+            round.round = round;
+            window.worker.postMessage(round);
+            """;
+
+    private void savesTestsOfWhichTheSecondWaits() throws IOException {
+        app.save("main.reb", """
+                Rebol [title: "Waits"]
+                view/no-wait/options [count: text "0" button "Go" do [set-face count "gone"]] [title: "Waits"]
+                retitle: does [system/view/screen-gob/1/text: "Second" show system/view/screen-gob/1]
+                do-events
+                """);
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it goes" [click "Go" expect [sees "gone"]]
+                test "it stays" [expect [retitle true] expect/within [false] 60]
+                test "it comes last" [expect [true]]
+                """);
+    }
+
+    private String tellOfTestsWhen(AnOperatorAtThePage operator, Runnable pageDies) throws Exception {
+        Process testing = app.start("test", "--web", "--within", "30");
+        try {
+            operator.waitUntilTheTitleIs("Second");
+            pageDies.run();
+            assertThat(testing.waitFor(20, TimeUnit.SECONDS)).as("the tests ended soon after the page died").isTrue();
+            return new String(testing.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        } finally {
+            testing.destroyForcibly();
+        }
+    }
+
+    @Test
+    @DisplayName("tests whose page fails in the middle of one say why, which passed before it and which were not run")
+    void saysThatThePageFailed() throws Exception {
+        savesTestsOfWhichTheSecondWaits();
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            ChromeDriver chrome = (ChromeDriver) operator.browser();
+            chrome.executeCdpCommand("Page.enable", Map.of());
+            chrome.executeCdpCommand("Page.addScriptToEvaluateOnNewDocument", Map.of("source", KEEPS_ITS_WORKER));
+
+            String told = tellOfTestsWhen(operator, () -> chrome.executeScript(FAILS_ITS_WORKER));
+
+            assertThat(told).contains("1 passed, 1 failed, 1 not run")
+                    .contains("The app ended in the middle of it.", "The app's page failed: ", "circular structure")
+                    .contains("it comes last");
+        }
+    }
+
+    @Test
+    @DisplayName("tests whose page crashes in the middle of one say so, which passed before it and which were not run")
+    void saysThatThePageCrashed() throws Exception {
+        savesTestsOfWhichTheSecondWaits();
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            ChromeDriver chrome = (ChromeDriver) operator.browser();
+
+            String told = tellOfTestsWhen(operator, () -> crash(chrome));
+
+            assertThat(told).contains("1 passed, 1 failed, 1 not run")
+                    .contains("The app's page went away without being closed.");
+        }
+    }
+
+    private static void crash(ChromeDriver chrome) {
+        try {
+            chrome.executeCdpCommand("Page.crash", Map.of());
+        } catch (WebDriverException crashed) {
+            assertThat(crashed).hasMessageContaining("crash");
         }
     }
 

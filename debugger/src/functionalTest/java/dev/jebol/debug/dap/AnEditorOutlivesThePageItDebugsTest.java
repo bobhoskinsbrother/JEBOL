@@ -447,6 +447,21 @@ class AnEditorOutlivesThePageItDebugsTest {
     }
 
     @Test
+    @DisplayName("a page that stopped listening without a goodbye has ended its run, and is told apart from a closed one")
+    void saysThePageWentAway() throws Exception {
+        attachToFollow(2);
+        APage page = newPage().open();
+        editor.awaitRunBegan();
+        editor.awaitStop();
+
+        page.crash();
+
+        editor.awaitWentOn();
+        assertThat(editor.awaitRunEnded()).startsWith("The app's page went away without being closed.");
+        assertThat(editor.checkFiles()).startsWith("run 1, not open: The app's page went away");
+    }
+
+    @Test
     @DisplayName("a page loaded again with nothing changed is a run of its own")
     void countsEachPage() throws Exception {
         attachToFollow();

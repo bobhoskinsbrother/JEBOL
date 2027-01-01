@@ -126,6 +126,25 @@ rule AnAppThatHasQuitIsALostPage {
     ensures: PageLost(page, session)
 }
 
+-- A tab or a browser that crashes sends no goodbye either. The dev tools write to each
+-- page every second, so they find that it has gone, and say how. An app in the
+-- simulator says no goodbye when somebody closes it, so it is only said to be closed.
+rule APageThatCrashedIsALostPage {
+    when: PageStoppedListening(page, session)
+    requires: is_in_a_browser(page)
+
+    ensures: PageLost(page, session)
+    ensures: EditorToldRunEnded(session, run_of(page))
+}
+
+-- The script of an app on a page runs in a thread of its own. When that thread fails
+-- the page is still there, and it says why its run has ended.
+rule APageWhoseScriptThreadFailedHasEndedItsRun {
+    when: PagesThreadFailed(page, session, why)
+
+    ensures: EditorToldRunEnded(session, run_of(page), why)
+}
+
 -- While no page is open there is nothing to stop, to look at or to go on with, and
 -- each is refused. Breakpoints can be set, for the page that is opened next.
 rule WithoutAPageOnlyBreakpointsAreTaken {
@@ -578,6 +597,8 @@ surface ThePageOfTheApp {
     provides:
         PageLoaded(page, session)
         PageLost(page, session)
+        PageStoppedListening(page, session)
+        PagesThreadFailed(page, session, why)
         AppInSimulatorQuit(page, session)
         AnotherPageOpened(before, after, session)
 }

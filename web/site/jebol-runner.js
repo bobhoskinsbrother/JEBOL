@@ -27,6 +27,12 @@
     worker.postMessage(fields);
   }
 
+  function tellEditorOfFailure(why) {
+    if (editor) {
+      editor.fail(why);
+    }
+  }
+
   const asks = new JebolAsks({ canvas: canvas, answer: postToWorker, tell: postToWorker, key: postToWorker });
   const navigation = new JebolNavigation({ tell: postToWorker, tellAsThePageGoes: postToWorker });
 
@@ -73,6 +79,7 @@
       loading.fail('JEBOL could not start: ' + said.text);
       finishTheLine();
       console.error('failed ' + said.text);
+      tellEditorOfFailure(said.text);
     }
   }
 
@@ -96,6 +103,7 @@
     loading.fail('JEBOL could not start: ' + problem.message);
     finishTheLine();
     console.error('worker error ' + problem.message);
+    tellEditorOfFailure(problem.message);
   };
   navigation.arrive();
 

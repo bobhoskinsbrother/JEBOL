@@ -23,6 +23,8 @@ public final class RunElsewhere {
     private static final String CHECK_FILES = "checkFiles";
     private static final String NOT_OPEN = "the app is not open";
     private static final String WAS_CLOSED = "The app was closed.";
+    private static final String WENT_AWAY =
+            "The app's page went away without being closed. Its tab or its browser may have crashed.";
 
     private static final class Editor {
 
@@ -116,12 +118,20 @@ public final class RunElsewhere {
         editor.setUp.values().forEach(request -> sendToApp(editor, request));
     }
 
-    public synchronized void closed(EditorsLine line) {
+    public void closed(EditorsLine line) {
+        remove(line, WAS_CLOSED);
+    }
+
+    public void lost(EditorsLine line) {
+        remove(line, WENT_AWAY);
+    }
+
+    private synchronized void remove(EditorsLine line, String ending) {
         boolean wasDebugged = isApp(line);
         openNewestFirst.removeIf(each -> each.line == line);
         if (wasDebugged) {
             loseApp();
-            runs.ended(WAS_CLOSED);
+            runs.ended(ending);
             findLastWithNewestFiles().ifPresent(this::debugAgain);
         }
     }

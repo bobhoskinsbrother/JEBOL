@@ -71,6 +71,11 @@ final class APage implements EditorsLine {
         close();
     }
 
+    void crash() {
+        elsewhere.lost(this);
+        close();
+    }
+
     void close() {
         hearing.interrupt();
         interpreter.close();

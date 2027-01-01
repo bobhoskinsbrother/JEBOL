@@ -21,6 +21,10 @@
 
     take: message => {
       told = told.then(() => fetch(address, { method: 'POST', body: message })).catch(() => {});
-    }
+    },
+
+    fail: why => window.jebolEditor.take(JSON.stringify({
+      type: 'event', event: 'runEnded', body: { ending: "The app's page failed: " + why.split('\n')[0] }
+    }))
   };
 })();

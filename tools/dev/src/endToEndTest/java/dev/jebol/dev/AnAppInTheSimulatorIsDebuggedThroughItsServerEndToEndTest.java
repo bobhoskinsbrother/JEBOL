@@ -4,6 +4,8 @@ import dev.jebol.debug.Debugger;
 import dev.jebol.debug.dap.AnEditor;
 import dev.jebol.debug.dap.ConnectedEditors;
 import dev.jebol.debug.dap.RunElsewhere;
+import dev.jebol.debug.dap.RunFollower;
+import dev.jebol.debug.dap.RunningCopy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,7 +47,7 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
     private Socket connection;
     private AnEditor editor;
 
-    private record NothingToStart() implements ConnectedEditors.RunningApp {
+    private record WatchedApp(RunElsewhere run) implements ConnectedEditors.RunningApp {
 
         @Override
         public void startAgain() {
@@ -53,6 +55,11 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
 
         @Override
         public void end() {
+        }
+
+        @Override
+        public RunningCopy checkFiles(RunFollower follower) {
+            return run.describeRun(follower, List.of());
         }
     }
 
@@ -65,7 +72,7 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
         RunElsewhere run = new RunElsewhere(breakpoints);
         server = DevServer.serveSimulator(directory,
                 Optional.of(new EditorsPages(run, List.of(directory.toString()))), 0);
-        port = DebugPort.open(0, new ConnectedEditors(breakpoints, files, run, new NothingToStart(), said -> { }),
+        port = DebugPort.open(0, new ConnectedEditors(breakpoints, files, run, new WatchedApp(run), said -> { }),
                 said -> { });
         connection = new Socket(InetAddress.getLoopbackAddress(), portIn(port.address()));
         editor = new AnEditor(connection.getInputStream(), connection.getOutputStream());
@@ -147,6 +154,19 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
             assertThat(events.lines().toList()).last().isEqualTo("");
         }
         assertThat(askForPage()).isNotEqualTo(page);
+    }
+
+    @Test
+    @DisplayName("an app somebody closes says no goodbye, and is found to be closed rather than said to have crashed")
+    void isClosed() throws Exception {
+        editor.checkFiles();
+
+        try (BufferedReader events = connect(askForPage())) {
+            readUntil(events, "event: begin");
+            assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        }
+
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app was closed.");
     }
 
     @Test
