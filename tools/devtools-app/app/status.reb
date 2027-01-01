@@ -84,7 +84,10 @@ statuses: make object! [
 
     checked: func [app body] [
         if all [body/run body/run < app/debug/run-number] [exit]
-        if all [body/run body/hasBegun] [app/debug/run-number: body/run]
+        if all [body/run body/hasBegun] [
+            app/debug/run-number: body/run
+            if app/state/1 = 'starting [commands/set-state app commands/run-state app/run-options 'running]
+        ]
         app/problems-run: body/run
         app/problems: collect [
             foreach problem any [body/problems []] [keep/only reduce [problem]]

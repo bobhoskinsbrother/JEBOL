@@ -1869,6 +1869,45 @@ class TheServiceChecksItsClientsRequestsTest {
                 """);
     }
 
+    @Test
+    @DisplayName("an app that had begun when the service joined it is running, and one that has not is still starting")
+    void joinsAnAppThatHadBegun() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                statuses/checked owner-client/current-app make map! [run 1 hasBegun #(false)]
+                before: owner-client/current-app/state/1
+                clear owner-inbox
+                statuses/checked owner-client/current-app make map! [run 1 hasBegun #(true)]
+                all [
+                    before = 'starting
+                    owner-client/current-app/state/1 = 'running
+                    find mold owner-inbox "app-state running"
+                ]
+                """);
+    }
+
+    @Test
+    @DisplayName("an app that stopped or ended while its files were checked keeps that state")
+    void keepsAStopWhileFilesAreChecked() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                commands/set-state owner-client/current-app [paused reason request]
+                statuses/checked owner-client/current-app make map! [run 1 hasBegun #(true)]
+                stopped: owner-client/current-app/state/1
+                commands/set-state owner-client/current-app [starting place window]
+                statuses/checked owner-client/current-app make map! [run 1 hasBegun #(true) ending "Done"]
+                all [stopped = 'paused owner-client/current-app/state/1 = 'ended]
+                """);
+    }
+
     private void recordCommands() {
         app.answerTo("""
                 started: copy []

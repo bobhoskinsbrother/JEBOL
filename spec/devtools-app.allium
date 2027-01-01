@@ -932,6 +932,15 @@ rule ADebuggedRunIsConnectedTo {
     ensures: every_breakpoint_is_given(command.workbench)
 }
 
+-- An app opened in a terminal may have begun before the service reaches it. It
+-- is told of no beginning then, and learns of it from the answer about its files.
+rule AnAppThatHadBegunIsSaidToBeRunning {
+    when: FilesChecked(debugger, run, has_begun)
+    requires: has_begun and is_said_to_be_starting(debugger)
+
+    ensures: every_viewer_is_told_the_app_is_running(debugger)
+}
+
 rule ALineIsClickedToStopAtIt {
     when: LineClicked(workbench, path, line)
     requires: not exists WindowBreakpoint{folder: workbench.app_folder, path: path, line: line}
@@ -1694,6 +1703,7 @@ surface TheDebuggerInTheWindow {
         MovementRequested(debugger, action, timeout)
         RunToLineRequested(debugger, path, line, timeout)
         RunBegan(debugger, run)
+        FilesChecked(debugger, run, has_begun)
         DebuggerDisconnected(debugger)
         ScriptWentOn(debugger)
         CallChosen(debugger, call)

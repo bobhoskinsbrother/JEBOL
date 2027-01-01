@@ -637,8 +637,8 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         connectWindowToService();
         Process opened = startDevtools("run", "--screen=window", "--debug-port", "0");
         try {
-            app.waitUntil("workbench/running?  find mold workbench/printed {adding 1}");
-            assertThat(app.answerTo("get-face face-of 'status")).contains("Running");
+            app.waitUntil("workbench/running?  find mold workbench/printed {adding 1}  "
+                    + "find get-face face-of 'status {Running}");
             app.answerTo("click-line 6");
             app.waitUntil("workbench/paused  not empty? workbench/values  workbench/values/1/is-open");
             assertThat(valueOf("amount")).isEqualTo("\"1\"");
