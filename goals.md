@@ -107,8 +107,9 @@ downloaded from GitHub before it goes to any system's store.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar and the five
-  downloads below, and the libraries once there is a signing key. Left: the three
-  packages of the `jebol` command.
+  downloads below, the `jebol` command's files for Homebrew and WinGet, and the libraries
+  once there is a signing key. Left: APT's package, which needs the key and an address,
+  and sending the formula and the manifests to repositories there are not yet.
 - **For the owner to answer: where APT's repository is.** `tools/jebol-command/app.reb`
   says `https://jebol.dev/apt/`, which GitHub Pages would serve from `docs/` here, so each
   release would put a `.deb` of 40 MB into this repository for ever. A GitHub repository
@@ -221,7 +222,9 @@ The path to the rest:
 2. CI: `ci release` signs the libraries that `./gradlew :publishing:central:writeLibraries`
    writes, has Central check them, and publishes them once GitHub has the rest; a test
    builds an outside project against them. Done but for the key, and for the plugin on the
-   Plugin Portal.
+   Plugin Portal. The plugin depends on `dev.jebol:jebol-interpreter`, which goes to no
+   repository, so published as it is it would work for nobody: it is to depend on
+   `jebol-core` on Central, under the release's number, and so is published after it.
 3. **The docs are brought up to date after the packaging and the release work,** the
    owner, 2027-01-01: how to install `jebol` with each package manager, how to upgrade and
    remove it, the dev tools' app, and every page that tells its reader to download the jar
