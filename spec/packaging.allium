@@ -584,6 +584,24 @@ rule APackageManagersPackageNeedsItsFields {
     ensures: nothing_is_made()
 }
 
+-- The dev tools' own app is given out under a name that no release changes, so an
+-- address of the newest release's file is the same for each. Beside each file is its
+-- checksum, as `sha256sum --check` reads it. The app carries the jar that the release
+-- gives out, which a Mac built, as only that one has every platform's runtime.
+rule TheDevToolsDownloads {
+    when: the_dev_tools_app_is_given_out(system, processor, packages, downloads)
+
+    ensures: each_file_is_named_for(downloads, system, processor)
+    ensures: each_file_has_its_checksum_beside_it(downloads)
+}
+
+rule ADownloadThatWasNotMadeIsRefused {
+    when: the_dev_tools_app_is_given_out(system, processor, packages, downloads)
+    requires: not has_exactly_one_of_each_kind_for(packages, system)
+
+    ensures: the_task_fails_giving(the_kind_that_is_missing_or_there_twice(packages, system))
+}
+
 -- Homebrew's is an archive of the app and JEBOL, and the formula that installs
 -- it. The formula goes in a tap of the maker's and the archive where app.reb
 -- says the downloads are, and neither is sent anywhere. It is made on any

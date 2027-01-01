@@ -93,11 +93,14 @@ val devtoolsJarFile = tools.layout.buildDirectory.file("libs/jebol-devtools-${pr
 
 val installableFolder = tasks.register<Sync>("installableFolder") {
     description = "The app's folder with the dev tools' jar in it, to be packaged"
-    dependsOn(":devtools:devtoolsJar")
+    val releasedJar = providers.gradleProperty("releasedJar")
+    if (!releasedJar.isPresent) {
+        dependsOn(":devtools:devtoolsJar")
+    }
     from(appFolder) {
         exclude("build/**")
     }
-    from(devtoolsJarFile) {
+    from(releasedJar.map<Any> { file(it) }.orElse(devtoolsJarFile)) {
         into("tools")
         rename { "jebol-devtools.jar" }
     }
@@ -120,6 +123,19 @@ val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
     classpath = releasePrograms
     mainClass = "dev.jebol.devtools.DevtoolsPackages"
     args(installableFolder.get().destinationDir.path)
+}
+
+tasks.register<JavaExec>("releaseDevtoolsApp") {
+    group = "publishing"
+    description = "The dev tools' app for this system as it is given out, and its checksum. -PreleasedJar names the jar it carries"
+    dependsOn(packageDevtoolsApp)
+    javaLauncher = packageDevtoolsApp.flatMap { it.javaLauncher }
+    classpath = releasePrograms
+    mainClass = "dev.jebol.devtools.DevtoolsDownloads"
+    val system = providers.systemProperty("os.name").get().lowercase()
+    val made = if (system.startsWith("windows")) "windows" else if (system.startsWith("mac")) "macos" else "linux"
+    args(installableFolder.get().destinationDir.resolve("build/jebol/$made/package").path,
+        tools.layout.buildDirectory.dir("release").get().asFile.path)
 }
 
 val browserApp = tasks.register<Sync>("prepareBrowserWorkbench") {
