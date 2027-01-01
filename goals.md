@@ -100,12 +100,21 @@ downloaded from GitHub before it goes to any system's store.
   and the Mac.
 - **The window says when there is a newer version,** from
   `jebol.dev/assets/newest-version.txt`, and its button opens
-  `jebol.dev/start/download.html`. Left: both of those, with the files, their signed
-  checksums, and what to press when Windows or macOS warns.
+  `jebol.dev/start/download.html`. The first is there, and a test holds it to
+  `JEBOL_RELEASE`. Left: the page, with the files, their signed checksums, and what to
+  press when Windows or macOS warns. It is written with the docs, as its links lead
+  nowhere before the first release.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar and the five
-  downloads below. Left: the libraries, and the three packages of the `jebol` command.
+  downloads below, and the libraries once there is a signing key. Left: the three
+  packages of the `jebol` command.
+- **For the owner to answer: where APT's repository is.** `tools/jebol-command/app.reb`
+  says `https://jebol.dev/apt/`, which GitHub Pages would serve from `docs/` here, so each
+  release would put a `.deb` of 40 MB into this repository for ever. A GitHub repository
+  of its own, served at `https://apt.jebol.dev/`, costs nothing and keeps them out, and
+  needs one line in the domain's records. APT looks for upgrades where it found the last
+  version, so the address cannot change after the first release.
 - **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
   `apps/starting.html` and `debugging/llm.html` link to `jebol-devtools.jar` in GitHub's
   latest release, and there is no release, so each answers 404. The first release puts
@@ -205,13 +214,14 @@ downloaded from GitHub before it goes to any system's store.
 
 The path to the rest:
 
-1. The owner: an account on the Plugin Portal and a signing key. The account on Central
-   and its user token are had; the token is with CI's other secrets.
-2. CI: `ci release` also makes the jars, with `./gradlew :publishing:central:writeLibraries`,
-   which writes all that Central asks for but the signatures. It signs them and uploads them to Central to be
-   checked and not yet published, builds the outside project against them, and then
-   publishes them there and on the Plugin Portal. The keys live with CI's other
-   secrets.
+1. The owner: an account on the Plugin Portal, and the signing key, which
+   `~/Code/jebol-ci/bin/keep-signing-key` makes and keeps, showing it to nobody. Its public
+   half then goes to the key servers that Central reads. The account on Central and its
+   user token are had; the token is with CI's other secrets.
+2. CI: `ci release` signs the libraries that `./gradlew :publishing:central:writeLibraries`
+   writes, has Central check them, and publishes them once GitHub has the rest; a test
+   builds an outside project against them. Done but for the key, and for the plugin on the
+   Plugin Portal.
 3. **The docs are brought up to date after the packaging and the release work,** the
    owner, 2027-01-01: how to install `jebol` with each package manager, how to upgrade and
    remove it, the dev tools' app, and every page that tells its reader to download the jar
