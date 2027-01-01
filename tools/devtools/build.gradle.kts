@@ -278,6 +278,9 @@ tasks.register<Sync>("releaseDevtoolsJar") {
         rename { "jebol-devtools.jar" }
     }
     into(tools.layout.buildDirectory.dir("release"))
+    preserve {
+        include("jebol-devtools-*")
+    }
     val missing = buildList {
         if (!hasAndroidRuntime) add("Android's, which needs the Android SDK")
         if (!hasIosRuntime) add("iOS's, which needs a Mac with Xcode and its iOS platform")

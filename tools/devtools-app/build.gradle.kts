@@ -110,16 +110,20 @@ val installableFolder = tasks.register<Sync>("installableFolder") {
     }
 }
 
-val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
-    group = "build"
-    description = "The dev tools' window as an app to install on this system, with the Java its commands use"
-    dependsOn(installableFolder)
+fun JavaExec.runsOnReleaseJava() {
     val releaseJava = providers.gradleProperty("releaseJava")
     if (releaseJava.isPresent) {
         executable(releaseJava.map { "$it/bin/java" }.get())
     } else {
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
     }
+}
+
+val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
+    group = "build"
+    description = "The dev tools' window as an app to install on this system, with the Java its commands use"
+    dependsOn(installableFolder)
+    runsOnReleaseJava()
     classpath = releasePrograms
     mainClass = "dev.jebol.devtools.DevtoolsPackages"
     args(installableFolder.get().destinationDir.path)
@@ -129,7 +133,7 @@ tasks.register<JavaExec>("releaseDevtoolsApp") {
     group = "publishing"
     description = "The dev tools' app for this system as it is given out, and its checksum. -PreleasedJar names the jar it carries"
     dependsOn(packageDevtoolsApp)
-    javaLauncher = packageDevtoolsApp.flatMap { it.javaLauncher }
+    runsOnReleaseJava()
     classpath = releasePrograms
     mainClass = "dev.jebol.devtools.DevtoolsDownloads"
     val system = providers.systemProperty("os.name").get().lowercase()
