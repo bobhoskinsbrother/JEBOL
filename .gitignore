@@ -28,6 +28,7 @@
 /ios/app/**/xcuserdata/
 /debugger/build/
 /publishing/build/
+/publishing/*/build/
 /test-targets/build/
 /tools/.gradle/
 /tools/.kotlin/

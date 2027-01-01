@@ -43,7 +43,7 @@ if (onAMacWithXcode) {
     }
 }
 
-include("desktop", "web", "debugger", "test-targets", "publishing")
+include("desktop", "web", "debugger", "test-targets", "publishing", "publishing:central")
 
 include("extensions:sqlite", "extensions:postgres", "extensions:vault")
 

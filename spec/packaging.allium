@@ -598,6 +598,20 @@ rule EachCopyCarriesItsLicences {
             holds(files, "JEBOL-LICENSE.txt") and holds(files, "JEBOL-NOTICE.txt")
 }
 
+-- A Java project takes JEBOL from Maven Central as one library or the other, and the
+-- debugger beside either. Central asks for the four files and for what the POM says.
+-- A version there can never be replaced, so it is the release's, and not Rebol's.
+rule TheLibrariesForJavaProjects {
+    when: the_libraries_are_written(folder, release)
+
+    ensures:
+        for library in {"jebol-core", "jebol-full", "jebol-debugger"}:
+            holds(folder, library, release, {the_jar, its_sources, its_documentation, its_pom})
+    ensures: every_pom_names_its_licence_its_maker_its_page_and_its_source(folder)
+    ensures: no_pom_names_another_library(folder)
+    ensures: documents_what_a_host_program_calls(folder)
+}
+
 -- The dev tools' own app is given out under a name that no release changes, so an
 -- address of the newest release's file is the same for each. Beside each file is its
 -- checksum, as `sha256sum --check` reads it. The app carries the jar that the release

@@ -185,7 +185,10 @@ dependencies {
 }
 
 tasks.named<Test>("endToEndTests") {
-    dependsOn(":web:buildWasmGC", ":web:assembleSite", "installDist", coreJar, fullJar)
+    dependsOn(":web:buildWasmGC", ":web:assembleSite", "installDist", coreJar, fullJar,
+        ":publishing:central:writeLibraries")
+    systemProperty("jebol.centralLibraries", core.layout.buildDirectory.dir("central").get().asFile.path)
+    systemProperty("jebol.release", jebolRelease())
     EXTENSIONS.forEach { dependsOn(":extensions:$it:assembleExtension") }
     systemProperty(
         "jebol.olderJavaHome",

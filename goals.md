@@ -95,15 +95,17 @@ installed app is self-contained, with nothing more to install, and it is
 downloaded from GitHub before it goes to any system's store.
 
 - **Each download is made on CI from one pinned Temurin,** tried where there is no Java,
-  and removed again. On Ubuntu the `.deb` is 87 MB, and 193 MB installed. Left: making them
-  all on CI, the Intel one among them, and the trials on Windows and the Mac.
+  and removed again. On Ubuntu the `.deb` is 87 MB, and 193 MB installed. `ci release`
+  makes all of them round the one jar. Left: seeing it do so, and the trials on Windows
+  and the Mac.
 - **The window says when there is a newer version,** from
   `jebol.dev/assets/newest-version.txt`, and its button opens
   `jebol.dev/start/download.html`. Left: both of those, with the files, their signed
   checksums, and what to press when Windows or macOS warns.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
-  `JEBOL_RELEASE` gives, having built and tried it. It makes the jar alone so far.
+  `JEBOL_RELEASE` gives, having built and tried it. It makes the jar and the five
+  downloads below. Left: the libraries, and the three packages of the `jebol` command.
 - **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
   `apps/starting.html` and `debugging/llm.html` link to `jebol-devtools.jar` in GitHub's
   latest release, and there is no release, so each answers 404. The first release puts
@@ -205,18 +207,16 @@ The path to the rest:
 
 1. The owner: an account on the Plugin Portal and a signing key. The account on Central
    and its user token are had; the token is with CI's other secrets.
-2. The build: for each jar its sources, documentation, POM, checksums and
-   signature, and a project outside this one that takes JEBOL from a local
-   repository made so.
-3. CI: `ci release` also makes the jars, signs them and uploads them to Central to be
+2. CI: `ci release` also makes the jars, with `./gradlew :publishing:central:writeLibraries`,
+   which writes all that Central asks for but the signatures. It signs them and uploads them to Central to be
    checked and not yet published, builds the outside project against them, and then
    publishes them there and on the Plugin Portal. The keys live with CI's other
    secrets.
-4. **The docs are brought up to date after the packaging and the release work,** the
+3. **The docs are brought up to date after the packaging and the release work,** the
    owner, 2027-01-01: how to install `jebol` with each package manager, how to upgrade and
    remove it, the dev tools' app, and every page that tells its reader to download the jar
    or to install Java first. Each command in them is run on the system it is for.
-5. **Getting started says how to get JEBOL, not how to build it.** The owner,
+4. **Getting started says how to get JEBOL, not how to build it.** The owner,
    2026-12-26. The guide's front page opens with the dev tools to download, for
    writing an app, and the libraries on Maven Central, with the lines to paste for
    Gradle and for Maven, for using JEBOL from Java. Building from source comes off

@@ -6,8 +6,7 @@ package dev.jebol.domain.value;
  * <p>Distinct from {@link NoneValue}, which is a value meaning "nothing".
  * {@code unset!} is what an unassigned word holds and what a function that
  * returned nothing gives back. Using one as a condition is an error rather
- * than a question with an answer, which is why {@link #isConditional()} is
- * false.
+ * than a question with an answer.
  */
 public record UnsetValue() implements Value {
 
