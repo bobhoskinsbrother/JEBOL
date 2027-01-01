@@ -349,8 +349,11 @@ rule AHaltOverAnErrorOfTheScriptsStopsTheRun {
 -- JEBOL's own functions, and those made while running, have no place and are not
 -- listed: what they run of the script's is on the line of the call they are in.
 -- COLLECT and its like make a function without a name out of the block they are
--- given, and that block too is in the call it is written in. Any other function
--- without a name, such as SORT's comparator, is listed as a function.
+-- given, and that block too is in the call it is written in. A block of the script's
+-- that JEBOL's own functions run later, such as the action of a button, is a call of
+-- its own by the name of its file, so an action that waits for a window it opened is
+-- listed below the action of that window. Any other function without a name, such as
+-- SORT's comparator, is listed as a function.
 rule AStoppedRunListsItsOpenCalls {
     when: CallsAsked(run)
     requires: run.status = stopped

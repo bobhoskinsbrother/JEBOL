@@ -38,8 +38,6 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
      the style's value when the face's is false.
    - **`open --screen=web` ends with status 1 when its browser goes away,** with "no browser
      is attached to this screen" at `show`. It waits for a browser to come back.
-   - **The debugger's calls leave out an action that is in a `wait`** while another one
-     runs inside it. Stopped in the inner one, only that one is listed.
    - **`ai <app>` gives a misleading message** (`AiSettings`): the owner has not said yet
      whether to correct it.
 

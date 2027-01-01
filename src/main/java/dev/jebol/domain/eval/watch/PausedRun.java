@@ -33,6 +33,7 @@ public final class PausedRun {
         private List<OpenBlock> blocksOfCall = new ArrayList<>();
         private Optional<OpenBlock> place = Optional.empty();
         private int blocksInsidePlace;
+        private int outermostWithPlace;
 
         CallsListed(Evaluator evaluator) {
             this.evaluator = evaluator;
@@ -42,10 +43,13 @@ public final class PausedRun {
         List<PausedCall> listNewestFirst() {
             for (int at = 0; at < open.size(); at++) {
                 OpenBlock block = open.get(at);
-                if (block.hasPlace() && place.isPresent() && !place.get().file().equals(block.file())) {
+                if (block.hasPlace() && place.isPresent() && isInAnotherCallThanBlocksInside(at)) {
                     endCall(Optional.empty());
                 }
                 blocksOfCall.add(block);
+                if (block.hasPlace()) {
+                    outermostWithPlace = at;
+                }
                 if (place.isEmpty() && block.hasPlace()) {
                     place = Optional.of(block);
                     blocksInsidePlace = at;
@@ -56,6 +60,11 @@ public final class PausedRun {
             }
             endCall(Optional.empty());
             return calls;
+        }
+
+        private boolean isInAnotherCallThanBlocksInside(int at) {
+            return !place.orElseThrow().file().equals(open.get(at).file())
+                    || OpenBlock.isRunByLibraryFunctionNotGivenItHere(open, outermostWithPlace, at);
         }
 
         private void endCall(Optional<Evaluator.OpenCall> function) {

@@ -33,6 +33,15 @@ public record OpenBlock(AnyBlockValue code, int position, int readUpTo, Optional
                 || findNextWithPlace(innermostFirst, at + 1).filter(around -> around.gave(open)).isEmpty();
     }
 
+    static boolean isRunByLibraryFunctionNotGivenItHere(List<OpenBlock> innermostFirst, int inner, int around) {
+        return innermostFirst.subList(inner, around).stream().anyMatch(OpenBlock::isBodyOfLibraryFunction)
+                && !innermostFirst.get(around).gave(innermostFirst.get(inner));
+    }
+
+    private boolean isBodyOfLibraryFunction() {
+        return bodyOf.isPresent() && !code.storage().knowsItsSource();
+    }
+
     private static Optional<OpenBlock> findNextWithPlace(List<OpenBlock> innermostFirst, int from) {
         return innermostFirst.stream().skip(from).filter(OpenBlock::hasPlace).findFirst();
     }
