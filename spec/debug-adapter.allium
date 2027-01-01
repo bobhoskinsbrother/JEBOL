@@ -293,6 +293,26 @@ rule AnAppRunWithItsEditorBeginsWhenItIsReady {
     ensures: AppBegun(session)
 }
 
+-- An app asked to show its windows where no display answers is not started, and the
+-- editor is told why.
+rule AnAppWithNoDisplayToShowItOnIsRefused {
+    when: AppLaunched(session, app)
+    requires: asks_for_windows(app)
+    requires: names_a_display_that_does_not_answer(this_machine())
+
+    ensures: LaunchRefused(session, why_no_window_can_be_shown())
+}
+
+-- Whoever waits for an app to stop or to end is never left waiting by a fault that ends
+-- it, in JEBOL or in the Java that runs it.
+rule AnAppAFaultEndsIsSaidToHaveEnded {
+    when: AppEndedByFault(session, fault)
+    requires: runs_with_its_editor(session)
+
+    ensures: OutputShown(session, description(fault))
+    ensures: AppEnded(session)
+}
+
 -- Where several are connected to it, the app goes on until the last has left, or until
 -- one of them asks for it to be ended.
 rule AnAppRunWithItsEditorEndsWithIt {
@@ -514,6 +534,7 @@ surface TheEditor {
     facing session: Session
 
     provides:
+        AppLaunched(session, app)
         LaunchAsked(session, script)
         EditorIsReady(session, script)
         BreakpointsSet(session, path, breakpoints)
@@ -545,6 +566,7 @@ surface TheDebuggedApp {
         ScriptWaits(run, is_endless)
         AppStartedOnPhone(session)
         DevToolsLost(session)
+        AppEndedByFault(session, fault)
         ValueShown(session, item)
         PlaceShown(session, file)
 }

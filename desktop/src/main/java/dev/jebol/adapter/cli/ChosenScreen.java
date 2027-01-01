@@ -88,10 +88,21 @@ final class ChosenScreen {
     KeptScreen keepBetweenRuns(PrintStream out) {
         return switch (switchValue().map(asked -> asked.toLowerCase(Locale.ROOT)).orElse("")) {
             case "" -> new KeptScreen.NoScreen();
-            case WINDOW -> new KeptScreen.Windows();
+            case WINDOW -> keepWindows();
             case PAGE -> new KeptScreen.Page(out);
             default -> throw refuseUnknownScreen();
         };
+    }
+
+    private static KeptScreen keepWindows() {
+        refuseUnreachableDisplay();
+        return new KeptScreen.Windows();
+    }
+
+    private static void refuseUnreachableDisplay() {
+        findWhyDisplayIsUnreachable().ifPresent(unreachable -> {
+            throw new IllegalArgumentException("no window can be shown: " + unreachable.getMessage(), unreachable);
+        });
     }
 
     private IllegalArgumentException refuseUnknownScreen() {
@@ -126,9 +137,7 @@ final class ChosenScreen {
     }
 
     private static DesktopScreen windowScreen(PrintStream out, HostPorts ports) {
-        findWhyDisplayIsUnreachable().ifPresent(unreachable -> {
-            throw new IllegalArgumentException("no window can be shown: " + unreachable.getMessage(), unreachable);
-        });
+        refuseUnreachableDisplay();
         DesktopScreen screen = DesktopScreen.onThisMachine(ports.carriedFiles());
         out.println(screen.hasDisplay()
                 ? "Screen: a native window."

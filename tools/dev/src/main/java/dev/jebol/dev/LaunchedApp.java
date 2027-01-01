@@ -91,7 +91,8 @@ final class LaunchedApp implements DebuggedApp, AutoCloseable {
     @Override
     public void begin() {
         prepared.ifPresent(app -> Thread.ofPlatform().daemon().name("jebol-app").start(
-                () -> session.tellEnded(app.runs().run())));
+                () -> session.tellEnded(new ReportedRun(
+                        app.runs()::run, fault -> session.print(Printed.AS_ERROR, fault)).runToEnd())));
     }
 
     @Override
