@@ -9,7 +9,7 @@ public interface RunWatcher {
 
     boolean stopsBefore(RunPoint point);
 
-    default boolean stopsWhileWaiting(boolean isEndless) {
+    default boolean stopsWhileWaiting(boolean isAtRest) {
         return false;
     }
 

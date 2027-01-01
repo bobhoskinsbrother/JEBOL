@@ -92,7 +92,7 @@ final class DebuggedRun implements RunWatcher {
     }
 
     @Override
-    public boolean stopsWhileWaiting(boolean isEndless) {
+    public boolean stopsWhileWaiting(boolean isAtRest) {
         if (scriptsThread == null) {
             scriptsThread = Thread.currentThread();
         }
@@ -100,7 +100,7 @@ final class DebuggedRun implements RunWatcher {
             due = Optional.of(new Due(stopAsked, List.of(), false));
             return true;
         }
-        if (isEndless) {
+        if (isAtRest) {
             debugger.tellWaits();
         }
         isDueToAnswerAwaited = debugger.isAwaitingValue();

@@ -31,8 +31,9 @@ public record TestedApp(Path folder, Optional<String> place, Optional<String> de
 
     public boolean test(Optional<String> file, Optional<String> name, Optional<Duration> within, Optional<Path> results)
             throws Refused {
-        try (AppInUse app = begin()) {
-            TestReport report = app.test(new Asked(file, name, within.orElse(LONGEST_TESTS)));
+        TimeLimit limit = TimeLimit.startingNow(within.orElse(LONGEST_TESTS));
+        try (AppInUse app = begin(limit)) {
+            TestReport report = app.test(new Asked(file, name, limit));
             say.accept(report.describe());
             results.ifPresent(wanted -> writeResults(report, wanted));
             return report.hasPassed();
@@ -49,13 +50,14 @@ public record TestedApp(Path folder, Optional<String> place, Optional<String> de
         }
     }
 
-    private AppInUse begin() {
+    private AppInUse begin(TimeLimit limit) {
         AppInHand app = AppInHand.open(folder, place, device, ourselves);
         try {
-            String standing = app.begin(List.of(), ERRORS_NOTHING_CATCHES, new Wait(Optional.empty(), LONGEST_START));
+            String standing = app.begin(List.of(), ERRORS_NOTHING_CATCHES,
+                    new Wait(Optional.empty(), limit.leftAtMost(LONGEST_START)));
             if (app.place().isOpenedByUser()) {
                 say.accept(standing);
-                app.catchUp(new Wait(Optional.empty(), LONGEST_OPENING));
+                app.awaitOpening(limit.leftAtMost(LONGEST_OPENING));
             }
         } catch (ToolFailed notBegun) {
             app.close();

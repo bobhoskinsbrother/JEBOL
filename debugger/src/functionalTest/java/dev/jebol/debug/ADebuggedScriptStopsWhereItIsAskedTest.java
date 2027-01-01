@@ -562,6 +562,30 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     }
 
     @Test
+    @DisplayName("a script whose own loop waits for a time says so once it comes back to that wait, and again after a pause")
+    void aRunThatComesBackToATimedWaitSaysSo() {
+        start("""
+                REBOL []
+                wait 0.01
+                turns: 0
+                forever [
+                    wait 0.01
+                    turns: turns + 1
+                ]
+                """);
+        assertThat(awaitStop()).isEqualTo(WAITS);
+
+        session.pause();
+        assertThat(awaitStop()).isEqualTo("pause");
+        assertThat(evaluate("turns > 0")).isEqualTo("#(true)");
+        session.goOn(Optional.empty());
+        assertThat(awaitStop()).isEqualTo(WAITS);
+
+        session.pause();
+        assertThat(awaitStop()).isEqualTo("pause");
+    }
+
+    @Test
     @DisplayName("a script that waits for a time is paused before the time is up, and does not say it waits")
     void aRunIsPausedInATimedWait() {
         start("""

@@ -78,6 +78,7 @@ public class WaitNative extends PortWakingNative {
             if (asked instanceof PercentValue) {
                 throw Raised.of(EvaluationFailure.INVALID_ARG, asked);
             }
+            evaluator.tellWatcherWaitBegins();
             if (isAnEventPort(asked)) {
                 return waitOnScreen((PortValue) asked, List.of(), evaluator);
             }

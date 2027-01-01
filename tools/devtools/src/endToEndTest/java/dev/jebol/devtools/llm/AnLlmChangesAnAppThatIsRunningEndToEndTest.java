@@ -66,15 +66,15 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
         llm.shakeHands(NEWEST_WITH_HANDSHAKE);
 
         assertThat(llm.use("run_app", UNTIL_READY))
-                .contains("Run 1 is going on.", "count is 5\ncount is 12\nready");
+                .contains("Run 1 is going on", "count is 5\ncount is 12\nready");
 
         save("main.reb", COUNTING.replace("add-to-count 7", "add-to-count 8"));
         assertThat(llm.use("check_app", UNTIL_READY))
-                .contains("Run 2 is going on.", "count is 5\ncount is 13\nready").doesNotContain("count is 12");
+                .contains("Run 2 is going on", "count is 5\ncount is 13\nready").doesNotContain("count is 12");
 
         save("main.reb", COUNTING + "]");
-        assertThat(llm.use("check_app"))
-                .contains("main.reb does not load:", "Syntax", "Run 2 is going on, with the files from before.");
+        assertThat(llm.use("check_app", AT_LENGTH)).contains("main.reb does not load:", "Syntax",
+                "Run 2 is going on, waiting for something to happen, with the files from before.");
 
         save("main.reb", """
                 Rebol [title: "Notes"]
@@ -98,7 +98,7 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
                 "> 4     count: count + amuont", "add-to-count", "main.reb line 7", "amount = 5", "count = 0");
 
         save("main.reb", COUNTING);
-        assertThat(llm.use("check_app", UNTIL_READY)).contains("Run 2 is going on.", "count is 12");
+        assertThat(llm.use("check_app", UNTIL_READY)).contains("Run 2 is going on", "count is 12");
     }
 
     @Test
@@ -115,7 +115,7 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
         assertThat(llm.use("evaluate", given("code", "1 + 1"))).contains("2");
 
         save("main.reb", COUNTING);
-        assertThat(llm.use("check_app", UNTIL_READY)).contains("Run 2 is going on.", "count is 12");
+        assertThat(llm.use("check_app", UNTIL_READY)).contains("Run 2 is going on", "count is 12");
     }
 
     @Test
@@ -199,7 +199,7 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
         assertThat(llm.use("resume", AT_LENGTH.with("how", "over")))
                 .contains("Run 1 is stopped at main.reb line 5 by a step");
         assertThat(llm.use("resume", UNTIL_READY.with("how", "on")))
-                .contains("Run 1 is going on.", "count is 107\nready");
+                .contains("Run 1 is going on", "count is 107\nready");
         assertThat(llm.failureOf("look", NOTHING)).contains("not stopped");
 
         save("main.reb", COUNTING.replace("count: 0", "count: 1"));
@@ -339,6 +339,6 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
 
         assertThat(llm.failureOf("run_app", given("folder", scratch.toString()))).contains("app.reb");
         assertThat(llm.use("run_app", UNTIL_READY.with("folder", app.folder().toString())))
-                .contains("Run 1 is going on.");
+                .contains("Run 1 is going on");
     }
 }

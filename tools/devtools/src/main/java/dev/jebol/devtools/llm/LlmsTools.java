@@ -328,7 +328,7 @@ public final class LlmsTools implements AutoCloseable {
         }
         AppInUse used = requireAppInUse();
         TestReport tested = telling("runs the tests", () -> used.test(new Asked(given.text("file"), given.text("name"),
-                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)))));
+                TimeLimit.startingNow(Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS))))));
         tell(tested.describeCounts());
         String report = tested.describe()
                 + (tested.hasRunOutOfTime() ? "\n\n" + TestReport.HOW_TO_GIVE_MORE_TIME : "");

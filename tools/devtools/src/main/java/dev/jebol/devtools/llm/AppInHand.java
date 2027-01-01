@@ -185,13 +185,20 @@ final class AppInHand implements AutoCloseable {
         return copy.texts("problems");
     }
 
-    void startAfresh() {
+    void awaitOpening(Duration longest) {
+        Message copy = line.ask("checkFiles");
+        if (awaitsItsUser(copy) && !isOpenedWithin(longest, copy)) {
+            throw new NotOpen(describeNotOpen(copy.texts("problems")));
+        }
+    }
+
+    void startAfresh(TimeLimit limit) {
         int before = debuggee.run();
         line.ask("restart");
         if (!debuggee.awaitRun(before + 1, place.longestStart())) {
             throw new ToolFailed("the app has not started again in " + describe(place.longestStart()));
         }
-        debuggee.awaitNews(Optional.empty(), LONGEST_SETTLING);
+        debuggee.awaitNews(Optional.empty(), limit.leftAtMost(LONGEST_SETTLING));
     }
 
     int run() {

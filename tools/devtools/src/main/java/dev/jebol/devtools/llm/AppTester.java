@@ -6,7 +6,6 @@ import dev.jebol.devtools.llm.AppUser.How;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -22,7 +21,7 @@ final class AppTester {
         GO_ON_TO_NEXT_FILE
     }
 
-    record Asked(Optional<String> file, Optional<String> name, Duration longest) {
+    record Asked(Optional<String> file, Optional<String> name, TimeLimit limit) {
     }
 
     static final String FOLDER = "tests";
@@ -42,15 +41,14 @@ final class AppTester {
     TestReport test(AppInHand app, Asked asked) {
         List<String> files = listFiles(asked.file());
         long began = System.nanoTime();
-        TestReport report = new TestReport(asked.longest());
+        TestReport report = new TestReport(asked.limit().longest());
         for (String file : files) {
-            Duration left = asked.longest().minusNanos(System.nanoTime() - began);
             if (report.isLeftAtStop()) {
                 report.leaveOut(file);
-            } else if (!left.isPositive()) {
+            } else if (asked.limit().isOver()) {
                 report.leaveOutForTime(file);
             } else {
-                testFile(app, file, asked.name(), left, report);
+                testFile(app, file, asked.name(), asked.limit(), report);
             }
         }
         if (report.isEmpty()) {
@@ -86,11 +84,11 @@ final class AppTester {
                         + String.join(", ", all)));
     }
 
-    private void testFile(AppInHand app, String file, Optional<String> onlyNamed, Duration longest, TestReport report) {
+    private void testFile(AppInHand app, String file, Optional<String> onlyNamed, TimeLimit limit, TestReport report) {
         StepLines lines = new StepLines(readFile(file));
         String place = FOLDER + "/" + file;
         failedLastTime.remove(file);
-        app.startAfresh();
+        app.startAfresh(limit);
         List<String> names;
         try {
             names = app.whileHeld(user -> user.takeTests(lines.text(), onlyNamed));
@@ -99,7 +97,7 @@ final class AppTester {
             report.add(place, TestOutcome.failed("", untaken.getMessage()), Optional.empty());
             return;
         }
-        Doing doing = app.user().followUntilDone(names, longest);
+        Doing doing = app.user().followUntilDone(names, limit.left());
         List<TestOutcome> outcomes = doing.how() == How.DONE ? withWindows(app, doing.outcomes()) : doing.outcomes();
         outcomes.forEach(each -> report.add(place, each, lines.findStepOfTest(each.name(), each.step())));
         if (doing.how() != How.DONE) {

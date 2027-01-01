@@ -443,7 +443,9 @@ rule TestsStartFromWhatTheScriptsSet {
     ensures: no_word_set_in_the_app_before_is_left_for_a_file_of_tests(app)
 }
 
--- Tests that do not finish in time have neither passed nor failed.
+-- Tests that do not finish in time have neither passed nor failed. The time is counted
+-- from when they are asked for, so it includes opening the app and starting it afresh
+-- for each file.
 rule TimeThatRunsOutIsNoFailure {
     when: TimeForTestsRanOut(app, test, longest_wait)
 

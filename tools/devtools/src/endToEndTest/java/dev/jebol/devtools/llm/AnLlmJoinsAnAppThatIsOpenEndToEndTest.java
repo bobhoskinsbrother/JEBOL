@@ -252,6 +252,28 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
         assertThat(opened.isAlive()).isTrue();
     }
 
+    @Test
+    @DisplayName("the time given for the tests counts the time the app takes to start, one that never comes to rest included")
+    void countsTheStartOfTheAppInTheTimeForTheTests() throws Exception {
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "one that is slow" [expect/within [count = 1] 60]
+                """);
+        app.save("main.reb", """
+                Rebol [title: "Notes"]
+                count: 0
+                print "ready"
+                wait 600
+                """);
+        open();
+        Path results = scratch.resolve("results.json");
+
+        assertThat(app.ask("test", "--within", "3", "--results", results.toString()))
+                .contains("0 passed, 0 failed, 1 not run", "The 3 seconds for the tests ran out");
+
+        assertThat(Message.read(Files.readString(results)).number("milliseconds").orElseThrow()).isLessThan(8_000);
+    }
+
     private int debugPort() throws IOException, InterruptedException {
         String port = app.ask("get-debug-port", ".");
         assertThat(port).as(app::describeService).matches("[0-9]+");

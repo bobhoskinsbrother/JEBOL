@@ -18,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -91,8 +93,8 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         }
 
         @Override
-        public boolean stopsWhileWaiting(boolean isEndless) {
-            waited.add(isEndless);
+        public boolean stopsWhileWaiting(boolean isAtRest) {
+            waited.add(isAtRest);
             return stopsWaiting && waited.size() == 1;
         }
 
@@ -868,6 +870,30 @@ class AWatchedRunIsHeldAndLookedIntoTest {
                 """);
 
         assertThat(watcher.waited).containsExactly(true);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "loop 3 [wait 0.01]",
+            "rest: does [wait 0.01] loop 3 [rest]",
+            "loop 3 [do compose [wait (0.01)]]"})
+    @DisplayName("a script that comes back to a wait for a time is at rest from the second time on")
+    void isAtRestWhenItComesBackToATimedWait(String looping) {
+        runMain("REBOL []\n" + looping);
+
+        assertThat(watcher.waited).containsExactly(false, true, true);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "wait 0.01 wait 0.01 wait 0.01",
+            "rest: does [wait 0.01] rest rest rest",
+            "rest: func [n] [wait n]\nrest 0.01\nrest 0.01\nrest 0.01"})
+    @DisplayName("one that waits for a time in three places is not at rest, though a function of its own does the waiting")
+    void isNotAtRestInADifferentPlaceEachTime(String waiting) {
+        runMain("REBOL []\n" + waiting);
+
+        assertThat(watcher.waited).containsExactly(false, false, false);
     }
 
     @Test

@@ -2,6 +2,7 @@ package dev.jebol.domain.eval;
 
 import dev.jebol.domain.eval.watch.PausedRun;
 import dev.jebol.domain.eval.watch.PlaceOfBlock;
+import dev.jebol.domain.eval.watch.PlacesWaitedAt;
 import dev.jebol.domain.eval.watch.RunPoint;
 import dev.jebol.domain.eval.watch.RunWatcher;
 import dev.jebol.domain.value.BlockStorage;
@@ -15,6 +16,8 @@ final class RunWatch {
     private final RunWatcher watcher;
     private final Interruption interruption;
     private final RunPoint point;
+    private final PlacesWaitedAt placesWaitedAt;
+    private boolean hasComeBackToWait;
     private boolean isHeld;
     private ErrorValue lastErrorTold;
     private Optional<ErrorValue> caughtSinceScriptRan = Optional.empty();
@@ -24,6 +27,7 @@ final class RunWatch {
         this.watcher = watcher;
         this.interruption = interruption;
         this.point = new RunPoint(evaluator);
+        this.placesWaitedAt = new PlacesWaitedAt(evaluator);
     }
 
     void beforeValue(BlockStorage running, int position) {
@@ -38,9 +42,15 @@ final class RunWatch {
         }
     }
 
+    void waitBegins() {
+        if (!isHeld) {
+            hasComeBackToWait = placesWaitedAt.comesBack();
+        }
+    }
+
     void whileWaiting(boolean isEndless) {
         watcher.listen();
-        if (!isHeld && watcher.stopsWhileWaiting(isEndless)) {
+        if (!isHeld && watcher.stopsWhileWaiting(isEndless || hasComeBackToWait)) {
             hold(Optional.empty());
         }
     }

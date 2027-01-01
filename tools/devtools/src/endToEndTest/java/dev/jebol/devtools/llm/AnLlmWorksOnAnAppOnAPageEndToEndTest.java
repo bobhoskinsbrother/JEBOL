@@ -106,6 +106,26 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
     }
 
     @Test
+    @DisplayName("the command line's tests run on the page of an app whose own loop waits for a time")
+    void testsAnAppThatLoopsOnATimedWait() throws Exception {
+        app.save("main.reb", """
+                Rebol [title: "Turns"]
+                turns: 0
+                view/no-wait/options [title "Turns" text "Turning"] [title: "Turns"]
+                forever [wait 0:00:01 turns: turns + 1]
+                """);
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it turns" [expect [turns > 0]]
+                """);
+
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            assertThat(app.ask("test", "--web", "--within", "20")).contains("1 passed, 0 failed");
+            assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("the page is stopped at a line, looked into, changed and let go on, and code is run in it as it waits")
     void debugsThePage() throws Exception {
         llm.use("set_breakpoint", Message.empty().with("file", "main.reb").with("line", 4).with("condition", "amount = 7"));

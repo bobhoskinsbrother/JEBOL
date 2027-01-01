@@ -255,6 +255,20 @@ rule ARunThatWaitsForSomethingSaysSo {
     ensures: RunToldWaiting(run)
 }
 
+-- An app whose own loop waits for a time, such as `forever [wait 0:00:01]`, never waits
+-- without end, and it too has done what it does at its start. It says so once it comes
+-- back to a wait it has been in: the same one, reached through the same calls. Waits
+-- that follow one another, or a function that waits and is called from several places,
+-- are an app that is still starting.
+rule ARunThatComesBackToATimedWaitSaysSo {
+    when: RunWaiting(run, is_endless)
+    requires: not is_endless
+    requires: has_waited_here_before(run)
+    requires: not is_told_waiting(run)
+
+    ensures: RunToldWaiting(run)
+}
+
 -- A value can be asked for before it is there. The code that gives it is evaluated
 -- each time the run waits, for a time or for something to happen, and is answered as
 -- soon as it gives something true. The run goes on throughout and is not told as

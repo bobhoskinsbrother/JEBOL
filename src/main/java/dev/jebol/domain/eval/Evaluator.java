@@ -157,6 +157,12 @@ public final class Evaluator {
         }
     }
 
+    public void tellWatcherWaitBegins() {
+        if (watch != null) {
+            watch.waitBegins();
+        }
+    }
+
     public void holdWaitIfWatched(boolean isEndless) {
         if (watch != null) {
             watch.whileWaiting(isEndless);
