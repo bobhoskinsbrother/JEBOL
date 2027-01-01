@@ -158,7 +158,7 @@ public abstract class DesktopPackage implements AppPackage {
         if (!Collections.disjoint(declaration.requires(), EXTENSIONS_USING_JDBC)) {
             modules.add("java.sql");
         }
-        return List.of("--add-modules", String.join(",", modules), "--strip-debug", "--no-header-files", "--no-man-pages",
+        return List.of("--add-modules", String.join(",", modules), "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages",
                 LINKS_FROM_A_JAVA_SIGNED_SINCE);
     }
 

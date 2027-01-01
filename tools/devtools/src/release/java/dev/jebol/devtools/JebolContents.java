@@ -18,8 +18,8 @@ record JebolContents(AppDeclaration declaration, Path command) implements Comman
     }
 
     @Override
-    public String javaFromApt() {
-        return "openjdk-" + JavaRequired.VERSION + "-jdk";
+    public String packagesNeededFromApt() {
+        return "openjdk-" + JavaRequired.VERSION + "-jdk, fakeroot";
     }
 
     @Override

@@ -10,7 +10,7 @@ interface CommandContents {
 
     Launched launched();
 
-    String javaFromApt();
+    String packagesNeededFromApt();
 
     long changedAt() throws IOException;
 

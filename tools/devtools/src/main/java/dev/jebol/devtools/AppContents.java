@@ -17,7 +17,7 @@ record AppContents(AppDeclaration declaration) implements CommandContents {
     }
 
     @Override
-    public String javaFromApt() {
+    public String packagesNeededFromApt() {
         String whole = "openjdk-" + JavaRequired.VERSION + "-jre";
         return declaration.product() == Product.CORE ? whole + "-headless" : whole;
     }

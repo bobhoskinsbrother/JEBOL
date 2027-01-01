@@ -84,7 +84,7 @@ final class PackageApt implements AppPackage {
                 Priority: optional
                 %sDescription: %s
                 """.formatted(command, declaration.version(), AptSigning.maintainer(declaration), kilobytesIn(root),
-                contents.javaFromApt(),
+                contents.packagesNeededFromApt(),
                 declaration.website().map(website -> "Homepage: " + website + "\n").orElse(""),
                 AptRepository.onOneLine(declaration.summary()));
     }

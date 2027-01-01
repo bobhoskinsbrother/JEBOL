@@ -25,6 +25,6 @@ record DevtoolsRelease(Path modulesToLink) {
         String modules = String.join(",", Stream.concat(DesktopPackage.RUNTIME_MODULES.stream(),
                 USED_BY_THE_TOOLS.stream()).toList());
         return List.of("--module-path", modulesToLink.toString(), "--add-modules", modules,
-                "--generate-linkable-runtime", "--strip-debug");
+                "--generate-linkable-runtime", "--strip-java-debug-attributes");
     }
 }
