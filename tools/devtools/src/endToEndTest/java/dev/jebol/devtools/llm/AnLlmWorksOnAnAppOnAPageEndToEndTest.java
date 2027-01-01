@@ -131,6 +131,34 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
     }
 
     @Test
+    @DisplayName("an LLM tests an app whose own loop waits for a time, and a breakpoint in the loop stops it")
+    void debugsAnAppThatLoopsOnATimedWait() throws Exception {
+        app.save("main.reb", """
+                Rebol [title: "Turns"]
+                times: 0
+                window: view/no-wait [count: text "0" button "Go" do [set-face count "gone"]]
+                forever [
+                    wait 0:00:01
+                    times: times + 1
+                ]
+                """);
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it goes" [click "Go" expect [sees "gone"]]
+                """);
+
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            assertThat(llm.use("check_app", AT_LENGTH)).contains(WAITING);
+            assertThat(llm.use("test_app")).contains("1 passed, 0 failed");
+            assertThat(llm.use("set_breakpoint", Message.empty().with("file", "main.reb").with("line", 6)))
+                    .contains("It stands at main.reb line 6");
+            assertThat(llm.use("check_app", AT_LENGTH.with("until", "nothing prints this").with("wait", 5)))
+                    .contains("is stopped at main.reb line 6 by a breakpoint");
+            assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("once a second browser with the app is closed, its tests run in the one still open")
     void testsInTheBrowserStillOpen() throws Exception {
         app.save("tests/first.reb", """
