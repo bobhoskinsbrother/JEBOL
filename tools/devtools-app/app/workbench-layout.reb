@@ -116,6 +116,7 @@ prepare-workbench: func [names [object!]] [
         abilities-card []
         activity-card [activity-title llm-work]
         tab-body [start-page]
+        versions []
     ] [show-only holder shown]
     show-code-files
     show-recent-apps

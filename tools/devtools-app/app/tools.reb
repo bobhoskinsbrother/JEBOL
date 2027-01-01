@@ -44,9 +44,16 @@ list-folders: func [parent [file!] /local names] [
     collect [foreach name names [if dir? name [keep parent/:name]]]
 ]
 
+is-installed-app: does [
+    %jebol-app/ = second split-path what-dir
+]
+
 list-java-homes: func [/local home] [
     collect [
         if settings/java [keep settings/java]
+        if is-installed-app [
+            foreach place [%../../runtime/ %../../runtime/Contents/Home/] [keep clean-path place]
+        ]
         if home: get-env "JAVA_HOME" [keep dirize to-rebol-file home]
         switch system/platform [
             Linux [keep list-folders %/usr/lib/jvm/]

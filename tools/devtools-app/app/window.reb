@@ -6,6 +6,7 @@ do %messages.reb
 do %tools.reb
 do %owner-link.reb
 do %service-folders.reb
+do %newer-versions.reb
 do %workbench-layout.reb
 do %workbench-start.reb
 do %workbench-ai.reb
@@ -375,6 +376,7 @@ open-window: func [given-tools [file! none!] folder [file! none!] /browser] [
         ]
         exit
     ]
+    watch-for-newer-versions
     owner-link/deliver :receive-message
     if folder [open-app folder]
 ]
@@ -385,6 +387,7 @@ take-turn: func ["Handles what has happened in the window and in the service."] 
     ] [wait [gui-event-port 0.1]]
     owner-link/deliver :receive-message
     if all [owner-link/socket owner-link/lost?] [show-lost-service]
+    newer-versions/read-on
     unless is-shown workbench/dialog [workbench/dialog: none]
     either is-shown workbench/window [
         fit-window

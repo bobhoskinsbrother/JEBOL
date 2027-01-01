@@ -20,6 +20,7 @@ final class TheDevtoolsApp {
     private static final Path SOURCE = Path.of(System.getProperty("jebol.devtoolsApp"));
 
     private final Interpreter interpreter;
+    private String beforeOpening = "";
 
     private TheDevtoolsApp(Interpreter interpreter) {
         this.interpreter = interpreter;
@@ -77,6 +78,11 @@ final class TheDevtoolsApp {
         return this;
     }
 
+    TheDevtoolsApp beforeOpening(String source) {
+        beforeOpening = source;
+        return this;
+    }
+
     TheDevtoolsApp openWindow() {
         return openWindow("none");
     }
@@ -93,6 +99,7 @@ final class TheDevtoolsApp {
 
     private TheDevtoolsApp openWindowOnItsService(String tools, boolean reopen) {
         load("window.reb");
+        answerTo(beforeOpening);
         answerTo("""
                 owner-link/lost?: false
                 window-client: service/connect "Window" 'all func [message] [append/only owner-link/heard message]

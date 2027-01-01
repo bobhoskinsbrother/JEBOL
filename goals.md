@@ -17,7 +17,7 @@ to have, and that is not started unless the owner asks for it, is in
 Ordered by importance. The owner, 2026-12-22: these get the port ready to be
 used in earnest, so that use finds what is wrong with it.
 
-The next new one is number 43.
+The next new one is number 45.
 
 ### 37. The dev tools follow the life of an app
 
@@ -94,10 +94,13 @@ Claude Code and a real screen.
 installed app is self-contained, with nothing more to install, and it is
 downloaded from GitHub before it goes to any system's store.
 
-- **It needs no JDK, and does not carry a full one.** Today the app carries a
-  cut-down Java that shows the window, and running, debugging and packaging an app
-  need a JDK beside it. The carried Java gets only what those use, and the window,
-  the packaging and the LLM's server all run on it.
+- **Each download is made on CI from one pinned Temurin,** tried where there is no Java,
+  and removed again. On Ubuntu the `.deb` is 87 MB, and 193 MB installed. Left: making them
+  all on CI, the Intel one among them, and the trials on Windows and the Mac.
+- **The window says when there is a newer version,** from
+  `jebol.dev/assets/newest-version.txt`, and its button opens
+  `jebol.dev/start/download.html`. Left: both of those, with the files, their signed
+  checksums, and what to press when Windows or macOS warns.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar alone so far.

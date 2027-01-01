@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -87,6 +89,60 @@ class TheAppFindsAJdkTest {
                 do %tools.reb
                 equal? find-java clean-path %chosen/
                 """)).isEqualTo("#(true)");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"runtime", "runtime/Contents/Home"})
+    @DisplayName("the Java an installed app carries is taken before those the computer has")
+    void theOneTheAppCarriesIsBeforeTheComputers(String carried) throws IOException {
+        Files.createDirectories(scratch.resolve("installed/app/jebol-app"));
+        writeJavaHome("installed/" + carried, "25.0.5", "jpackage");
+
+        assertThat(app.answerTo("""
+                home: clean-path %%installed/%s/
+                change-dir %%installed/app/jebol-app/
+                equal? find-java home
+                """.formatted(carried))).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("the one chosen before is taken before the one an installed app carries")
+    void theOneChosenIsBeforeTheOneCarried() throws IOException {
+        Files.createDirectories(scratch.resolve("installed/app/jebol-app"));
+        writeJavaHome("installed/runtime", "25", "jpackage");
+        writeJavaHome("chosen", "25", "jpackage");
+
+        assertThat(app.answerTo("""
+                settings/java: clean-path %chosen/
+                change-dir %installed/app/jebol-app/
+                equal? find-java settings/java
+                """)).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("a Java carried by an app that only shows windows is passed over")
+    void aCarriedRuntimeAloneIsPassedOver() throws IOException {
+        Files.createDirectories(scratch.resolve("installed/app/jebol-app"));
+        writeJavaHome("installed/runtime", "25", "java");
+
+        assertThat(app.answerTo("""
+                carried: clean-path %installed/runtime/
+                change-dir %installed/app/jebol-app/
+                equal? find-java carried
+                """)).isEqualTo("#(false)");
+    }
+
+    @Test
+    @DisplayName("a Java beside an app that is not installed is never taken, as anybody may have put it there")
+    void aJavaBesideAnUnpackedAppIsNotTaken() throws IOException {
+        Files.createDirectories(scratch.resolve("shared/unpacked/app"));
+        writeJavaHome("shared/runtime", "25", "jpackage");
+
+        assertThat(app.answerTo("""
+                beside: clean-path %shared/runtime/
+                change-dir %shared/unpacked/app/
+                equal? find-java beside
+                """)).isEqualTo("#(false)");
     }
 
     @Test

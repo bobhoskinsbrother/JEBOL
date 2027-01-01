@@ -59,14 +59,32 @@ public class PackageWindows extends DesktopPackage {
 
     @Override
     protected List<List<String>> platformArgumentSets(AppDeclaration declaration, Path resources) {
-        String icon = resources.resolve(declaration.title() + ".ico").toString();
-        List<String> installer = joined(List.of(
+        List<String> portable = List.of("--type", "app-image", "--icon", iconIn(resources, declaration));
+        if (WixToolset.isInstalled(System::getenv)) {
+            return List.of(installerArguments(declaration, resources), portable);
+        }
+        workshop.warn("only the app's folder and its zip are made: " + WixToolset.HOW_TO_GET_IT);
+        return List.of(portable);
+    }
+
+    protected static List<String> installerArguments(AppDeclaration declaration, Path resources) {
+        return joined(List.of(
                 "--type", "exe",
-                "--icon", icon,
+                "--icon", iconIn(resources, declaration),
                 "--win-shortcut",
                 "--win-per-user-install",
                 "--win-upgrade-uuid", upgradeCode(declaration)), aboutUrl(declaration));
-        List<String> portable = List.of("--type", "app-image", "--icon", icon);
-        return List.of(installer, portable);
+    }
+
+    private static String iconIn(Path resources, AppDeclaration declaration) {
+        return resources.resolve(declaration.title() + ".ico").toString();
+    }
+
+    @Override
+    protected void finishPackages(AppDeclaration declaration, Path packages) {
+        Path folder = packages.resolve(declaration.title());
+        if (Files.isDirectory(folder)) {
+            ZippedFolder.write(folder, packages.resolve(declaration.title() + "-" + declaration.version() + ".zip"));
+        }
     }
 }

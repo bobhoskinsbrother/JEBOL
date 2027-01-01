@@ -546,6 +546,23 @@ rule TheWindowsPackage {
     ensures: the_shortcut_carries(made.declaration.identity)
 }
 
+-- The app's folder runs from wherever it is put, and it is zipped to be given to
+-- somebody. The installer is made with the WiX toolset, which JEBOL does not
+-- carry. A computer without WiX still makes the folder and its zip, and is told
+-- what it did without and how to get it.
+rule AWindowsAppNeedsNoWixForItsFolder {
+    when: made: Package.created
+    requires: made.platform = windows
+
+    ensures: the_apps_folder_is_made(made)
+    ensures: the_apps_folder_is_zipped(made)
+    ensures:
+        if has_wix():
+            the_installer_is_made(made)
+        else:
+            says_the_installer_needs_wix_and_how_to_get_it(made)
+}
+
 ------------------------------------------------------------
 -- Packages for a package manager
 ------------------------------------------------------------
@@ -695,6 +712,20 @@ rule TheJebolCommandIsPackagedAsAnAppIs {
     ensures: needs_a_whole_jdk(package, config.java_version)
     ensures: carries_no_java(package)
     ensures: is_in_no_menu(package)
+}
+
+-- The dev tools' window is given out as an app that needs nothing installed beside
+-- it. Running, debugging and packaging an app all need Java's own tools, so the
+-- Java it carries has those, and only what those use: it is not a whole JDK. An app
+-- it packages gets a Java of its own, which is linked from the carried one. What a
+-- phone's package needs from Google or from Apple is still theirs to give.
+rule TheDevToolsAppCarriesTheJavaTheyUse {
+    when: the_dev_tools_app_is_packaged(package)
+
+    ensures: package.version = the_release_of_jebol()
+    ensures: runs_debugs_and_tests_an_app_with_no_other_java(package)
+    ensures: packages_an_app_with_no_other_java(package)
+    ensures: not is_a_whole_jdk(java_carried_by(package))
 }
 
 -- APT and Homebrew start it with a shell script and WinGet takes no script, so

@@ -76,6 +76,7 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
         Files.writeString(remembered.resolve("app.reb"), "title: {Remembered}");
         Files.writeString(remembered.resolve("main.reb"), "print 1");
         Path store = Files.createDirectories(scratch.resolve("data/dev.jebol.devtools"));
+        Files.writeString(store.resolve("newer-versions.reb"), "wanted? #(false)");
         return Files.writeString(store.resolve("devtools-settings.reb"), "folders [%" + remembered + "/]");
     }
 

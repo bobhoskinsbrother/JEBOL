@@ -612,15 +612,48 @@ rule SavingBreakpointDetailsUsesTheLineTheEditorOpenedOn {
 -- What the commands need
 ------------------------------------------------------------
 
--- The commands need a JDK of 25 or later. The one that was used last is tried
--- first, then the one the window itself runs on, then JAVA_HOME, then where
--- each system keeps them. A home says its version in its `release` file, and
--- is a JDK when it has jpackage.
+-- The commands need a JDK of 25 or later. The one that was chosen is tried first,
+-- then the one the installed app carries, then JAVA_HOME, which the jar sets to the
+-- one it runs on, then where each system keeps them. A home says its version in its
+-- `release` file, and is a JDK when it has jpackage, as the one an app carries has.
 rule AJdkIsLookedFor {
     when: WindowOpened(workbench)
     requires: some_home_is_a_new_enough_jdk()
 
     ensures: workbench.java_home = first_new_enough_jdk(workbench)
+}
+
+-- The installed app's window says when a newer version can be had, and where. It
+-- reads one small file on jebol.dev, at most once a day, and says nothing about who
+-- asks, nor of which system. Nothing is fetched or installed for the person. A site
+-- that cannot be read is not an error, and the window does not wait for it.
+rule TheNewestVersionIsLookedFor {
+    when: WindowOpened(workbench)
+    requires: is_an_installed_app(workbench)
+    requires: looks_for_newer_versions(workbench)
+    requires: not looked_within_a_day(workbench)
+
+    ensures: reads_the_newest_version_without_delaying_the_window(workbench)
+    ensures:
+        if is_a_version(what_was_read()):
+            is_kept_for_windows_opened_later_in_the_day(workbench, what_was_read())
+}
+
+rule ANewerVersionIsTold {
+    when: WindowOpened(workbench)
+    requires: is_an_installed_app(workbench)
+    requires: looks_for_newer_versions(workbench)
+    requires: newest_version_known(workbench) > version_of(workbench)
+
+    ensures: the_start_page_names_the_newer_version_and_opens_its_download_page(workbench)
+}
+
+rule LookingForNewerVersionsIsSwitched {
+    when: NewerVersionsSwitched(workbench, is_on)
+    requires: is_owner(workbench)
+
+    ensures: looks_for_newer_versions(workbench) = is_on
+    ensures: is_remembered_between_windows(workbench)
 }
 
 rule ACommandWithNoJdkIsRefused {
@@ -1573,6 +1606,7 @@ surface TheWindow {
         FileRequested(workbench, path)
         AppScriptsChanged(folder, paths)
         JavaHomeChosen(workbench, folder)
+        NewerVersionsSwitched(workbench, is_on)
         WindowOpened(workbench)
         WindowClosed(workbench)
         StartFolderPickerOpened(workbench)

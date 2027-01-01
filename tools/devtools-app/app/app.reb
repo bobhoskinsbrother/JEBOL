@@ -1,6 +1,6 @@
 title:     "JEBOL Devtools"
 id:        dev.jebol.devtools
-version:   1.0.0
+version:   3.22.5
 build:     1
 icon:      %icon.png
 summary:   "Writes, runs, debugs and packages JEBOL apps"

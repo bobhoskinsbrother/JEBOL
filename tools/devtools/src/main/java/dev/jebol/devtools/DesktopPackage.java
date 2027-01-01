@@ -22,6 +22,7 @@ public abstract class DesktopPackage implements AppPackage {
     public static final List<String> RUNTIME_MODULES = List.of("java.base", "java.desktop", "java.datatransfer",
             "jdk.httpserver", "jdk.charsets", "jdk.crypto.ec");
 
+    private static final String LINKS_FROM_A_JAVA_SIGNED_SINCE = "--ignore-modified-runtime";
     private static final List<String> EXTENSIONS_USING_JDBC = List.of("sqlite", "postgres");
 
     protected final Workshop workshop;
@@ -36,7 +37,7 @@ public abstract class DesktopPackage implements AppPackage {
     public void make() {
         Platform platform = platform();
         Workshop.requireMachineFor(platform);
-        AppDeclaration declaration = workshop.readDeclarationFor(platform);
+        AppDeclaration declaration = readDeclaration();
         workshop.generate(platform);
         Path work = workshop.work().resolve(workFolderName());
         AppFiles.deleteRecursively(work);
@@ -74,6 +75,10 @@ public abstract class DesktopPackage implements AppPackage {
         } catch (IOException unlisted) {
             throw new UncheckedIOException(unlisted);
         }
+    }
+
+    protected AppDeclaration readDeclaration() {
+        return workshop.readDeclarationFor(platform());
     }
 
     protected String launcherName(AppDeclaration declaration) {
@@ -144,13 +149,17 @@ public abstract class DesktopPackage implements AppPackage {
     }
 
     private Path linkRuntime(AppDeclaration declaration, Path runtime) {
+        run(workshop.findJavaTool("jlink"), joined(linkOptions(declaration), List.of("--output", runtime.toString())));
+        return runtime;
+    }
+
+    protected List<String> linkOptions(AppDeclaration declaration) {
         Set<String> modules = new LinkedHashSet<>(RUNTIME_MODULES);
         if (!Collections.disjoint(declaration.requires(), EXTENSIONS_USING_JDBC)) {
             modules.add("java.sql");
         }
-        run(workshop.findJavaTool("jlink"), List.of("--add-modules", String.join(",", modules), "--strip-debug", "--no-header-files",
-                "--no-man-pages", "--output", runtime.toString()));
-        return runtime;
+        return List.of("--add-modules", String.join(",", modules), "--strip-debug", "--no-header-files", "--no-man-pages",
+                LINKS_FROM_A_JAVA_SIGNED_SINCE);
     }
 
     protected void run(String executable, List<String> arguments) {

@@ -8,6 +8,14 @@ lay-out-start: does [
             title "Your apps"
             recent: app-list do [open-recent value]
             open-folder: outline-button "Open another folder..." do [browse-service-folders]
+            versions: group 1 [
+                newer-version: text ""
+                get-newer: outline-button "Get it" do [browse newer-versions/page]
+                tell-of-newer: check "Say when there is a newer version" on do [
+                    newer-versions/switch-to is-chosen 'tell-of-newer
+                    show-newer-version
+                ]
+            ]
         ]
         new-app-card: group 1 [
             new-form: panel 1 [

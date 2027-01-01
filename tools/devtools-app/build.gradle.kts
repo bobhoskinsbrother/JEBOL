@@ -5,6 +5,10 @@ plugins {
 
 val tools = rootProject
 
+evaluationDependsOn(":devtools")
+
+val releasePrograms = project(":devtools").extensions.getByType<SourceSetContainer>()["release"].runtimeClasspath
+
 dependencies {
     implementation(project(":devtools"))
     "endToEndTestImplementation"(testFixtures(project(":devtools")))
@@ -105,12 +109,17 @@ val installableFolder = tasks.register<Sync>("installableFolder") {
 
 val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
     group = "build"
-    description = "The dev tools' window as an app to install on this system, made by the dev tools themselves"
+    description = "The dev tools' window as an app to install on this system, with the Java its commands use"
     dependsOn(installableFolder)
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
-    classpath = files(devtoolsJarFile)
-    mainClass = "dev.jebol.devtools.DevtoolsLauncher"
-    args("package", "--desktop", layout.buildDirectory.dir("installable").get().asFile.path)
+    val releaseJava = providers.gradleProperty("releaseJava")
+    if (releaseJava.isPresent) {
+        executable(releaseJava.map { "$it/bin/java" }.get())
+    } else {
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
+    }
+    classpath = releasePrograms
+    mainClass = "dev.jebol.devtools.DevtoolsPackages"
+    args(installableFolder.get().destinationDir.path)
 }
 
 val browserApp = tasks.register<Sync>("prepareBrowserWorkbench") {
@@ -139,6 +148,7 @@ tasks.register<JavaExec>("packageBrowserWorkbench") {
 tasks.withType<Test>().configureEach {
     inputs.dir(appFolder).withPropertyName("app").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("jebol.devtoolsApp", appFolder.asFile.path)
+    systemProperty("jebol.release", JEBOL_RELEASE)
 }
 
 fun Test.runsTheJars() {

@@ -28,6 +28,7 @@ class PackageWinget extends PackageWindows {
     public void make() {
         Workshop.requireMachineFor(platform());
         requireFields(workshop.readDeclarationFor(platform()));
+        WixToolset.require();
         super.make();
     }
 

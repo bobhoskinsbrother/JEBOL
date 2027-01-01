@@ -15,6 +15,13 @@ public final class PackageWindowsService extends PackageWindows {
     }
 
     @Override
+    public void make() {
+        Workshop.requireMachineFor(platform());
+        WixToolset.require();
+        super.make();
+    }
+
+    @Override
     protected String workFolderName() {
         return platform().folder() + SERVICE_SUFFIX;
     }
@@ -34,7 +41,7 @@ public final class PackageWindowsService extends PackageWindows {
 
     @Override
     protected List<List<String>> platformArgumentSets(AppDeclaration declaration, Path resources) {
-        List<String> installer = new ArrayList<>(super.platformArgumentSets(declaration, resources).getFirst());
+        List<String> installer = new ArrayList<>(installerArguments(declaration, resources));
         installer.remove(PER_USER);
         installer.remove("--win-shortcut");
         return List.of(installer);
