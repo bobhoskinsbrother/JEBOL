@@ -15040,7 +15040,9 @@ rule AnEventKeepsItsOffsetOrItsCode {
     ensures: the_event_made().has = the_last_of(offset, key, in: spec)
 }
 
--- NOW answers the local date and time, with the host's offset attached.
+-- NOW answers the local date and time, with the host's offset attached. On a page
+-- the host is the user's browser, whose zone is taken by its name as the page's
+-- interpreter starts. The times of files and positions are in that zone too.
 --
 -- @guidance The clock is a host service. A script not granted it cannot ask.
 rule NowAnswersTheLocalDateAndTime {

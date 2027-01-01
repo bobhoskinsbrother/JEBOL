@@ -9,7 +9,7 @@ import dev.jebol.domain.host.Position;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -90,7 +90,7 @@ public final class PageLocation implements LocationPort {
         return new Position(number(field, "latitude"), number(field, "longitude"), number(field, "accuracy"),
                 field.apply("altitude").map(Double::parseDouble).map(OptionalDouble::of)
                         .orElseGet(OptionalDouble::empty),
-                ZonedDateTime.ofInstant(Instant.ofEpochMilli((long) milliseconds), ZoneOffset.UTC),
+                ZonedDateTime.ofInstant(Instant.ofEpochMilli((long) milliseconds), ZoneId.systemDefault()),
                 LocationPrecision.FINE);
     }
 

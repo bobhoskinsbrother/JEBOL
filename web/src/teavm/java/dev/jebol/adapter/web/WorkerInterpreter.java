@@ -10,6 +10,7 @@ public class WorkerInterpreter {
     private static WorkerSession session;
 
     public static void main(String[] args) {
+        BrowserZone.becomeDefault();
         List<String> given = List.of(args);
         session = new WorkerSession(
                 SiteExtensions.fromArguments(given.stream().filter(Predicate.not(PageDebugger::isForDebugger)).toList()),

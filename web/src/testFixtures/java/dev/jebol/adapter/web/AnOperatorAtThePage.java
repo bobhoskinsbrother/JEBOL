@@ -60,6 +60,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private final List<String> askedPermissions = new ArrayList<>();
     private Optional<Map<String, Object>> browsersPosition = Optional.empty();
     private Optional<String> systemsPreference = Optional.empty();
+    private Optional<String> browsersZone = Optional.empty();
     private final BlockingQueue<UserPromptOpened> leavePrompts = new LinkedBlockingQueue<>();
     private Optional<UserPromptOpened> openLeavePrompt = Optional.empty();
     private Optional<ChromesDevToolsSocket> serviceWorkersConsole = Optional.empty();
@@ -141,6 +142,11 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         return this;
     }
 
+    public AnOperatorAtThePage whoseClockIsIn(String zone) {
+        browsersZone = Optional.of(zone);
+        return this;
+    }
+
     public void movesTheBrowserTo(double latitude, double longitude, double accuracy) {
         ((ChromeDriver) browser).executeCdpCommand("Emulation.setGeolocationOverride",
                 Map.of("latitude", latitude, "longitude", longitude, "accuracy", accuracy));
@@ -201,6 +207,8 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                 chrome.executeCdpCommand("Emulation.setGeolocationOverride", position));
         systemsPreference.ifPresent(scheme -> chrome.executeCdpCommand("Emulation.setEmulatedMedia",
                 Map.of("features", List.of(Map.of("name", "prefers-color-scheme", "value", scheme)))));
+        browsersZone.ifPresent(zone ->
+                chrome.executeCdpCommand("Emulation.setTimezoneOverride", Map.of("timezoneId", zone)));
         chrome.executeCdpCommand("Page.navigate", Map.of("url", origin + "/" + hash));
         chrome.executeCdpCommand("Page.resetNavigationHistory", Map.of());
     }
