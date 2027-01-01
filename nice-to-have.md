@@ -587,3 +587,35 @@ Android if it comes as part of it. A platform that cannot do it says so.
 
 **Done when** an app on a page makes a passkey and logs in with it, a service on JEBOL
 checks the answer and refuses a wrong one, and each platform does it or says that it cannot.
+
+### 43. Links that open an app
+
+Asked for through WhatsUp, 2027-01-01, and ranked with passkeys. A link then shares a group,
+a notification leads to the right chat, and a web page leads back to the app.
+
+- **An app that starts can read the link that opened it:** on a page the address's query and
+  fragment, and elsewhere the link itself. Today nothing in `system/options` has it.
+- **An app that is open is told** when another link arrives.
+- **`app.reb` says which links are the app's,** a scheme of its own or https addresses, and
+  each platform's package registers them.
+- **On a page a used link can be taken out of the address bar,** as it may hold a secret.
+
+What a link says comes from a stranger, so it is data to the app and never code.
+
+**Done when** the same app is opened by its link, and told of a second one while it is open,
+in a browser and on each platform it is packaged for.
+
+### 44. A field that hides what is typed
+
+Asked for through WhatsUp, 2027-01-01, for its sign-in window, which is being built now.
+`request-password` hides its text, but it is a dialog of its own.
+
+- **Each character shows as a dot.** GET-FACE gives the real text, and copying or cutting
+  does not give it away.
+- **The app can show the text and hide it again,** with the text, the cursor and the focus
+  kept, so that a button beside the field can do it while somebody types.
+- **In a window and on a page,** then on Android and iOS. On a page a password manager should
+  be able to fill it in.
+
+**Done when** a sign-in window with one works in a window and in a browser, and the test reads
+the pixels, the clipboard and the page to see that the text is in none of them while hidden.
