@@ -1461,6 +1461,17 @@ rule TheInstalledWorkbenchUsesTheSharedService {
     ensures: closing_the_workbench_leaves_the_service_and_its_apps_running(workbench)
 }
 
+-- Its script starts once a browser has the page. Until then the run has not
+-- begun, and whoever asks about the app, tests it or would stop it is given the
+-- address to open, at once.
+rule AnAppWhosePageIsNotOpenSaysWhereToOpenIt {
+    when: FilesChecked(debugger, run, has_begun)
+    requires: awaits_a_browser(debugger) and not has_begun
+
+    ensures: every_viewer_is_told_the_address_to_open(debugger)
+    ensures: a_waiting_status_request_is_answered_with_the_address(debugger)
+}
+
 rule AHostedBrowserWorkbenchTriesItsOwnService {
     when: BrowserWorkbenchOpened(workbench, page_origin)
 

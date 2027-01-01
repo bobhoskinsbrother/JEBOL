@@ -12,7 +12,7 @@ public interface AppRun {
     record Ended(Ending ending, int status, boolean showedWindow) {
     }
 
-    Ended run();
+    Ended run(Runnable scriptBegins);
 
     void end();
 }

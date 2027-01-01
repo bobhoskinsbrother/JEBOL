@@ -178,6 +178,12 @@ public final class AnEditor {
                 + copy.texts("problems").stream().map(problem -> "\n" + problem).collect(Collectors.joining());
     }
 
+    public void joinRun() {
+        if (!ask("checkFiles", Message.empty()).isSet("hasBegun")) {
+            awaitRunBegan();
+        }
+    }
+
     public int awaitRunBegan() {
         return awaitEvent("runBegan").number("run").orElseThrow();
     }

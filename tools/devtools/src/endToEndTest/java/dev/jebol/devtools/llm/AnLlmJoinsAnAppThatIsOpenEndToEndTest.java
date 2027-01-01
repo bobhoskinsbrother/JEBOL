@@ -1,5 +1,8 @@
 package dev.jebol.devtools.llm;
 
+import dev.jebol.adapter.web.AnOperatorAtThePage;
+import dev.jebol.adapter.web.PageBrowsers;
+import dev.jebol.adapter.web.TheSuitesPageBrowsers;
 import dev.jebol.debug.dap.AnEditor;
 import dev.jebol.debug.dap.Message;
 import dev.jebol.devtools.TheDevtoolsJar;
@@ -8,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.BufferedReader;
@@ -25,9 +29,11 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static dev.jebol.devtools.llm.AnLlmsProgram.NEWEST_WITH_HANDSHAKE;
 
+@ExtendWith(TheSuitesPageBrowsers.class)
 @Timeout(300)
 class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
 
+    private static final String SCREEN = "Screen: a page at ";
     private static final Message AT_LENGTH = Message.empty().with("wait", 60);
     private static final Message UNTIL_READY = AT_LENGTH.with("until", "ready");
     private static final String COUNTING = """
@@ -297,6 +303,51 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
                 .contains("0 passed, 0 failed, 1 not run", "The 3 seconds for the tests ran out");
 
         assertThat(Message.read(Files.readString(results)).number("milliseconds").orElseThrow()).isLessThan(8_000);
+    }
+
+    @Test
+    @DisplayName("an app whose window is on a page that no browser has says where to open it, and is tested and stopped once it is open")
+    void saysWhereToOpenAPage(PageBrowsers browsers) throws Exception {
+        app.save("main.reb", """
+                Rebol [title: "Turns"]
+                times: 0
+                view/no-wait [count: text "0" button "Go" do [set-face count "gone"]]
+                forever [
+                    wait 0:00:01
+                    times: times + 1
+                ]
+                """);
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it goes" [click "Go" expect [sees "gone"]]
+                """);
+        opened = app.start("run", "--screen=web", "--debug-port", "0");
+        said = opened.inputReader(StandardCharsets.UTF_8);
+        String page = awaitPage();
+        String toOpen = "The app is not open in a browser. Open " + page + " in one";
+
+        assertThat(llm.use("run_app", Message.empty())).contains(toOpen);
+        assertThat(llm.use("check_app", Message.empty().with("wait", 1))).contains(toOpen);
+        assertThat(llm.failureOf("test_app", Message.empty().with("wait", 1))).contains(toOpen);
+        llm.use("set_breakpoint", Message.empty().with("file", "main.reb").with("line", 6));
+
+        try (AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", page).opensThePage()) {
+            assertThat(llm.use("check_app", AT_LENGTH.with("until", "nothing prints this")))
+                    .contains("Run 1 is stopped at main.reb line 6 by a breakpoint");
+            llm.use("clear_breakpoints");
+            llm.use("resume", Message.empty().with("how", "on").with("wait", 0));
+            assertThat(llm.use("test_app")).contains("1 passed, 0 failed");
+            assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    private String awaitPage() throws IOException {
+        for (String line = said.readLine(); line != null; line = said.readLine()) {
+            if (line.startsWith(SCREEN)) {
+                return line.substring(SCREEN.length(), line.indexOf(" -- "));
+            }
+        }
+        throw new AssertionError("the app never said where its page is");
     }
 
     private int debugPort() throws IOException, InterruptedException {

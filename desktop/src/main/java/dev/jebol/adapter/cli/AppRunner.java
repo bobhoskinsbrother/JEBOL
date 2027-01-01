@@ -90,6 +90,10 @@ public final class AppRunner implements AutoCloseable {
         watching = watch;
     }
 
+    public Optional<String> findPageAwaitingBrowser() {
+        return screen.findPageAwaitingBrowser();
+    }
+
     public void whenOperatorStops(Runnable stop) {
         console.whenEscaped(stop);
         screen.whenOperatorClosesLast(stop);
@@ -119,7 +123,7 @@ public final class AppRunner implements AutoCloseable {
         }
 
         @Override
-        public Ended run() {
+        public Ended run(Runnable scriptBegins) {
             programs.endAll();
             typed.resume();
             console.forgetModes();
@@ -128,6 +132,9 @@ public final class AppRunner implements AutoCloseable {
             Path root = Repl.readRoot(given.arguments());
             Repl.CommandLine commandLine = new Repl.CommandLine(asked, startedIn, root);
             Interpreter interpreter = build(commandLine, root);
+            if (!isAskedToEnd()) {
+                scriptBegins.run();
+            }
             watching.accept(interpreter);
             Ended ended;
             try {

@@ -131,6 +131,25 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
     }
 
     @Test
+    @DisplayName("the command line's tests run on the page of an app whose last line is one long wait")
+    void testsAnAppInOneLongWait() throws Exception {
+        app.save("main.reb", """
+                Rebol [title: "Waits"]
+                view/no-wait [count: text "0" button "Go" do [set-face count "gone"]]
+                wait 0:05:00
+                """);
+        app.save("tests/first.reb", """
+                Rebol [title: "Tests"]
+                test "it goes" [click "Go" expect [sees "gone"]]
+                """);
+
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            assertThat(app.ask("test", "--web", "--within", "8")).contains("1 passed, 0 failed");
+            assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("an LLM tests an app whose own loop waits for a time, and a breakpoint in the loop stops it")
     void debugsAnAppThatLoopsOnATimedWait() throws Exception {
         app.save("main.reb", """

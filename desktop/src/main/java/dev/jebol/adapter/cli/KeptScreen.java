@@ -7,11 +7,16 @@ import dev.jebol.adapter.web.ServedPage;
 import dev.jebol.domain.host.HostPorts;
 
 import java.io.PrintStream;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 abstract class KeptScreen implements AutoCloseable {
 
     abstract HostPorts attachTo(HostPorts ports, BooleanSupplier givenUp);
+
+    Optional<String> findPageAwaitingBrowser() {
+        return Optional.empty();
+    }
 
     boolean hasShownWindow() {
         return false;
@@ -84,7 +89,7 @@ abstract class KeptScreen implements AutoCloseable {
     static final class Page extends KeptScreen {
 
         private final PrintStream out;
-        private ServedPage page;
+        private volatile ServedPage page;
 
         Page(PrintStream out) {
             this.out = out;
@@ -99,6 +104,11 @@ abstract class KeptScreen implements AutoCloseable {
             HostPorts attached = page.showScreenOf(ports);
             page.waitForBrowser(givenUp);
             return attached;
+        }
+
+        @Override
+        Optional<String> findPageAwaitingBrowser() {
+            return Optional.ofNullable(page).flatMap(ServedPage::findAddressAwaitingBrowser);
         }
 
         @Override

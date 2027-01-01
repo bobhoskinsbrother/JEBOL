@@ -126,7 +126,7 @@ public final class DevTools {
         }
     }
 
-    private record AppRunHere(DevSession session, DevServer server, EditorsOutput output, CountDownLatch mayBegin,
+    private record AppRunHere(DevSession session, DevServer server, AppRunner runner, EditorsOutput output, CountDownLatch mayBegin,
                               boolean endsWithItsEditors) implements ConnectedEditors.RunningApp {
 
         @Override
@@ -138,7 +138,8 @@ public final class DevTools {
         public RunningCopy checkFiles(RunFollower follower) {
             output.showTo(follower);
             server.lookForChanges();
-            return session.describeRun(follower);
+            RunningCopy copy = session.describeRun(follower);
+            return runner.findPageAwaitingBrowser().map(copy::awaitingBrowserAt).orElse(copy);
         }
 
         @Override
@@ -319,7 +320,7 @@ public final class DevTools {
         runner.watchRuns(debugger.breakpointWord(), debugger::watch);
         CountDownLatch mayBegin = new CountDownLatch(command.runsWithEditor() ? 1 : 0);
         ConnectedEditors editors = new ConnectedEditors(debugger, files,
-                new AppRunHere(session, server, output, mayBegin, command.runsWithEditor()), say);
+                new AppRunHere(session, server, runner, output, mayBegin, command.runsWithEditor()), say);
         try (DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say)) {
             if (!command.runsWithEditor()) {
                 command.announceDebugger(open.number(), server.address());

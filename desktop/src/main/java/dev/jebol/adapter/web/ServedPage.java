@@ -96,6 +96,10 @@ public final class ServedPage implements AutoCloseable {
         }
     }
 
+    public Optional<String> findAddressAwaitingBrowser() {
+        return serving.isConnected() ? Optional.empty() : Optional.of(serving.address());
+    }
+
     public boolean hasShownWindow() {
         return screen.filter(OneSurfaceScreen::hasOpenedWindow).isPresent();
     }

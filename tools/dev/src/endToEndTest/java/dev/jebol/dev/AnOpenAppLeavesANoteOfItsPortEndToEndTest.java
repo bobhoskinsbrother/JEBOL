@@ -114,7 +114,7 @@ class AnOpenAppLeavesANoteOfItsPortEndToEndTest {
         start();
         try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), awaitDebugging())) {
             AnEditor editor = connect(connection);
-            editor.checkFiles();
+            editor.joinRun();
             editor.ask("configurationDone");
 
             try (Writer typed = session.outputWriter(StandardCharsets.UTF_8)) {

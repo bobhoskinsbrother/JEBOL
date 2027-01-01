@@ -91,11 +91,11 @@ class AnAppIsRunAgainInOneProcessTest {
 
     private Ended run(String script) {
         atUrl.put("main.reb", "Rebol []\n" + script);
-        return prepare().run();
+        return prepare().run(() -> { });
     }
 
     private CompletableFuture<Ended> runInBackground(AppRun run) {
-        return CompletableFuture.supplyAsync(run::run, work -> Thread.ofPlatform().start(work));
+        return CompletableFuture.supplyAsync(() -> run.run(() -> { }), work -> Thread.ofPlatform().start(work));
     }
 
     private void waitUntilAsked(String name) throws InterruptedException {
@@ -158,7 +158,7 @@ class AnAppIsRunAgainInOneProcessTest {
 
         assertThat(running.get().ending()).isEqualTo(Ending.STOPPED);
         assertThat(printedSoFar()).isEmpty();
-        Ended next = runner.prepare("restart.reb", Optional.empty()).run();
+        Ended next = runner.prepare("restart.reb", Optional.empty()).run(() -> { });
         String output = printedSoFar();
         assertThat(next.ending()).as("the second run's output on port %d: %s", port, output)
                 .isEqualTo(Ending.FINISHED);
@@ -191,7 +191,7 @@ class AnAppIsRunAgainInOneProcessTest {
 
         run.end();
 
-        assertThat(run.run().ending()).isEqualTo(Ending.STOPPED);
+        assertThat(run.run(() -> { }).ending()).isEqualTo(Ending.STOPPED);
         assertThat(printedSoFar()).isEmpty();
     }
 

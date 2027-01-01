@@ -1961,6 +1961,34 @@ class TheServiceChecksItsClientsRequestsTest {
     }
 
     @Test
+    @DisplayName("an app whose page no browser has is told of with the address to open, at once, until its script begins")
+    void tellsWhereToOpenAPage() {
+        recordCommands();
+        assertTrue("""
+                submit owner-client [10 run-app timeout 0]
+                commands/poll
+                adapter: owner-client/current-app/debug
+                adapter/connection: 'connected
+                adapter/is-sending: true
+                clear owner-inbox
+                clear llm-inbox
+                submit llm-client [11 get-app-status with-run timeout 60]
+                adapter/receive decode 'json {
+                    {"type":"response","request_seq":1,"success":true,
+                     "body":{"run":1,"hasBegun":false,"isOpen":false,"opensAt":"http://127.0.0.1:8460/key/"}}
+                }
+                commands/poll
+                told: mold llm-inbox
+                adapter/hear-event "runBegan" make map! [run 1]
+                all [
+                    find told "11 succeeded app-state [awaiting-browser place window address http://127.0.0.1:8460/key/]"
+                    find mold owner-inbox "app-state awaiting-browser"
+                    owner-client/current-app/state/1 = 'running
+                ]
+                """);
+    }
+
+    @Test
     @DisplayName("an app that stopped or ended while its files were checked keeps that state")
     void keepsAStopWhileFilesAreChecked() {
         recordCommands();

@@ -86,7 +86,14 @@ statuses: make object! [
         if all [body/run body/run < app/debug/run-number] [exit]
         if all [body/run body/hasBegun] [
             app/debug/run-number: body/run
-            if app/state/1 = 'starting [commands/set-state app commands/run-state app/run-options 'running]
+            if find [starting awaiting-browser] app/state/1 [
+                commands/set-state app commands/run-state app/run-options 'running
+            ]
+        ]
+        if all [select body 'opensAt not body/hasBegun] [
+            commands/set-state app reduce [
+                'awaiting-browser 'place any [app/run-options/place 'window] 'address to url! body/opensAt
+            ]
         ]
         app/problems-run: body/run
         app/problems: collect [
@@ -101,7 +108,7 @@ statuses: make object! [
         foreach waiter copy pending [
             unless same? waiter/app app [continue]
             expired: now/precise >= waiter/deadline
-            if all [app/debug/connection any [waiter/checking waiter/wanted > app/debug/run-number]] [
+            if all [app/debug/connection app/state/1 <> 'awaiting-browser any [waiter/checking waiter/wanted > app/debug/run-number]] [
                 if now/precise >= waiter/files-deadline [
                     forget waiter
                     service/answer waiter/client waiter/number "The saved app is not ready yet."
@@ -111,7 +118,7 @@ statuses: make object! [
             if any [
                 expired
                 app/waits?
-                find [paused ended failed] app/state/1
+                find [paused ended failed awaiting-browser] app/state/1
                 all [waiter/until-output find/case unread waiter/client app waiter/until-output]
             ] [
                 if app/state/1 = 'starting [commands/set-state app commands/run-state app/run-options 'running]

@@ -34,6 +34,7 @@ final class AppInHand implements AutoCloseable {
     private static final Duration LONGEST_PAUSE = Duration.ofSeconds(10);
     private static final Duration LONGEST_SETTLING = Duration.ofSeconds(10);
     private static final int NEWEST_CALL = 1;
+    private static final String OPENS_AT = "opensAt";
     private static final String PAUSE = "pause";
     private static final String EVERY = "every";
     private static final String UNCAUGHT = "uncaught";
@@ -131,16 +132,16 @@ final class AppInHand implements AutoCloseable {
         Message copy = line.ask("checkFiles");
         debuggee.joinRun(copy);
         line.ask("configurationDone");
-        return awaitsItsUser(copy) ? describeNotOpen(copy.texts("problems")) : check(wait);
+        return awaitsItsUser(copy) ? describeNotOpen(copy) : check(wait);
     }
 
     private boolean awaitsItsUser(Message copy) {
-        return place.isOpenedByUser() && !copy.isSet("isOpen");
+        return !copy.isSet("isOpen") && (place.isOpenedByUser() || copy.text(OPENS_AT).isPresent());
     }
 
-    private String describeNotOpen(List<String> problems) {
-        List<String> parts = new ArrayList<>(problems);
-        parts.add("The app is not open in a browser. Open " + process.address()
+    private String describeNotOpen(Message copy) {
+        List<String> parts = new ArrayList<>(copy.texts("problems"));
+        parts.add("The app is not open in a browser. Open " + copy.text(OPENS_AT).orElseGet(process::address)
                 + " in one to run it. It stays there, and each saved change shows in it.");
         return String.join("\n\n", parts);
     }
@@ -190,7 +191,7 @@ final class AppInHand implements AutoCloseable {
         Message copy = line.ask("checkFiles");
         int wanted = copy.number("run").orElse(0);
         if (awaitsItsUser(copy) && !isOpenedWithin(wait.longest(), copy)) {
-            throw new NotOpen(describeNotOpen(copy.texts("problems")));
+            throw new NotOpen(describeNotOpen(copy));
         }
         if (!debuggee.awaitRun(wanted, place.longestStart())) {
             throw new ToolFailed("the app has not started in " + describe(place.longestStart())
@@ -205,7 +206,7 @@ final class AppInHand implements AutoCloseable {
     void awaitOpening(Duration longest) {
         Message copy = line.ask("checkFiles");
         if (awaitsItsUser(copy) && !isOpenedWithin(longest, copy)) {
-            throw new NotOpen(describeNotOpen(copy.texts("problems")));
+            throw new NotOpen(describeNotOpen(copy));
         }
     }
 

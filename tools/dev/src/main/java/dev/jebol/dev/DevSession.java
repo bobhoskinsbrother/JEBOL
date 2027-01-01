@@ -40,7 +40,7 @@ final class DevSession {
 
     int run() {
         for (Optional<AppRun> next = awaitNextRun(); next.isPresent(); next = awaitNextRun()) {
-            Ended ended = next.get().run();
+            Ended ended = next.get().run(runs::began);
             Optional<String> how = describe(ended);
             how.ifPresent(runs::ended);
             if (endsWith(ended)) {
@@ -105,10 +105,10 @@ final class DevSession {
     }
 
     private Optional<AppRun> prepareNext() {
-        runs.began();
         try {
             return Optional.of(prepareRun.get());
         } catch (IllegalArgumentException notThere) {
+            runs.began();
             say.accept(notThere.getMessage());
             runs.ended(notThere.getMessage());
             return Optional.empty();

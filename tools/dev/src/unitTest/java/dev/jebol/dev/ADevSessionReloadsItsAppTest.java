@@ -30,15 +30,21 @@ class ADevSessionReloadsItsAppTest {
     private final RunFollower follower = new NotingFollower(followed);
     private final Map<String, String> problems = new ConcurrentHashMap<>();
     private Optional<String> refusal = Optional.empty();
+    private volatile boolean beginsAtOnce = true;
     private DevSession session;
     private CompletableFuture<Integer> status;
 
     private final class StandInRun implements AppRun {
 
         private final CompletableFuture<Ended> ending = new CompletableFuture<>();
+        private Runnable begin;
 
         @Override
-        public Ended run() {
+        public Ended run(Runnable scriptBegins) {
+            if (beginsAtOnce) {
+                scriptBegins.run();
+            }
+            begin = scriptBegins;
             started.add(this);
             return ending.join();
         }
@@ -254,6 +260,22 @@ class ADevSessionReloadsItsAppTest {
         assertThat(describeRun())
                 .isEqualTo(new RunningCopy(2, true, Optional.of("The app quit with status 3."), List.of(), true));
         assertThat(followed).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a run has not begun while its script waits for a screen, and whoever follows is told when it does")
+    void beginsWithItsScript() throws Exception {
+        started.take();
+        beginsAtOnce = false;
+        session.filesChanged(List.of("main.reb"));
+        StandInRun second = started.take();
+        assertThat(describeRun()).isEqualTo(new RunningCopy(2, false, Optional.empty(), List.of(), true));
+        assertThat(followed).isEmpty();
+
+        second.begin.run();
+
+        assertThat(followed.take()).isEqualTo("began 2");
+        assertThat(describeRun()).isEqualTo(new RunningCopy(2, true, Optional.empty(), List.of(), true));
     }
 
     @Test

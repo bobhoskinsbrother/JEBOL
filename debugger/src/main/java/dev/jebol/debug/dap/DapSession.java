@@ -514,7 +514,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     private static Message describe(RunningCopy copy) {
         return Message.empty().with("run", copy.run()).with("hasBegun", copy.hasBegun())
                 .with("ending", copy.ending())
-                .with("problems", copy.problems()).with("isOpen", copy.isOpen());
+                .with("problems", copy.problems()).with("isOpen", copy.isOpen()).with("opensAt", copy.opensAt());
     }
 
     void tellRunPrinted(String text) {
