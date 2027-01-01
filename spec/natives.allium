@@ -11579,6 +11579,18 @@ rule AnythingButABlankAfterTheWordIsInvalid {
     ensures: CallFails(error: WhyAStringCannotBeAWord.invalid_chars)
 }
 
+-- A tuple or a pair in a string is found the same way, and there a line break, a
+-- null or a comment is not a blank. It is part of what is written, so it refuses
+-- the whole, at either end as much as in the middle.
+rule ALineBreakInATupleOrPairRefusesIt {
+    when: EvaluateCall(to, type, subject)
+    requires: type = tuple or type = pair
+    requires: is_string(subject)
+    requires: holds_a_line_break_a_null_or_a_comment(subject)
+
+    ensures: CallFails(error: bad_make_arg)
+}
+
 -- === Making a word out of a single character ===============
 
 -- A character does not go through any of that. `Make_Word` encodes it as

@@ -356,7 +356,7 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
                 }
                 int written;
                 try {
-                    written = Integer.parseInt(parts[at].trim());
+                    written = Integer.parseInt(parts[at]);
                 } catch (NumberFormatException notNumber) {
                     throw refuse(original);
                 }

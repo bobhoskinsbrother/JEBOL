@@ -187,11 +187,17 @@ public record PairValue(double x, double y) implements Value, PathTarget {
         private Value readPair(StringValue text, Maker maker) {
             String token = new WrittenText(text.text())
                     .findOneToken(text.text().length());
-            List<Value> read = maker.readValuesFrom(token).orElse(List.of());
+            List<Value> read = holdsLineBreakOrComment(token)
+                    ? List.of()
+                    : maker.readValuesFrom(token).orElse(List.of());
             if (read.size() != 1 || !(Lists.first(read) instanceof PairValue pair)) {
                 throw refuse(text);
             }
             return pair;
+        }
+
+        private static boolean holdsLineBreakOrComment(String token) {
+            return token.chars().anyMatch(letter -> letter < ' ' || letter == ';');
         }
     };
 

@@ -30,12 +30,33 @@ class OnlyAStringMakesAMoneyATupleOrAPairFromTheSourceTest {
                 .isEqualTo(expected);
     }
 
+    @ParameterizedTest(name = "{0} is refused")
+    @DisplayName("Spaces and tabs around a tuple or a pair do not count, but a line break or a comment is part of what is written")
+    @CsvSource(delimiter = '|', textBlock = """
+            tuple! | "1.2.3^/"
+            tuple! | "1.2.3^M"
+            tuple! | "^/1.2.3"
+            tuple! | "1.^/2.3"
+            tuple! | "1.2.3^@"
+            pair!  | "1x2^/"
+            pair!  | "1x2^M"
+            pair!  | "^/1x2"
+            pair!  | "1x2;c"
+            pair!  | "1x2^@"
+            """)
+    void refusesALineBreak(String type, String text) {
+        assertThat(answerTo("e: try [to " + type + " " + text + "] reduce [e/id e/arg1]"))
+                .isEqualTo("[bad-make-arg #(" + type + ")]");
+    }
+
     @ParameterizedTest(name = "{0} is {1}")
     @DisplayName("A string does")
     @CsvSource(delimiter = '|', textBlock = """
             make money! "1"                                            | $1
             to tuple! "1.2.3"                                          | 1.2.3
             make pair! "1x2"                                           | 1x2
+            to tuple! " ^-1.2.3 ^-"                                    | 1.2.3
+            to pair! " ^-1x2 ^-"                                       | 1x2
             """)
     void readsAString(String source, String expected) {
         assertThat(answerTo(source)).isEqualTo(expected);
