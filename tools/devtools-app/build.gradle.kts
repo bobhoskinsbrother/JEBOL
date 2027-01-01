@@ -110,6 +110,12 @@ val installableFolder = tasks.register<Sync>("installableFolder") {
     }
 }
 
+fun packagesOfThisSystem(): File {
+    val system = providers.systemProperty("os.name").get().lowercase()
+    val made = if (system.startsWith("windows")) "windows" else if (system.startsWith("mac")) "macos" else "linux"
+    return layout.buildDirectory.dir("installable/build/jebol/$made/package").get().asFile
+}
+
 fun JavaExec.runsOnReleaseJava() {
     val releaseJava = providers.gradleProperty("releaseJava")
     if (releaseJava.isPresent) {
@@ -136,9 +142,7 @@ tasks.register<JavaExec>("releaseDevtoolsApp") {
     runsOnReleaseJava()
     classpath = releasePrograms
     mainClass = "dev.jebol.devtools.DevtoolsDownloads"
-    val system = providers.systemProperty("os.name").get().lowercase()
-    val made = if (system.startsWith("windows")) "windows" else if (system.startsWith("mac")) "macos" else "linux"
-    args(installableFolder.get().destinationDir.resolve("build/jebol/$made/package").path,
+    args(packagesOfThisSystem().path,
         tools.layout.buildDirectory.dir("release").get().asFile.path)
 }
 
@@ -189,9 +193,6 @@ tasks.register<Test>("windowTests") {
     runsTheTestsIn(sourceSets["endToEndTest"])
     opensRealWindows()
     runsTheJars()
-    if (providers.systemProperty("os.name").get() == "Linux") {
-        dependsOn(packageDevtoolsApp)
-        systemProperty("jebol.devtoolsPackages",
-            layout.buildDirectory.dir("installable/build/jebol/linux/package").get().asFile.path)
-    }
+    dependsOn(packageDevtoolsApp)
+    systemProperty("jebol.devtoolsPackages", packagesOfThisSystem().path)
 }
