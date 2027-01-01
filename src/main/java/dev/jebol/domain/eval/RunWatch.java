@@ -43,16 +43,20 @@ final class RunWatch {
     }
 
     void waitBegins() {
-        if (!isHeld) {
+        if (!isHeld && !evaluator.isInPortAction()) {
             hasComeBackToWait = placesWaitedAt.comesBack();
         }
     }
 
     void whileWaiting(boolean isEndless) {
         watcher.listen();
-        if (!isHeld && watcher.stopsWhileWaiting(isEndless || hasComeBackToWait)) {
+        if (!isHeld && watcher.stopsWhileWaiting(isEndless || isBackAtOwnWait())) {
             hold(Optional.empty());
         }
+    }
+
+    private boolean isBackAtOwnWait() {
+        return hasComeBackToWait && !evaluator.isInPortAction();
     }
 
     void errorRaised(ErrorValue asItCame, ErrorValue located, boolean isCaught) {

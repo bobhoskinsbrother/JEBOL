@@ -259,11 +259,14 @@ rule ARunThatWaitsForSomethingSaysSo {
 -- without end, and it too has done what it does at its start. It says so once it comes
 -- back to a wait it has been in: the same one, reached through the same calls. Waits
 -- that follow one another, or a function that waits and is called from several places,
--- are an app that is still starting.
+-- are an app that is still starting. So is one in the middle of a port's action: READ
+-- of an address waits at one place for each part of a long file, as an app's files are
+-- read while it is being written.
 rule ARunThatComesBackToATimedWaitSaysSo {
     when: RunWaiting(run, is_endless)
     requires: not is_endless
     requires: has_waited_here_before(run)
+    requires: not is_in_a_ports_action(run)
     requires: not is_told_waiting(run)
 
     ensures: RunToldWaiting(run)

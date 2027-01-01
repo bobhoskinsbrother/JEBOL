@@ -18,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -250,6 +252,29 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
         awaitSaid("ready");
         assertThat(debugPort()).isPositive();
         assertThat(opened.isAlive()).isTrue();
+    }
+
+    @Test
+    @DisplayName("the tests of a file begin once the app has loaded, however long a file it loads")
+    void testsAnAppOnceItsLongFileHasLoaded() throws Exception {
+        app.save("part.reb", IntStream.rangeClosed(1, 900)
+                .mapToObj(each -> "word-%d: function [n [integer!]] [either n > %1$d [n + %1$d] [n - 1]]".formatted(each))
+                .collect(Collectors.joining("\n", "Rebol [title: {Part}]\n", "\n")));
+        app.save("main.reb", """
+                Rebol [title: "Loads"]
+                do %part.reb
+                loaded: "yes"
+                forever [wait 0:00:01]
+                """);
+        for (String file : List.of("first", "second", "third")) {
+            app.save("tests/" + file + ".reb", """
+                    Rebol [title: "Tests"]
+                    seen: loaded
+                    test "it saw the word" [expect [seen = "yes"]]
+                    """);
+        }
+
+        assertThat(app.ask("test", "--within", "30")).contains("3 passed, 0 failed");
     }
 
     @Test

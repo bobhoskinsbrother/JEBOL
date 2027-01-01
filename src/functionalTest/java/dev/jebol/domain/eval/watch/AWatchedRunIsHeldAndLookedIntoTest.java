@@ -896,6 +896,32 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         assertThat(watcher.waited).containsExactly(false, false, false);
     }
 
+    private static final String A_SLOW_SCHEME = """
+            REBOL []
+            sys/make-scheme [
+                name: 'slow
+                title: "Comes in three parts"
+                actor: [read: func [port] [loop 3 [wait 0.01] "all of it"]]
+            ]
+            """;
+
+    @Test
+    @DisplayName("a script that reads from a port is not at rest, however many times the port waits for the next part")
+    void isNotAtRestWhileAPortIsRead() {
+        ScriptOutcome outcome = runMain(A_SLOW_SCHEME + "read slow://long");
+
+        assertThat(Molder.form(outcome.value())).isEqualTo("all of it");
+        assertThat(watcher.waited).containsExactly(false, false, false);
+    }
+
+    @Test
+    @DisplayName("a script whose loop reads from a port is at rest in its own wait alone")
+    void isAtRestInItsOwnWaitAndNotInThePorts() {
+        runMain(A_SLOW_SCHEME + "loop 2 [read slow://long wait 0.01]");
+
+        assertThat(watcher.waited).containsExactly(false, false, false, false, false, false, false, true);
+    }
+
     @Test
     @DisplayName("a module of the build's own that is loaded while the script runs has no lines, as the library has none")
     void aBundledModuleHasNoLines() {

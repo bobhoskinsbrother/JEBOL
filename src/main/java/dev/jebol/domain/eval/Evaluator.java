@@ -102,6 +102,7 @@ public final class Evaluator {
     }
 
     private final Deque<RunningFunction> functionsBeingRun = new ArrayDeque<>();
+    private int portActionsBeingRun;
 
     private final SymbolTable symbols = new SymbolTable();
 
@@ -491,7 +492,16 @@ public final class Evaluator {
         if (!(function instanceof DefinedFunctionValue able)) {
             throw Raised.of(EvaluationFailure.NO_PORT_ACTION, SetWordValue.of(named));
         }
-        return applyFunction(able, sent.layOut(able));
+        portActionsBeingRun++;
+        try {
+            return applyFunction(able, sent.layOut(able));
+        } finally {
+            portActionsBeingRun--;
+        }
+    }
+
+    boolean isInPortAction() {
+        return portActionsBeingRun > 0;
     }
 
     public Value readSimpleValue(Value given, Context where) {
