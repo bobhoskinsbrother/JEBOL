@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,6 +87,27 @@ class AnAppsFilesReachItsPageEndToEndTest {
             operator.waitUntilOutputContains("done");
 
             assertThat(operator.readOutput()).contains("whole true", "size 7x5");
+        }
+    }
+
+    @Test
+    @DisplayName("an app with thousands of files starts, and has every one of them")
+    void startsWithThousandsOfFiles() {
+        String[] names = IntStream.rangeClosed(1, 4000).mapToObj(number -> "data/" + number + ".txt").toArray(String[]::new);
+        listFiles(names);
+        for (String name : names) {
+            serveText(name, "x");
+        }
+        runner.running("""
+                print ["files" length? read %data/]
+                print ["last" read/string %data/4000.txt]
+                print "done"
+                """);
+
+        try (AnOperatorAtThePage operator = openThePage()) {
+            operator.waitUntilOutputContains("done");
+
+            assertThat(operator.readOutput()).contains("files 4000", "last x");
         }
     }
 

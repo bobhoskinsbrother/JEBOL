@@ -830,6 +830,10 @@ rule AnAppOfTheMachinesFilesFindsThemWhereTheyAre {
 -- before the app starts, byte for byte, whatever is in them and whatever
 -- letters are in their names. One the site has not got is reported on the
 -- page's console, and the app starts without it.
+--
+-- However many there are: a browser refuses what a page asks for while it has
+-- some thousands of requests open, the program itself included, so a page has
+-- only a few of its app's files on their way at a time.
 rule ASitesFilesLieUnderItsStore {
     when: a_sites_app_starts(site)
 
@@ -841,6 +845,7 @@ rule ASitesFilesLieUnderItsStore {
                 the_console_reports_missing(name)
     ensures: reads_the_browsers_store_before_the_carried_files(site)
     ensures: nothing_carried_is_copied_into_the_store(site)
+    ensures: has_few_files_on_their_way_at_a_time(site)
 }
 
 -- A script the app carries, a .reb, .r3 or .r file, is only ever the carried

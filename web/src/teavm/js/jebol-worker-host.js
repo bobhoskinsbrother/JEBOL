@@ -34,9 +34,21 @@ async function jebolFetchAppFile(name) {
   }
 }
 
+var JEBOL_FILES_FETCHED_AT_ONCE = 32;
+
+async function jebolFetchAppFiles(names) {
+  var waiting = names.values();
+  async function fetchUntilNoneWaits() {
+    for (var name of waiting) {
+      await jebolFetchAppFile(name);
+    }
+  }
+  await Promise.all(Array.from({ length: JEBOL_FILES_FETCHED_AT_ONCE }, fetchUntilNoneWaits));
+}
+
 async function jebolReadStartArguments() {
   jebolApp = await (await fetch('app.json')).json();
-  await Promise.all(jebolApp.files.map(jebolFetchAppFile));
+  await jebolFetchAppFiles(jebolApp.files);
   return Array.isArray(jebolApp.requires) ? ['only-extensions'].concat(jebolApp.requires) : [];
 }
 
