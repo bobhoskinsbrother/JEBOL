@@ -92,6 +92,15 @@ specifications are validated by the same command as the code.</p>
 
 <h2 id="decision-104">104. Java 25, not 21</h2>
 
+<p><strong>The number is written once, 2027-01-01.</strong> <code>DESKTOP_JAVA</code> in
+<code>gradle/shared/JavaLevels.kt</code> is shared by JEBOL's build and the tools', which
+give it to the code as the class <code>JavaRequired</code>. The launcher, the Gradle plugin, the
+<code>.deb</code>, Homebrew's formula and the scripts that start an app read it there, and
+<code>TheJavaVersionIsWrittenOnceTest</code> fails if the tools' code names a Java of its own.
+The dev tools' app is REBOL and keeps <code>oldest-java</code> in <code>tools.reb</code>,
+which a test compares with the build. Before the number goes up, Ubuntu, Homebrew and WinGet
+each have to offer that Java, and the guide's pages that name it are changed.</p>
+
 <p><strong>Back for the desktop, 2026-11-21 (decision <a href="devices.html#decision-78">78</a>): <code>desktop/</code> and the shipped
 jar are 25, for the Foreign Function and Memory API, and every suite runs on
 25; the core, the web, the extensions and Android stay at 21.</strong></p>

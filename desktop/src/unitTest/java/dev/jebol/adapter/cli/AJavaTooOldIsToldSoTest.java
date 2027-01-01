@@ -66,10 +66,4 @@ class AJavaTooOldIsToldSoTest {
     void noVersionIsLetThrough() {
         assertThat(check.refusalFor(null)).isEmpty();
     }
-
-    @Test
-    @DisplayName("the oldest is the level the desktop is compiled at, 25, and nothing older")
-    void theOldestIsTwentyFive() {
-        assertThat(JebolLauncher.OLDEST_JAVA).isEqualTo(25);
-    }
 }

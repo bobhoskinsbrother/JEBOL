@@ -95,9 +95,14 @@ final class PackageApt implements AppPackage {
                 Priority: optional
                 %sDescription: %s
                 """.formatted(command, declaration.version(), AptSigning.maintainer(declaration), kilobytesIn(root),
-                declaration.product() == Product.CORE ? "openjdk-25-jre-headless" : "openjdk-25-jre",
+                requiredPackage(declaration.product()),
                 declaration.website().map(website -> "Homepage: " + website + "\n").orElse(""),
                 AptRepository.onOneLine(declaration.summary()));
+    }
+
+    private static String requiredPackage(Product product) {
+        String whole = "openjdk-" + JavaRequired.VERSION + "-jre";
+        return product == Product.CORE ? whole + "-headless" : whole;
     }
 
     private static long kilobytesIn(Path folder) throws IOException {

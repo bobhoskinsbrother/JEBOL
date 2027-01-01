@@ -7,11 +7,11 @@ final class StartScript {
     private static final String OWN_FOLDER = """
             $(CDPATH= cd -- "$(dirname -- "$0")" && pwd)""";
     private static final String JAVA_OF_ITS_CALLER = """
-            java=${JAVA_HOME:?has to name a Java 25}/bin/java""";
+            java=${JAVA_HOME:?has to name a Java %d}/bin/java""".formatted(JavaRequired.VERSION);
     private static final String JAVA_OF_UBUNTU = """
-            for java in /usr/lib/jvm/java-25-openjdk-*/bin/java; do
+            for java in /usr/lib/jvm/java-%d-openjdk-*/bin/java; do
                 [ -x "$java" ] && break
-            done""";
+            done""".formatted(JavaRequired.VERSION);
     private static final String TYPED = "-Djebol.started=typed ";
     private static final String STARTED_FROM_A_MENU = "";
 

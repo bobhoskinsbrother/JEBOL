@@ -38,6 +38,12 @@ class TheAppFindsAJdkTest {
     }
 
     @Test
+    @DisplayName("the oldest Java it takes is the one the build compiles and tests the tools for")
+    void theOldestIsTheBuilds() {
+        assertThat(app.answerTo("oldest-java")).isEqualTo(String.valueOf(Runtime.version().feature()));
+    }
+
+    @Test
     @DisplayName("a home says its version in its release file, whole or with parts after it")
     void aHomeSaysItsVersion() throws IOException {
         writeJavaHome("whole", "25", "jpackage");

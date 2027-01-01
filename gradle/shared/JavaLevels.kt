@@ -26,3 +26,29 @@ fun Project.compilesForDesktopJava(suite: SourceSet) {
         options.release.set(DESKTOP_JAVA)
     }
 }
+
+fun Project.givesRequiredJavaTo(sources: SourceSet, packageName: String) {
+    val generated = layout.buildDirectory.dir("generated/java-required")
+    val writeJavaRequired = tasks.register("writeJavaRequired") {
+        description = "Write the version of Java the desktop is compiled for as a class, for what has to name it"
+        inputs.property("version", DESKTOP_JAVA)
+        inputs.property("package", packageName)
+        outputs.dir(generated)
+        doLast {
+            val source = generated.get().file("${packageName.replace('.', '/')}/JavaRequired.java").asFile
+            source.parentFile.mkdirs()
+            source.writeText("""
+                package $packageName;
+
+                public final class JavaRequired {
+
+                    public static final int VERSION = $DESKTOP_JAVA;
+
+                    private JavaRequired() {
+                    }
+                }
+            """.trimIndent() + "\n")
+        }
+    }
+    sources.java.srcDir(writeJavaRequired)
+}

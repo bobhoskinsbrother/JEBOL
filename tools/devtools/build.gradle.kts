@@ -49,6 +49,7 @@ listOf(androidPackagingTest, iosPackagingTest).forEach { suite ->
     resolvesForDesktopJava(suite)
 }
 compilesForDesktopJava(sourceSets["endToEndTest"])
+givesRequiredJavaTo(sourceSets.main.get(), "dev.jebol.devtools")
 
 dependencies {
     SUITE_SOURCE_SETS.forEach { suite ->

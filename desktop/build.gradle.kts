@@ -51,6 +51,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 val launcher = sourceSets.create("launcher")
+givesRequiredJavaTo(launcher, "dev.jebol.adapter.cli")
 
 tasks.named<JavaCompile>(launcher.compileJavaTaskName) {
     options.release.set(8)

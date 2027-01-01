@@ -128,7 +128,7 @@ class TheHomebrewPackageTest {
     }
 
     @Test
-    @DisplayName("the formula names the archive where the downloads are, with its checksum, and Homebrew's Java 25")
+    @DisplayName("the formula names the archive where the downloads are, with its checksum, and Homebrew's Java of the build")
     void theFormulaNamesTheArchive() throws Exception {
         String checksum = HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(archive)));
@@ -148,8 +148,11 @@ class TheHomebrewPackageTest {
                         license "MIT"
                         """.indent(2))
                 .contains("""
-                        depends_on "openjdk@25"
-                        """.indent(2));
+                        depends_on "openjdk@%d"
+                        """.formatted(Runtime.version().feature()).indent(2))
+                .contains("""
+                        Language::Java.java_home_env("%d")
+                        """.formatted(Runtime.version().feature()).strip());
     }
 
     @Test

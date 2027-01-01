@@ -14,11 +14,11 @@ record BrewFormula(AppDeclaration declaration, String command, String address, S
                   url %s
                   sha256 %s
                 %s
-                  depends_on "openjdk@25"
+                  depends_on "openjdk@%d"
 
                   def install
                     libexec.install Dir["*"]
-                    (bin/%s).write_env_script libexec/%s, Language::Java.java_home_env("25")
+                    (bin/%s).write_env_script libexec/%s, Language::Java.java_home_env("%d")
                   end
 
                   test do
@@ -29,7 +29,8 @@ record BrewFormula(AppDeclaration declaration, String command, String address, S
                 """.formatted(className(), quote(declaration.summary()), quote(declaration.website().orElseThrow()),
                 quote(address), quote(checksum),
                 declaration.licence().map(licence -> "  license " + quote(licence) + "\n").orElse(""),
-                quote(command), quote(command), quote(DesktopPackage.MAIN_JAR), quote(command));
+                JavaRequired.VERSION, quote(command), quote(command), JavaRequired.VERSION,
+                quote(DesktopPackage.MAIN_JAR), quote(command));
     }
 
     private String className() {

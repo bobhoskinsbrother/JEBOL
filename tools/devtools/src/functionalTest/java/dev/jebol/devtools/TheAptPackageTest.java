@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheAptPackageTest {
 
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+    private static final int JAVA_OF_THE_BUILD = Runtime.version().feature();
     private static final String KEY_OF_THE_MAKER = "Example Ltd <dev@example.com>";
     private static final String DEB = "notes-cli_1.2.3_all.deb";
 
@@ -93,12 +94,31 @@ class TheAptPackageTest {
     }
 
     @Test
-    @DisplayName("the package is named by the command, runs on any processor, and depends on Java 25 rather than carrying it")
+    @DisplayName("an app of R3's Core product depends on the part of Java that opens no window")
+    void aCoreAppNeedsTheHeadlessPart() throws Exception {
+        Path app = directory.resolve("core");
+        ATestApp.smallestIn(app).withAppReb(ATestApp.SMALLEST_APP_REB + """
+                        product:    core
+                        command:    notes
+                        repository: https://example.com/apt/
+                        """)
+                .withFile("apt-signing.properties", "key=dev@example.com");
+
+        succeed(JAVA, "-cp", System.getProperty("java.class.path"), DevtoolsCommand.class.getName(),
+                "package", "--apt", app.toString());
+
+        assertThat(succeed("dpkg-deb", "--field",
+                app.resolve("build/jebol/apt/repository/notes_1.2.3_all.deb").toString(), "Depends").strip())
+                .isEqualTo("openjdk-" + JAVA_OF_THE_BUILD + "-jre-headless");
+    }
+
+    @Test
+    @DisplayName("the package is named by the command, runs on any processor, and depends on the Java of the build rather than carrying it")
     void thePackageSaysWhatItIs() throws Exception {
         assertThat(field("Package")).isEqualTo("notes-cli");
         assertThat(field("Version")).isEqualTo("1.2.3");
         assertThat(field("Architecture")).isEqualTo("all");
-        assertThat(field("Depends")).isEqualTo("openjdk-25-jre");
+        assertThat(field("Depends")).isEqualTo("openjdk-" + JAVA_OF_THE_BUILD + "-jre");
         assertThat(field("Maintainer")).isEqualTo(KEY_OF_THE_MAKER);
         assertThat(field("Homepage")).isEqualTo("https://example.com/notes");
         assertThat(field("Description")).isEqualTo("Quick notes that sync nowhere");

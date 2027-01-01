@@ -8,6 +8,7 @@ import org.gradle.api.tasks.TaskProvider;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import org.gradle.jvm.toolchain.JavaLauncher;
 import org.gradle.jvm.toolchain.JavaToolchainService;
+import dev.jebol.devtools.JavaRequired;
 import dev.jebol.devtools.Packaging;
 import dev.jebol.devtools.Platform;
 
@@ -21,8 +22,6 @@ import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
 public final class JebolDevtoolsPlugin implements Plugin<Project> {
-
-    private static final int DESKTOP_JAVA = 25;
 
     @Override
     public void apply(Project project) {
@@ -83,7 +82,7 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
     private static void prepareEveryTask(Project project, JebolExtension extension) {
         Provider<Directory> work = project.getLayout().getBuildDirectory().dir("jebol");
         Provider<JavaLauncher> jdk = project.getExtensions().getByType(JavaToolchainService.class)
-                .launcherFor(spec -> spec.getLanguageVersion().set(JavaLanguageVersion.of(DESKTOP_JAVA)));
+                .launcherFor(spec -> spec.getLanguageVersion().set(JavaLanguageVersion.of(JavaRequired.VERSION)));
         project.getTasks().withType(AppTask.class).configureEach(task -> {
             task.getAppDirectory().set(extension.getAppDirectory());
             task.getWorkDirectory().set(work);

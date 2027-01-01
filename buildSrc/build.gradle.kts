@@ -7,6 +7,10 @@ repositories {
     mavenCentral()
 }
 
+kotlin.sourceSets.main {
+    kotlin.srcDir("../gradle/shared")
+}
+
 dependencies {
     testImplementation(kotlin("test"))
 }

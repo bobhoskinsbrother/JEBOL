@@ -1,5 +1,6 @@
 package dev.jebol.application;
 
+import dev.jebol.adapter.cli.JavaRequired;
 import dev.jebol.adapter.cli.JebolLauncher;
 import dev.jebol.adapter.cli.Repl;
 import dev.jebol.domain.value.BinaryValue;
@@ -57,6 +58,13 @@ class EachSourceSetIsCompiledForItsJavaTest {
     @DisplayName("the suites run on Java 25, the desktop's, since the desktop is every suite's platform under test")
     void theSuitesRunOnTwentyFive() {
         assertThat(Runtime.version().feature()).isEqualTo(25);
+    }
+
+    @Test
+    @DisplayName("the oldest Java the launcher starts on is the one the desktop is compiled for")
+    void theLauncherRequiresTheDesktopsJava() throws IOException {
+        int classFilesBeforeJavaOne = JAVA_25_CLASS_FILE - 25;
+        assertThat(JavaRequired.VERSION).isEqualTo(majorVersionOf(Repl.class) - classFilesBeforeJavaOne);
     }
 
     @Test

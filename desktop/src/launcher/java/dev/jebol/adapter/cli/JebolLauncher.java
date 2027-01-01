@@ -5,8 +5,6 @@ import java.util.Optional;
 
 public final class JebolLauncher {
 
-    static final int OLDEST_JAVA = 25;
-
     private static final String JAVA_VERSION_PROPERTY = "java.specification.version";
     private static final String CONSOLE = "dev.jebol.adapter.cli.Repl";
     private static final int REFUSED = 1;
@@ -19,7 +17,7 @@ public final class JebolLauncher {
     }
 
     public static void start(String mainClass, String[] arguments) throws Throwable {
-        Optional<String> refusal = new JavaVersionCheck(OLDEST_JAVA)
+        Optional<String> refusal = new JavaVersionCheck(JavaRequired.VERSION)
                 .refusalFor(System.getProperty(JAVA_VERSION_PROPERTY));
         if (refusal.isPresent()) {
             System.err.println(refusal.get());

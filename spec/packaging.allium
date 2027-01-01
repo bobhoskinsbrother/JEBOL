@@ -90,6 +90,10 @@ config {
     default_colour: String = "255.255.255"
     -- Where a platform's own scripts are, inside its generated project.
     overlay_folder: String = "files"
+    -- The Java the desktop is compiled for. The build has this number once, and
+    -- what names a Java takes it from there: the launcher, each package manager's
+    -- package, the scripts that start an app, and the dev tools.
+    java_version: Integer = 25
 }
 
 ------------------------------------------------------------
@@ -523,7 +527,7 @@ rule TheLinuxPackage {
         made.declaration.publisher, made.declaration.contact,
         made.declaration.summary)
     ensures: a_desktop_file_is_named(made.declaration.identity)
-    ensures: a_trimmed_java_25_is_carried()
+    ensures: a_trimmed_java_is_carried(config.java_version)
 }
 
 rule TheMacPackage {
@@ -566,14 +570,14 @@ rule APackageManagersPackageNeedsItsFields {
 -- Homebrew's is an archive of the app and JEBOL, and the formula that installs
 -- it. The formula goes in a tap of the maker's and the archive where app.reb
 -- says the downloads are, and neither is sent anywhere. It is made on any
--- system, and runs on Homebrew's own Java 25 on macOS and on Linux.
+-- system, and runs on Homebrew's own Java on macOS and on Linux.
 rule TheHomebrewPackage {
     when: a_homebrew_package_is_made(declaration, archive, formula)
 
     ensures: formula.homepage = declaration.website
     ensures: formula.address = address_under(declaration.downloads, declaration.version, archive)
     ensures: formula.checksum = sha256(archive)
-    ensures: formula.depends_on = {"openjdk@25"}
+    ensures: formula.depends_on = {homebrews_java(config.java_version)}
     ensures: formula.installs_the_command(declaration.command)
     ensures: carries_no_java(archive)
     ensures: carries_no_secret(archive)
@@ -583,7 +587,7 @@ rule TheHomebrewPackage {
 -- package, its index, the list of the index's checksums signed with the maker's
 -- key, and the one file a user installs, which says where the repository is and
 -- carries the public key. The package runs on any processor and on the system's
--- own Java 25, and an app of R3's Core product needs only its headless part.
+-- own Java, and an app of R3's Core product needs only its headless part.
 rule TheAptPackage {
     when: an_apt_package_is_made(declaration, deb, repository)
 
@@ -591,9 +595,9 @@ rule TheAptPackage {
     ensures: deb.architecture = "all"
     ensures:
         if declaration.product = core:
-            deb.depends_on = {"openjdk-25-jre-headless"}
+            deb.depends_on = {ubuntus_java_without_windows(config.java_version)}
         else:
-            deb.depends_on = {"openjdk-25-jre"}
+            deb.depends_on = {ubuntus_java(config.java_version)}
     ensures: every_file_is_roots(deb)
     ensures: carries_no_java(deb)
     ensures: carries_no_secret(deb)

@@ -8,7 +8,7 @@ given: any [system/options/args []]
 tools-jar: find-tools all [given/1 to-rebol-file given/1]
 unless tools-jar [print "Cannot find jebol-devtools.jar." quit/return 1]
 jdk-home: find-java
-unless jdk-home [print "The dev tools require JDK 25 or later." quit/return 1]
+unless jdk-home [print ajoin ["The dev tools require JDK " oldest-java " or later."] quit/return 1]
 
 explanation: copy ""
 status: call/wait/output/error reduce [
