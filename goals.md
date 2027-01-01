@@ -138,7 +138,7 @@ downloaded from GitHub before it goes to any system's store.
   | --- | --- |
   | `package --apt` | a `.deb` and a repository's folder, its index signed with the maker's key, for any static host |
   | `package --brew` | a formula, for a tap of the maker's own |
-  | `package --winget` | the manifests that Microsoft's repository takes, and the zip they name |
+  | `package --winget` | the manifests that Microsoft's repository takes, and the installer they name |
 
   - **`app.reb` says what the command is called,** as `command: notes`, and where its
     downloads will be, as `downloads: https://example.com/notes/:version/`, where

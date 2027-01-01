@@ -1,12 +1,17 @@
 package dev.jebol.devtools;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 public class PackageWindows extends DesktopPackage {
+
+    static final String CONDITION = "os-condition.wxf";
 
     PackageWindows(Workshop workshop) {
         super(workshop);
@@ -23,13 +28,28 @@ public class PackageWindows extends DesktopPackage {
     }
 
     static String upgradeCode(AppDeclaration declaration) {
-        return UUID.nameUUIDFromBytes(("jebol:" + declaration.identity()).getBytes(StandardCharsets.UTF_8)).toString();
+        return nameUuid("jebol:" + declaration.identity());
+    }
+
+    static String nameUuid(String name) {
+        return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     static String toastActivator(AppDeclaration declaration) {
-        UUID made = UUID.nameUUIDFromBytes(("jebol:toast-activator:" + declaration.identity())
-                .getBytes(StandardCharsets.UTF_8));
-        return "{" + made.toString().toUpperCase(Locale.ROOT) + "}";
+        return "{" + nameUuid("jebol:toast-activator:" + declaration.identity()).toUpperCase(Locale.ROOT) + "}";
+    }
+
+    static void replaceCondition(String carriedTemplate, Path resources, Placeholders placeholders) {
+        try {
+            Path unfilled = Files.createTempDirectory("jebol-condition");
+            Path template = unfilled.resolve(CONDITION);
+            Carried.copy(carriedTemplate, template);
+            FilledFiles.fill(template, resources.resolve(CONDITION), placeholders);
+            Files.delete(template);
+            Files.delete(unfilled);
+        } catch (IOException unwritten) {
+            throw new UncheckedIOException(unwritten);
+        }
     }
 
     @Override

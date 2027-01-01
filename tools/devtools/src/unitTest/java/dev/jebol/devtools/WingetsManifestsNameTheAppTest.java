@@ -13,7 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WingetsManifestsNameTheAppTest {
 
     private static final String CHECKSUM = "0a1b2c";
-    private static final String ADDRESS = "https://example.com/notes/v1.2.3/notes-cli-1.2.3-x64.zip";
+    private static final String UPGRADE_CODE = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+    private static final String ADDRESS = "https://example.com/notes/v1.2.3/notes-cli-1.2.3-x64.msi";
 
     @TempDir
     Path directory;
@@ -22,7 +23,7 @@ class WingetsManifestsNameTheAppTest {
         ATestApp app = ATestApp.completeIn(directory).withAppReb(appReb);
         AppReb.Reading read = AppReb.read(app.directory());
         assertThat(read).isInstanceOf(AppReb.Declared.class);
-        return new WingetManifests(((AppReb.Declared) read).declaration(), ADDRESS, CHECKSUM, "x64");
+        return new WingetManifests(((AppReb.Declared) read).declaration(), ADDRESS, CHECKSUM, UPGRADE_CODE, "x64");
     }
 
     private WingetManifests manifests() {
@@ -64,22 +65,24 @@ class WingetsManifestsNameTheAppTest {
     }
 
     @Test
-    @DisplayName("the installer is the zip, whose program is put on the path from its own folder")
-    void theInstallerIsTheZip() {
+    @DisplayName("the installer is for one user, and is known to Windows by the command's name and its upgrade code")
+    void namesTheInstaller() {
         assertThat(manifests().installer()).isEqualTo("""
                 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
                 PackageIdentifier: "ExampleLtd.Notes"
                 PackageVersion: "1.2.3"
-                InstallerType: zip
-                NestedInstallerType: portable
-                NestedInstallerFiles:
-                - RelativeFilePath: "notes-cli.exe"
-                ArchiveBinariesDependOnPath: true
+                InstallerType: wix
+                Scope: user
+                UpgradeBehavior: install
                 Commands:
                 - "notes-cli"
+                AppsAndFeaturesEntries:
+                - DisplayName: "notes-cli"
+                  Publisher: "Example Ltd"
+                  UpgradeCode: "{0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0}"
                 Installers:
                 - Architecture: x64
-                  InstallerUrl: "https://example.com/notes/v1.2.3/notes-cli-1.2.3-x64.zip"
+                  InstallerUrl: "https://example.com/notes/v1.2.3/notes-cli-1.2.3-x64.msi"
                   InstallerSha256: 0A1B2C
                 ManifestType: installer
                 ManifestVersion: 1.10.0

@@ -5,7 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-record WingetManifests(AppDeclaration declaration, String address, String checksum, String architecture) {
+record WingetManifests(AppDeclaration declaration, String address, String checksum, String upgradeCode,
+                       String architecture) {
 
     private static final int LONGEST_PART = 32;
     private static final int LONGEST_SUMMARY = 256;
@@ -35,18 +36,21 @@ record WingetManifests(AppDeclaration declaration, String address, String checks
 
     String installer() {
         return start("installer") + """
-                InstallerType: zip
-                NestedInstallerType: portable
-                NestedInstallerFiles:
-                - RelativeFilePath: %s
-                ArchiveBinariesDependOnPath: true
+                InstallerType: wix
+                Scope: user
+                UpgradeBehavior: install
                 Commands:
                 - %s
+                AppsAndFeaturesEntries:
+                - DisplayName: %s
+                  Publisher: %s
+                  UpgradeCode: %s
                 Installers:
                 - Architecture: %s
                   InstallerUrl: %s
                   InstallerSha256: %s
-                """.formatted(quote(command() + ".exe"), quote(command()), architecture, quote(address),
+                """.formatted(quote(command()), quote(command()), quote(declaration.publisher()),
+                quote("{" + upgradeCode.toUpperCase(Locale.ROOT) + "}"), architecture, quote(address),
                 checksum.toUpperCase(Locale.ROOT)) + end("installer");
     }
 

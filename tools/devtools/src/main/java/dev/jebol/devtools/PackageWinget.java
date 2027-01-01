@@ -2,14 +2,26 @@ package dev.jebol.devtools;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 final class PackageWinget extends PackageWindows {
 
+    private static final String COMMAND_CONDITION = "templates/windows-command/" + CONDITION;
+    private static final String USERS_PROGRAMS = "Programs\\";
+
     PackageWinget(Workshop workshop) {
         super(workshop);
+    }
+
+    static String commandUpgradeCode(AppDeclaration declaration) {
+        return nameUuid("jebol:command:" + declaration.identity());
+    }
+
+    static String installFolder(AppDeclaration declaration) {
+        return USERS_PROGRAMS + declaration.command().orElseThrow();
     }
 
     @Override
@@ -35,6 +47,12 @@ final class PackageWinget extends PackageWindows {
     }
 
     @Override
+    protected void fillProject(Placeholders placeholders, Path resources, Path input) {
+        super.fillProject(placeholders, resources, input);
+        replaceCondition(COMMAND_CONDITION, resources, placeholders);
+    }
+
+    @Override
     protected List<String> launchProperties(AppDeclaration declaration) {
         List<String> properties = new ArrayList<>(super.launchProperties(declaration));
         properties.add("-Djebol.started=typed");
@@ -46,26 +64,31 @@ final class PackageWinget extends PackageWindows {
 
     @Override
     protected List<List<String>> platformArgumentSets(AppDeclaration declaration, Path resources) {
-        return List.of(List.of("--type", "app-image", "--win-console",
-                "--icon", resources.resolve(declaration.title() + ".ico").toString()));
+        return List.of(joined(List.of(
+                "--type", "msi",
+                "--icon", resources.resolve(declaration.title() + ".ico").toString(),
+                "--win-console",
+                "--win-per-user-install",
+                "--install-dir", installFolder(declaration),
+                "--win-upgrade-uuid", commandUpgradeCode(declaration)), aboutUrl(declaration)));
     }
 
     @Override
     protected void finishPackages(AppDeclaration declaration, Path packages) {
         ManagersFields fields = requireFields(declaration);
         String architecture = architectureOf(System.getProperty("os.arch", ""));
-        Path image = packages.resolve(fields.command());
-        Path zip = packages.resolve(fields.command() + "-" + declaration.version() + "-" + architecture + ".zip");
-        String address = fields.addressOf(zip.getFileName().toString());
+        String named = fields.command() + "-" + declaration.version();
+        Path installer = packages.resolve(named + "-" + architecture + ".msi");
+        String address = fields.addressOf(installer.getFileName().toString());
         try {
-            WingetZip.write(image, zip);
-            WingetManifests manifests = new WingetManifests(declaration, address, Checksum.sha256(zip), architecture);
+            Files.move(packages.resolve(named + ".msi"), installer);
+            WingetManifests manifests = new WingetManifests(declaration, address, Checksum.sha256(installer),
+                    commandUpgradeCode(declaration), architecture);
             manifests.writeUnder(packages);
         } catch (IOException unwritten) {
             throw new UncheckedIOException(unwritten);
         }
-        AppFiles.deleteRecursively(image);
-        workshop.tell("the zip is to be put at " + address);
+        workshop.tell("the installer is to be put at " + address);
         workshop.tell("the manifests are for a pull request to github.com/microsoft/winget-pkgs");
     }
 

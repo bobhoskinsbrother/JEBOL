@@ -1,8 +1,5 @@
 package dev.jebol.devtools;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +7,6 @@ import java.util.List;
 public final class PackageWindowsService extends PackageWindows {
 
     private static final String SERVICE_SUFFIX = "-service";
-    private static final String CONDITION = "os-condition.wxf";
     private static final String SERVICE_CONDITION = "templates/windows-service/" + CONDITION;
     private static final String PER_USER = "--win-per-user-install";
 
@@ -26,16 +22,7 @@ public final class PackageWindowsService extends PackageWindows {
     @Override
     protected void fillProject(Placeholders placeholders, Path resources, Path input) {
         super.fillProject(placeholders, resources, input);
-        try {
-            Path unfilled = Files.createTempDirectory("jebol-service");
-            Path template = unfilled.resolve(CONDITION);
-            Carried.copy(SERVICE_CONDITION, template);
-            FilledFiles.fill(template, resources.resolve(CONDITION), placeholders);
-            Files.delete(template);
-            Files.delete(unfilled);
-        } catch (IOException unfilled) {
-            throw new UncheckedIOException(unfilled);
-        }
+        replaceCondition(SERVICE_CONDITION, resources, placeholders);
     }
 
     @Override

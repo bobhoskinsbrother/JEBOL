@@ -2,9 +2,13 @@ package dev.jebol.devtools;
 
 import dev.jebol.testing.RunsOn;
 import dev.jebol.testing.TestTarget;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,16 +18,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.zip.ZipFile;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Timeout(600)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @RunsOn(value = TestTarget.DESKTOP_WINDOWS, because = "WinGet installs a Windows program, which jpackage makes there alone")
 class TheWingetPackageTest {
 
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
     private static final String IDENTITY = "dev.jebol.winget.notes";
+    private static final String COMMAND = "jebol-winget-notes";
+    private static final String REGISTERED = "HKCU\\Software\\Classes\\AppUserModelId\\" + IDENTITY;
+    private static final Path INSTALLED = Path.of(String.valueOf(System.getenv("LOCALAPPDATA")), "Programs", COMMAND);
 
     private static final String SAYS_WHAT_IT_HEARD = """
             REBOL [title: "Notes"]
@@ -38,31 +46,41 @@ class TheWingetPackageTest {
     @TempDir
     static Path directory;
 
-    private static Path packages;
-    private static Path unpacked;
-    private static Path zip;
+    private static Path first;
+    private static Path second;
 
     @BeforeAll
-    static void packageTheApp() throws Exception {
-        Path app = directory.resolve("app");
-        ATestApp.smallestIn(app).withAppReb(ATestApp.SMALLEST_APP_REB.replace("com.example.notes", IDENTITY) + """
+    static void packageTwoVersions() throws Exception {
+        first = packageVersion("1.2.3");
+        second = packageVersion("1.2.4");
+    }
+
+    @AfterAll
+    static void removeWhatIsLeft() throws Exception {
+        for (Path each : Stream.of(second, first).filter(made -> made != null).toList()) {
+            run(directory, "msiexec", "/x", installerIn(each).toString(), "/qn", "/norestart");
+        }
+        run(directory, "reg", "delete", REGISTERED, "/f");
+    }
+
+    private static Path packageVersion(String version) throws Exception {
+        Path app = directory.resolve("app " + version);
+        ATestApp.smallestIn(app).withAppReb(ATestApp.SMALLEST_APP_REB.replace("com.example.notes", IDENTITY)
+                .replace("1.2.3", version) + """
                 files:     machine
-                command:   notes-cli
+                command:   %s
                 downloads: https://example.com/notes/v:version/
                 licence:   "MIT"
-                """).withFile("main.reb", SAYS_WHAT_IT_HEARD).withFile(".env", "PASSWORD=secret");
+                """.formatted(COMMAND)).withFile("main.reb", SAYS_WHAT_IT_HEARD).withFile(".env", "PASSWORD=secret");
         Ended made = run(directory, JAVA, "-cp", System.getProperty("java.class.path"), DevtoolsCommand.class.getName(),
                 "package", "--winget", app.toString());
         assertThat(made.status()).as(made.output()).isZero();
-        packages = app.resolve("build/jebol/winget/package");
-        zip = packages.resolve("notes-cli-1.2.3-" + PackageWinget.architectureOf(System.getProperty("os.arch")) + ".zip");
-        unpacked = directory.resolve("unpacked here");
-        try (ZipFile opened = new ZipFile(zip.toFile())) {
-            for (var each : opened.stream().toList()) {
-                Path target = unpacked.resolve(each.getName());
-                Files.createDirectories(target.getParent());
-                Files.copy(opened.getInputStream(each), target);
-            }
+        return app.resolve("build/jebol/winget/package");
+    }
+
+    private static Path installerIn(Path packages) throws IOException {
+        try (Stream<Path> made = Files.list(packages)) {
+            return made.filter(each -> each.toString().endsWith(".msi")).findFirst().orElseThrow();
         }
     }
 
@@ -75,41 +93,95 @@ class TheWingetPackageTest {
         return new Ended(running.waitFor(), output);
     }
 
-    @Test
-    @DisplayName("the command prints where it is typed, has that folder, ends with the app's status and leaves nothing in the registry")
-    void theCommandStartsTheApp() throws Exception {
+    private static void install(Path packages) throws Exception {
+        Path log = directory.resolve("install.log");
+        Ended ended = run(directory, "msiexec", "/i", installerIn(packages).toString(), "/qn", "/norestart", "/log", log.toString());
+        assertThat(ended.status()).as("msiexec, whose log is %s",
+                Files.exists(log) ? Files.readString(log, StandardCharsets.UTF_16LE) : "not there").isZero();
+    }
+
+    private static List<String> usersPath() throws Exception {
+        String value = run(directory, "powershell", "-NoProfile", "-Command",
+                "[Environment]::GetEnvironmentVariable('Path', 'User')").output().strip();
+        return Stream.of(value.split(";")).map(each -> each.replaceAll("\\\\$", "")).toList();
+    }
+
+    private static boolean isRegistered() throws Exception {
+        return run(directory, "reg", "query", REGISTERED).status() == 0;
+    }
+
+    private static Ended type(String... words) throws Exception {
         Path typedIn = Files.createDirectories(directory.resolve("typed in"));
         Files.writeString(typedIn.resolve("typed.txt"), "from the folder it is typed in");
+        return run(typedIn, Stream.concat(Stream.of(INSTALLED.resolve(COMMAND + ".exe").toString()), Stream.of(words))
+                .toArray(String[]::new));
+    }
 
-        Ended ended = run(typedIn, unpacked.resolve("notes-cli.exe").toString(), "add", "two words");
+    @Test
+    @Order(1)
+    @DisplayName("the three manifests are where Microsoft's repository keeps them, with the installer's address and checksum")
+    void theManifestsNameTheInstaller() throws Exception {
+        Path folder = first.resolve("manifests/e/ExampleLtd/Notes/1.2.3");
+        Path installer = installerIn(first);
+
+        assertThat(installer.getFileName()).hasToString(
+                COMMAND + "-1.2.3-" + PackageWinget.architectureOf(System.getProperty("os.arch")) + ".msi");
+        assertThat(folder.resolve("ExampleLtd.Notes.yaml")).isRegularFile();
+        assertThat(folder.resolve("ExampleLtd.Notes.locale.en-US.yaml")).isRegularFile();
+        assertThat(Files.readAllLines(folder.resolve("ExampleLtd.Notes.installer.yaml"))).containsAll(List.of(
+                "  InstallerUrl: " + '"' + "https://example.com/notes/v1.2.3/" + installer.getFileName() + '"',
+                "  InstallerSha256: " + Checksum.sha256(installer).toUpperCase(Locale.ROOT)));
+        try (Stream<Path> made = Files.list(first)) {
+            assertThat(made.map(each -> each.getFileName().toString()))
+                    .containsExactlyInAnyOrder("manifests", installer.getFileName().toString());
+        }
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("installed, the command's folder is on the user's path, with a Java of its own and none of the app's secrets")
+    void isInstalledOnThePath() throws Exception {
+        install(first);
+
+        assertThat(usersPath()).contains(INSTALLED.toString());
+        assertThat(INSTALLED.resolve("runtime/bin/java.dll")).isRegularFile();
+        assertThat(INSTALLED.resolve("app/jebol-app/main.reb")).isRegularFile();
+        assertThat(INSTALLED.resolve("app/jebol-app/.env")).doesNotExist();
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("the command prints where it is typed, has that folder, ends with the app's status and registers nothing")
+    void theCommandStartsTheApp() throws Exception {
+        Ended ended = type("add", "two words");
 
         assertThat(ended.output()).contains("""
                 heard ["add" "two words"]""", "from the folder it is typed in");
         assertThat(ended.status()).isEqualTo(3);
-        assertThat(run(directory, "reg", "query", "HKCU\\Software\\Classes\\AppUserModelId\\" + IDENTITY).status()).isEqualTo(1);
+        assertThat(isRegistered()).isFalse();
     }
 
     @Test
-    @DisplayName("the zip carries its own Java and none of the app's secrets")
-    void theZipCarriesJava() {
-        assertThat(unpacked.resolve("runtime/bin/java.dll")).isRegularFile();
-        assertThat(unpacked.resolve("app/jebol-app/main.reb")).isRegularFile();
-        assertThat(unpacked.resolve("app/jebol-app/.env")).doesNotExist();
+    @Order(4)
+    @DisplayName("upgraded, the command still runs and its folder is on the path once")
+    void staysOnThePathWhenUpgraded() throws Exception {
+        install(second);
+
+        assertThat(usersPath()).containsOnlyOnce(INSTALLED.toString());
+        assertThat(type("again").status()).isEqualTo(3);
     }
 
     @Test
-    @DisplayName("the three manifests are where Microsoft's repository keeps them, with the zip's address and checksum")
-    void theManifestsNameTheZip() throws Exception {
-        Path folder = packages.resolve("manifests/e/ExampleLtd/Notes/1.2.3");
+    @Order(5)
+    @DisplayName("removed, its folder is gone from the disk and the path, and so is what the app registered with Windows")
+    void leavesWindowsAsItWas() throws Exception {
+        assertThat(run(directory, "reg", "add", REGISTERED, "/f").status()).isZero();
 
-        assertThat(folder.resolve("ExampleLtd.Notes.yaml")).isRegularFile();
-        assertThat(folder.resolve("ExampleLtd.Notes.locale.en-US.yaml")).isRegularFile();
-        assertThat(Files.readAllLines(folder.resolve("ExampleLtd.Notes.installer.yaml"))).containsAll(List.of(
-                "  InstallerUrl: " + '"' + "https://example.com/notes/v1.2.3/" + zip.getFileName() + '"',
-                "  InstallerSha256: " + Checksum.sha256(zip).toUpperCase(Locale.ROOT)));
-        try (var made = Files.list(packages)) {
-            assertThat(made.map(each -> each.getFileName().toString()))
-                    .containsExactlyInAnyOrder("manifests", zip.getFileName().toString());
-        }
+        Ended removed = run(directory, "msiexec", "/x", installerIn(second).toString(), "/qn", "/norestart");
+
+        assertThat(removed.status()).isZero();
+        assertThat(usersPath()).doesNotContain(INSTALLED.toString());
+        assertThat(INSTALLED).doesNotExist();
+        assertThat(isRegistered()).isFalse();
     }
 }

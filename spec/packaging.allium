@@ -627,26 +627,54 @@ rule AnAptPackageIsInTheMenu {
     ensures: the_menu_starts(deb, declaration)
 }
 
--- WinGet's is a zip of a Windows program with a Java of its own, which is made
--- only on Windows, and the three manifests that Microsoft's repository takes, in
--- the folder it keeps them in. The program finds its files beside itself, so its
--- own folder goes on the path: a link to it would find none of them.
+-- WinGet's is an installer of a Windows program with a Java of its own, which is
+-- made only on Windows, and the three manifests that Microsoft's repository
+-- takes, in the folder it keeps them in. It installs for one user, who needs no
+-- administrator.
 rule TheWingetPackage {
-    when: a_winget_package_is_made(declaration, zip, manifests)
+    when: a_winget_package_is_made(declaration, installer, manifests)
 
     ensures: manifests.identifier = package_name_from(declaration.publisher, declaration.title)
-    ensures: manifests.address = address_under(declaration.downloads, declaration.version, zip)
-    ensures: manifests.checksum = sha256(zip)
+    ensures: manifests.address = address_under(declaration.downloads, declaration.version, installer)
+    ensures: manifests.checksum = sha256(installer)
     ensures: manifests.licence = declaration.licence
-    ensures: puts_its_own_folder_on_the_path(manifests)
-    ensures: is_a_console_program(zip, declaration.command)
-    ensures: carries_its_own_java(zip)
-    ensures: carries_no_secret(zip)
+    ensures: installs_for_one_user(installer)
+    ensures: installs_a_console_program(installer, declaration.command)
+    ensures: carries_its_own_java(installer)
+    ensures: carries_no_secret(installer)
 }
 
--- WinGet runs nothing of an app's as it removes it, so what the app put in the
--- registry would stay. A command registers only if it notifies, which Windows
--- needs it registered for; `--uninstall` typed after it takes that away.
+-- The app and its command are two things to install, and a user may have both.
+-- So Windows is not told that the one is an upgrade of the other.
+rule ACommandIsNotItsAppsUpgrade {
+    when: a_winget_package_is_made(declaration, installer, manifests)
+
+    ensures: upgrade_code(installer) != upgrade_code_of_the_app(declaration)
+    ensures: manifests.upgrade_code = upgrade_code(installer)
+}
+
+-- The installer puts the command's folder on the user's path, where a newer
+-- version leaves it.
+rule AWingetCommandIsOnThePath {
+    when: a_winget_command_is_installed(command)
+
+    ensures: users_path_has(the_folder_of(command))
+}
+
+-- WinGet's own zip packages run nothing as they are removed and leave their
+-- folder on the path. An installer is asked to undo what it did, and takes with
+-- it what the app registered with Windows while it ran. The files the app wrote
+-- are its user's, and stay.
+rule RemovingAWingetCommandLeavesWindowsAsItWas {
+    when: a_winget_command_is_removed(command)
+
+    ensures: users_path_is_as_before(command)
+    ensures: nothing_is_registered_with_windows(declaration_of(command).identity)
+    ensures: no_file_was_left_in(the_folder_of(command))
+    ensures: the_apps_own_files_are_kept(command)
+}
+
+-- A command registers only if it notifies, which Windows needs it registered for.
 rule ATypedCommandRegistersOnlyToNotify {
     when: an_installed_command_is_typed(command, words)
     requires: runs_on_windows(command)
