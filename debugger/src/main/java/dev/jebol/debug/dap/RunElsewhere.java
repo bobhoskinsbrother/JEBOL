@@ -66,7 +66,7 @@ public final class RunElsewhere {
     private final Map<Integer, Editor> editors = new LinkedHashMap<>();
     private final Map<Integer, Unanswered> unanswered = new HashMap<>();
     private final FollowedRuns runs = new FollowedRuns();
-    private final List<OpenApp> open = new ArrayList<>();
+    private final List<OpenApp> openNewestFirst = new ArrayList<>();
     private Optional<OpenApp> app = Optional.empty();
     private int asked;
     private int joined;
@@ -99,13 +99,13 @@ public final class RunElsewhere {
         listSetUp().forEach(editor -> letAppGo(editor, false));
         loseApp();
         OpenApp opened = new OpenApp(line);
-        open.add(opened);
+        openNewestFirst.add(0, opened);
         app = Optional.of(opened);
         listSetUp().forEach(this::setUpInApp);
     }
 
     private synchronized Optional<OpenApp> find(EditorsLine line) {
-        return open.stream().filter(each -> each.line == line).findFirst();
+        return openNewestFirst.stream().filter(each -> each.line == line).findFirst();
     }
 
     private Stream<Editor> listSetUp() {
@@ -118,7 +118,7 @@ public final class RunElsewhere {
 
     public synchronized void closed(EditorsLine line) {
         boolean wasDebugged = isApp(line);
-        open.removeIf(each -> each.line == line);
+        openNewestFirst.removeIf(each -> each.line == line);
         if (wasDebugged) {
             loseApp();
             runs.ended(WAS_CLOSED);
@@ -128,7 +128,7 @@ public final class RunElsewhere {
 
     private Optional<OpenApp> findLastWithNewestFiles() {
         int newestStart = runs.newestStart();
-        return open.reversed().stream().filter(each -> each.hasFilesOf(newestStart)).findFirst();
+        return openNewestFirst.stream().filter(each -> each.hasFilesOf(newestStart)).findFirst();
     }
 
     private void debugAgain(OpenApp earlier) {

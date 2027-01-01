@@ -957,13 +957,13 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         @DisplayName("has room for a row with a face whose min-size is wider and higher than its style's size")
         void hasRoomForALeastSize(String holder) {
             Interpreter interpreter = onAScreenOf(1280, 800);
-            answerTo(interpreter, """
+            answerTo(interpreter, String.format("""
                     w: view/no-wait [%s [
                         words: text "a row" options [min-size: 380x90 max-size: 380x90]
                         go: button "Press"
                     ]]
                     words: face-named w 'words
-                    go: face-named w 'go""".formatted(holder));
+                    go: face-named w 'go""", holder));
 
             assertThat(answerTo(interpreter, "words/gob/size")).isEqualTo("380x90");
             assertThat(answerTo(interpreter, "faces-within? w w/size/x")).isEqualTo(TRUE);
