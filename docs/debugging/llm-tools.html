@@ -80,7 +80,7 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 <ul>
 <li>A change counts at once. The LLM is not offered a tool that is off, and is told why if it asks for it.</li>
 <li>The switches are kept in <code>.jebol/ai.json</code> in the app's folder. Neither it nor <code>.mcp.json</code> is put in a package.</li>
-<li>If you have chosen nothing for an app, and connected the LLM yourself, every tool is on.</li>
+<li>If you have chosen nothing for an app, an LLM may not work on it while the dev tools' service runs. Without the service, every tool is on for an LLM that you connected yourself.</li>
 <li>They are a preference and not a lock. An LLM that can change your files can change this one too.</li>
 </ul>
 

@@ -155,10 +155,12 @@ rule AnLlmIsToldThatItsToolsHaveChanged {
     ensures: is_told_to_list_the_tools_again(server)
 }
 
--- A person who connected an LLM by hand has chosen that it works on the app.
+-- A person who connected an LLM by hand has chosen that it works on the app. Through
+-- the dev tools' service it needs the owner's word for each app, as the service has
+-- other apps too. Whoever asks what is chosen is told both.
 rule NothingIsRefusedUntilSomethingIsChosen {
     when: ToolAsked(server, tool, folder)
-    requires: not has_settings(folder)
+    requires: not has_settings(folder) and not goes_through_the_service(server)
 
     ensures: is_used(server, tool)
 }

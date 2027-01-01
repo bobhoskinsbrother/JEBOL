@@ -50,7 +50,8 @@ public record AiSettings(boolean isOn, Set<Ability> allowed) {
 
     public static String describeFor(Path app) {
         if (!isChosenFor(app)) {
-            return "Nothing is chosen for this app. An LLM that a person connects by hand may use every tool.";
+            return "Nothing is chosen for this app. While the dev tools' service runs, an LLM may not work on it."
+                    + " Otherwise one that you connect may use every tool. Choose with ai --on or ai --off.";
         }
         try {
             return readFrom(app).describe();
