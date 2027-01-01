@@ -1147,6 +1147,31 @@ and presses nothing else.</li>
 with an error in it is coloured too.</li>
 </ul>
 
+<h2 id="decision-112">112. SHOW of a block shows each gob in it, where a built 3.22.5 shows nothing</h2>
+
+<p>Rebol's source has two SHOWs, and they disagree about a block. The one a built
+3.22.5 runs is <code>CMD_WINDOW_SHOW</code> in <code>host-window.c</code>. It acts on a gob alone, so
+a block comes straight back, nothing is drawn and no error is raised, though the
+command's own help says "a graphical object or block of them". The one it replaced is
+still there in <code>n-graphics.c</code>, left out of the build, and it shows the block.</p>
+
+<p>JEBOL did as the built one does until an app written with the dev tools redrew its
+two drawings with <code>show reduce [a b]</code> and stayed blank. Nothing told its author
+why. JEBOL now follows <code>n-graphics.c</code>:</p>
+
+<ul>
+<li><strong>Each gob from the block's position is shown, in order.</strong></li>
+<li><strong>A word or a path in the block is looked up</strong>, and what is no gob is passed
+over.</li>
+<li><strong>A gob inside another of the block is not shown again</strong>, however deep it
+is.</li>
+<li><strong>The block is still what SHOW returns.</strong></li>
+</ul>
+
+<p>A script that works on a built 3.22.5 works the same here, because there a block
+did nothing. Rebol's own suite does not test SHOW. The R3 GUI still shows its queue a
+gob at a time, so it runs on both.</p>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

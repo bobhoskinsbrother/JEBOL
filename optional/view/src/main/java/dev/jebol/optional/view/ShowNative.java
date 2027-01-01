@@ -7,12 +7,18 @@ import dev.jebol.domain.host.HostService;
 import dev.jebol.domain.render.EffectRefusal;
 import dev.jebol.domain.value.AnyBlockValue;
 import dev.jebol.domain.value.BlockValue;
-import dev.jebol.domain.value.Lists;
-import dev.jebol.domain.value.Value;
-import dev.jebol.domain.value.NoneValue;
+import dev.jebol.domain.value.Context;
+import dev.jebol.domain.value.GobStorage;
 import dev.jebol.domain.value.GobValue;
+import dev.jebol.domain.value.Lists;
+import dev.jebol.domain.value.NoneValue;
 import dev.jebol.domain.value.Parameter;
+import dev.jebol.domain.value.PathValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.WordValue;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -36,25 +42,51 @@ public class ShowNative extends ScreenNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WINDOWS);
-            EffectRefusal.refuseAnyUnder(listGobsToBeShown(arguments.get(0), evaluator),
+            List<GobValue> shown = listGobs(arguments.get(0), evaluator, context);
+            EffectRefusal.refuseAnyUnder(arguments.get(0) instanceof NoneValue ? findRoot(evaluator) : shown,
                     evaluator.systemContext().readValueAt("system", "dialects", "draw"));
-            if (arguments.get(0) instanceof GobValue gob) {
-                runThroughScreen(() -> evaluator.ports().screen().show(gob));
-            }
+            shown.forEach(gob -> runThroughScreen(() -> evaluator.ports().screen().show(gob)));
             return arguments.get(0);
         };
     }
 
-    private static List<GobValue> listGobsToBeShown(Value given, Evaluator evaluator) {
+    private static List<GobValue> listGobs(Value given, Evaluator evaluator, Context context) {
         return switch (given) {
             case GobValue gob -> List.of(gob);
-            case AnyBlockValue gobs -> gobs.remaining().stream()
+            case AnyBlockValue block -> removeNested(block.remaining().stream()
+                    .map(item -> readWordOrPath(item, evaluator, context))
                     .filter(GobValue.class::isInstance)
-                    .map(GobValue.class::cast).collect(Lists.snapshot());
-            default -> evaluator.systemContext().readValueAt("system", "view", "screen-gob")
-                    instanceof GobValue root
-                    ? List.of(root)
-                    : List.of();
+                    .map(GobValue.class::cast).collect(Lists.snapshot()));
+            default -> List.of();
         };
+    }
+
+    private static Value readWordOrPath(Value item, Evaluator evaluator, Context context) {
+        return switch (item) {
+            case WordValue word -> evaluator.wordValueIn(word, context);
+            case PathValue path -> evaluator.pathValueIn(path, context);
+            default -> item;
+        };
+    }
+
+    private static List<GobValue> removeNested(List<GobValue> gobs) {
+        Set<GobStorage> held = Collections.newSetFromMap(new IdentityHashMap<>());
+        gobs.forEach(gob -> held.add(gob.storage()));
+        return gobs.stream().filter(gob -> !isInsideAny(held, gob.storage())).collect(Lists.snapshot());
+    }
+
+    private static boolean isInsideAny(Set<GobStorage> held, GobStorage gob) {
+        for (GobStorage around = gob.parent(); around != null; around = around.parent()) {
+            if (held.contains(around)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<GobValue> findRoot(Evaluator evaluator) {
+        return evaluator.systemContext().readValueAt("system", "view", "screen-gob") instanceof GobValue root
+                ? List.of(root)
+                : List.of();
     }
 }

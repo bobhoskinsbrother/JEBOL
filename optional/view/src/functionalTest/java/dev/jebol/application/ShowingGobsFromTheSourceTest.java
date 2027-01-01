@@ -220,12 +220,113 @@ class ShowingGobsFromTheSourceTest {
             assertThat(screen.listWhatClosed()).isEmpty();
         }
 
-        @Test
-        @DisplayName("a block of gobs is shown by nothing, as 3.22's SHOW acts on a gob alone")
-        void showsNothingForABlock() {
-            run(A_WINDOW_WITH_A_KNOB_TWO_DEEP + "show reduce [knob track]");
+    }
 
-            assertThat(screen.listWhatWasRefreshed()).isEmpty();
+    @Nested
+    @DisplayName("showing a block of gobs")
+    class TheBlock {
+
+        private static final String TWO_WINDOWS_WITH_A_BAR_EACH = """
+                root: system/view/screen-gob
+                first-window: make gob! [size: 200x100]
+                second-window: make gob! [size: 300x100]
+                faces: make object! [
+                    red-bar: make gob! [size: 20x100]
+                    green-bar: make gob! [size: 20x50]
+                ]
+                append first-window faces/red-bar
+                append second-window faces/green-bar
+                append root first-window
+                append root second-window
+                """;
+
+        private final RecordingScreen screen = makeAScreen();
+
+        private final Interpreter interpreter = makeAnInterpreterWithAScreen(screen);
+
+        private String run(String source) {
+            interpreter.defineNewWordsIn(source);
+            return interpreter.display(interpreter.run(source));
+        }
+
+        @Test
+        @DisplayName("repaints the window of each")
+        void repaintsTheWindowOfEach() {
+            run(TWO_WINDOWS_WITH_A_BAR_EACH + "show root show reduce [faces/red-bar faces/green-bar]");
+
+            assertThat(screen.listWhatWasRefreshed()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("opens a window for each that is in the screen's pane")
+        void opensAWindowForEach() {
+            run(TWO_WINDOWS_WITH_A_BAR_EACH + "show reduce [first-window second-window]");
+
+            assertThat(screen.listWhatOpened()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("looks up the words and paths in it, and passes over what is no gob")
+        void looksUpWordsAndPaths() {
+            run(TWO_WINDOWS_WITH_A_BAR_EACH + """
+                    title: "not a gob"
+                    show root
+                    show [faces/red-bar title 5 second-window "text" faces]
+                    """);
+
+            assertThat(screen.listWhatWasRefreshed()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("shows a gob once when one that holds it, however deep, is in the block too")
+        void showsNestedGobsOnce() {
+            run(TWO_WINDOWS_WITH_A_BAR_EACH + """
+                    show root
+                    show reduce [faces/red-bar first-window]
+                    """);
+            assertThat(screen.listWhatWasRefreshed()).hasSize(1);
+
+            run("""
+                    knob: make gob! [size: 5x5]
+                    append faces/green-bar knob
+                    show reduce [second-window knob]
+                    """);
+            assertThat(screen.listWhatWasRefreshed()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("starts where the block is, and an empty one shows nothing")
+        void startsAtTheBlocksPosition() {
+            run(TWO_WINDOWS_WITH_A_BAR_EACH + "show root show next reduce [first-window second-window] show []");
+
+            assertThat(screen.listWhatWasRefreshed()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("answers the block it was given")
+        void answersTheBlock() {
+            assertThat(run(TWO_WINDOWS_WITH_A_BAR_EACH + """
+                    given: reduce [first-window second-window]
+                    same? given show given""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("closes the window of one that has left the screen's pane, and repaints the rest")
+        void closesOneThatLeft() {
+            run(TWO_WINDOWS_WITH_A_BAR_EACH + """
+                    show root
+                    remove find root first-window
+                    show reduce [first-window second-window]
+                    """);
+
+            assertThat(screen.listWhatClosed()).hasSize(1);
+            assertThat(screen.listWhatWasRefreshed()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("is refused on a machine with no screen, as one gob is")
+        void refusesWithNoDisplay() {
+            assertThat(answerFrom(RecordingScreen.absent(), "error? try [show reduce [make gob! []]]")).isEqualTo(TRUE);
         }
     }
 

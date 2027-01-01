@@ -621,15 +621,32 @@ rule ShowingAGobThatLeftTheScreenClosesItsWindow {
 -- comes straight back out. It matters because VIEW ends `show window` and
 -- then `window`, and a caller reading either gets the same thing.
 --
--- The declaration accepts none and a block as well as a gob, and the C has a
--- branch for the gob alone. So showing none does nothing and answers none,
--- and that is not an oversight to correct: UNVIEW calls `show window` where
--- window may be none, under a comment saying "none ok".
+-- The declaration accepts none as well as a gob. Showing none does nothing and
+-- answers none, and that is not an oversight to correct: UNVIEW calls `show
+-- window` where window may be none, under a comment saying "none ok".
 rule ShowingAnswersWhatItWasGiven {
     when: script_shows(run, gob)
     requires: windows_are_granted(run)
 
     ensures: ShowResult(value: gob)
+}
+
+-- SHOW of a block shows each gob in it, from where the block stands. A word or a
+-- path in it is looked up, and what is no gob is passed over. A gob inside
+-- another of the block, however deep, is shown with that one and not again.
+--
+-- This is not what a built 3.22.5 does. Its declaration says "a graphical object
+-- or block of them", and the command behind it has a branch for a gob alone, so
+-- a block is answered and nothing is drawn, with no error. The SHOW it replaced
+-- is still in the source, in n-graphics.c, left out of the build. It shows the
+-- block, and JEBOL follows that one.
+rule ShowingABlockShowsEachGobInIt {
+    when: script_shows(run, block)
+    requires: windows_are_granted(run)
+    requires: run.interpreter.screen_port.has_a_display
+
+    ensures: each_is_shown(the_gobs_not_inside_another(the_gobs_in(block)))
+    ensures: ShowResult(value: block)
 }
 
 -- A window JEBOL opens on the desktop carries JEBOL's own icon and name, in
@@ -1914,8 +1931,8 @@ rule TheGuiKeepsItsEventPortInAWordOfItsOwn {
 -- A set-word may not end an object's spec, so the one that does is given
 -- none. SET refuses a set-word, so the facet reader converts the word it is
 -- given. A port's spare field is EXTRA where it was LOCALS. SHOW of a block
--- shows nothing in 3.22 -- the C has a branch for a gob alone -- so the show
--- queue is shown a gob at a time. A key the host reports as CONTROL is handled
+-- shows nothing in a built 3.22 -- its command has a branch for a gob alone -- so
+-- the show queue is shown a gob at a time. A key the host reports as CONTROL is handled
 -- as a KEY is. A colour's fourth number is its opacity in 3.22 where it was
 -- its transparency, so each of the eight written in the source is inverted,
 -- and SPAN-COLORS scales a transparency as it did.

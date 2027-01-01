@@ -291,12 +291,14 @@ class WhatEachScreenNativeDeclaresTest {
         }
 
         @Test
-        @DisplayName("answers a block for a block, and shows nothing, as the C's gob-only branch does")
+        @DisplayName("answers a block for a block, and shows each gob in it")
         void answersABlockForABlock() {
             AScreenThatRecords screen = makeAScreenOf(1);
-            AnyBlockValue block = BlockValue.of(GobValue.empty());
+            GobValue first = GobValue.empty();
+            GobValue second = GobValue.empty();
+            AnyBlockValue block = BlockValue.of(first, second);
             assertThat(call(definition, screen, Set.of(), block)).isSameAs(block);
-            assertThat(screen.shown).isEmpty();
+            assertThat(screen.shown).containsExactly(first, second);
         }
 
         @Test
