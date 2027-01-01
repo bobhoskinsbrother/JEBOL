@@ -22,6 +22,7 @@ import dev.jebol.adapter.android.AndroidSurface;
 import dev.jebol.adapter.android.CarriedTypefaces;
 import dev.jebol.adapter.android.Density;
 import dev.jebol.adapter.android.AndroidPointers;
+import dev.jebol.domain.host.PasswordInput;
 import dev.jebol.domain.host.PressRule;
 import dev.jebol.domain.host.PointerReport;
 import dev.jebol.adapter.android.KeyboardEdit;
@@ -54,6 +55,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     private volatile OneSurfaceScreen screen;
     private volatile boolean painting = true;
     private volatile boolean keyboardWanted;
+    private volatile int typedVariation = InputType.TYPE_TEXT_VARIATION_NORMAL;
     private boolean hasDrawnFirst;
 
     public JebolView(Context context) {
@@ -128,6 +130,16 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
 
     @Override
     public void takeTyping(String heading) {
+        showKeyboard(InputType.TYPE_TEXT_VARIATION_NORMAL);
+    }
+
+    @Override
+    public void takePassword(PasswordInput input) {
+        showKeyboard(InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    }
+
+    private void showKeyboard(int variation) {
+        typedVariation = variation;
         keyboardWanted = true;
         post(() -> {
             requestFocus();
@@ -219,14 +231,14 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
 
     @Override
     public KeysFromTheKeyboard onCreateInputConnection(EditorInfo info) {
-        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        info.inputType = InputType.TYPE_CLASS_TEXT | typedVariation | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         info.imeOptions = EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_FULLSCREEN;
         return new KeysFromTheKeyboard(this);
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        List<AndroidKeys.Report> reports = AndroidKeys.reportFor(keyCode);
+        List<AndroidKeys.Report> reports = AndroidKeys.reportFor(event);
         if (!reports.isEmpty()) {
             reports.forEach(each -> report(each.type(), each.detail()));
             return true;
@@ -339,7 +351,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
                 return deleteSurroundingTextInCodePoints(1, 0);
             }
             int typed = event.getUnicodeChar();
-            if (typed != 0 && AndroidKeys.reportFor(event.getKeyCode()).isEmpty()) {
+            if (typed != 0 && AndroidKeys.reportFor(event).isEmpty()) {
                 return commitText(new String(Character.toChars(typed)), 1);
             }
             forgetTyped();

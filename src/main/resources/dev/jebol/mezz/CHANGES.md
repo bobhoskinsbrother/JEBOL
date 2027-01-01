@@ -364,10 +364,28 @@ differs from Rebol's:
     a name an app has.
   - **More controls:** `modules/jebol-controls.reb`, JEBOL's own, which
     LOAD-GUI runs before `jebol-material.reb`, adds the styles `tab-bar`,
-    `drop-down`, `switch`, `outline-button`, `compact-list`, `code-list` and
-    `status-text`, and COLOUR-SOURCE. GUIE/HANDLER offers each event to a
+    `drop-down`, `switch`, `outline-button`, `compact-list`, `code-list`,
+    `status-text` and `password-field`, and COLOUR-SOURCE. GUIE/HANDLER offers each event to a
     drop-down's open menu first. RESET counts `switch` with the other faces
     that are on or off.
+  - **Hidden text:** a text face whose `hidden` facet is true has dots in its
+    gob, which GUIE/TYPED puts there; a place in the gob's text is turned into
+    one in the text typed wherever the pointer or the caret gives one. Such a
+    face is neither copied nor cut, and counts as one word. FOCUS calls
+    SHOW-PASSWORD-KEYBOARD for it. APasswordFieldHidesItsTextTest pins it.
+  - **Tab and Enter** go to the next face of the window that takes the keys, into
+    a group or a panel and out of one, and Tab with Shift to the one before
+    (GUIE/KEYS, NEXT-FOCUS/BACK). 2010's looked only among the faces of the same
+    panel, and went forward with Shift too. TheKeysMoveAmongFieldsAndWithinThemTest
+    pins it.
+  - **A false** that a style's actor gives is a false to DO-STYLE, and so to
+    GET-FACE, to the action of a check, a toggle or a switch and to REQUEST/ASK
+    when No is pressed, where 2010's gave none. GET-FACE/FIELD gives a field's `hidden`. A text or label is drawn in its
+    `text-color`, which 2010's took and ignored. TITLE is 24 high, where 2010's 20
+    cut off the letters that hang below the line.
+    AFaceGivesWhatItHoldsAndWearsItsColourTest pins these.
+  - **Control and X** cuts the selection to the clipboard, where 2010's deleted
+    it, and does nothing with no selection, where 2010's deleted a character.
   - **Layout:** COLLECT-SIZES takes a face's natural size where its maximum is
     less, as a scroller's -1x-1 for no maximum is; a list was given more width
     than its panel had. The `valign` facet takes `line` too, the middle of the

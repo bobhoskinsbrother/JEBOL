@@ -27,6 +27,7 @@ public final class ViewPart implements OptionalNatives {
                 new ShowNative(granted),
                 new GuiMetricNative(granted),
                 new ShowSoftKeyboardNative(granted),
+                new ShowPasswordKeyboardNative(granted),
                 new CaptureFunctionKeysNative(granted),
                 new ZoomWindowNative(granted),
                 new CaretToOffsetNative(granted),

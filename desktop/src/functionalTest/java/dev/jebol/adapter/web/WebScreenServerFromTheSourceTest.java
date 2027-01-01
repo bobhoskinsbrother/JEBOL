@@ -5,6 +5,8 @@ import dev.jebol.adapter.host.ClasspathFiles;
 import dev.jebol.application.AnInterpreter;
 import dev.jebol.application.OneSurfaceScreen;
 import dev.jebol.application.Interpreter;
+import dev.jebol.domain.host.HeldKeys;
+import dev.jebol.domain.host.PasswordInput;
 import dev.jebol.domain.host.HostService;
 import dev.jebol.domain.host.OutputPort;
 import dev.jebol.domain.host.PointerFlag;
@@ -171,6 +173,23 @@ class WebScreenServerFromTheSourceTest {
                 assertThat(browser.readLine()).isEqualTo("""
                         data: {"type":"function-keys","keys":[]}""");
                 assertThat(browser.readLine()).isEmpty();
+            }
+        }
+
+        @Test
+        @DisplayName("a browser is told where a password is typed, so that its password manager can fill it in")
+        @Timeout(20)
+        void receivesWhereAPasswordIsTyped() throws Exception {
+            try (var browser = new BufferedReader(
+                    new InputStreamReader(openThePictureStream(), StandardCharsets.UTF_8))) {
+                assertThat(browser.readLine()).isEqualTo(" listening");
+                assertThat(browser.readLine()).isEmpty();
+
+                serving.takePassword(new PasswordInput(1, 2, 30, 40, false));
+
+                assertThat(browser.readLine()).isEqualTo("event: typing");
+                assertThat(browser.readLine()).contains("""
+                        "password":{"left":1,"top":2,"wide":30,"high":40,"holdsText":false}""");
             }
         }
 
@@ -596,6 +615,22 @@ class WebScreenServerFromTheSourceTest {
                     {"type":"%s","named":"%s"}""".formatted(kind, named)))
                     .contains(makeAnEvent(kind.equals("control") ? ScreenEventType.CONTROL : ScreenEventType.CONTROL_UP,
                             new ScreenEventDetail.NamedKey(named)));
+        }
+
+        @Test
+        @DisplayName("a key says whether Control and Shift were held")
+        @Timeout(20)
+        void carriesWhatWasHeld() throws Exception {
+            showAWindowAt(10, 20);
+
+            assertThat(readWhatIsQueuedAfterPosting("""
+                    {"type":"control","named":"left","control":0,"shift":1}"""))
+                    .contains(makeAnEvent(ScreenEventType.CONTROL,
+                            new ScreenEventDetail.NamedKey("left", new HeldKeys(false, true))));
+            assertThat(readWhatIsQueuedAfterPosting("""
+                    {"type":"key","code":1,"control":1,"shift":0}"""))
+                    .contains(makeAnEvent(ScreenEventType.KEY,
+                            new ScreenEventDetail.Typed(1, new HeldKeys(true, false))));
         }
 
         @ParameterizedTest(name = "a control key named {0} is not delivered")

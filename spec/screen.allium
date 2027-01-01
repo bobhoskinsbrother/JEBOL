@@ -731,7 +731,8 @@ rule AnEventFromTheScreenIsQueuedRatherThanDelivered {
 -- page-down, insert, delete, escape, backspace, f1 to f12 and the rest. The C
 -- reads a control event's key as a position in that list and a key event's as
 -- a character, so the two cannot be mixed. A key the list does not name is
--- not reported.
+-- not reported. Delete is the name `delete`, as R3's host has it, and never the
+-- character 127. A key event's flags say whether Control and Shift were held.
 --
 -- A wheel is a scroll event rather than a pointer one. It carries how far to
 -- scroll in the down half of `event/offset`, and nought across. The face it
@@ -756,6 +757,7 @@ rule AScreenEventCarriesItsPositionOrItsKey {
             the_event_offset_is(the_screen_position_of(window))
         else if kind = key or kind = key_up or kind = control or kind = control_up:
             the_event_key_is(the_key_pressed)
+            the_event_flags_say(the_control_and_shift_keys_held)
         else if kind = scroll_line or kind = scroll_page:
             the_event_offset_is(the_turn_of_the_wheel)
 }

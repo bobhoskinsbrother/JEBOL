@@ -182,6 +182,10 @@ public interface ScreenPort {
     default void showSoftKeyboard(Optional<GobValue> attached) {
     }
 
+    default void showPasswordKeyboard(GobValue attached, boolean holdsText) {
+        showSoftKeyboard(Optional.of(attached));
+    }
+
     /**
      * Zooms a window's picture by a factor about a place in it, as a phone browser zooms a page: the
      * window keeps its size, and what it shows is larger. With no touch screen it does nothing.

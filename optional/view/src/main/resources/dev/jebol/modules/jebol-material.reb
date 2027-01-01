@@ -589,8 +589,8 @@ material-look/dress: use [m] [
 		]
 		title: text [
 			facets: [
-				size: 200x28
-				max-size: 2000x28
+				size: 200x32
+				max-size: 2000x32
 				text-style: 'm-title
 			]
 		]
@@ -681,6 +681,10 @@ material-look/dress: use [m] [
 				text-style: 'm-field
 				input: true
 			]
+		]
+		password-field: field [
+			about: "Single line text input that shows dots, until 'hidden is set to false."
+			faced: [hidden: true]
 		]
 		area: area [
 			facets: [spacer: 0x0]

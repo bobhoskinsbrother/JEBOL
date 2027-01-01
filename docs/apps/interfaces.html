@@ -64,6 +64,7 @@
 <tr><td><code>compact-list ["One" "Two"]</code></td><td>a <code>text-list</code> with its rows closer together</td></tr>
 <tr><td><code>code-list</code></td><td>lines of source, coloured, from <code>colour-source</code></td></tr>
 <tr><td><code>status-text "Text"</code></td><td>text after a coloured dot</td></tr>
+<tr><td><code>password-field</code></td><td>a <code>field</code> that shows a dot for each character</td></tr>
 </table>
 
 <pre class="language-rebol">window: view/no-wait [
@@ -82,6 +83,15 @@ set-face/field get-panel-var window 'size ["Small" "Medium" "Large"] 'list
 set-face/field get-panel-var window 'source colour-source read/string %notes.reb 'list</pre>
 
 <p>A status's <code>tone</code> is <code>idle</code>, <code>good</code>, <code>busy</code> or <code>bad</code>. <code>colour-source</code> takes a string or a block of lines, and does not load it.</p>
+
+<p>The value of a <code>password-field</code> is the text typed. While it is hidden it cannot be copied or cut. To show it, and to hide it again:</p>
+
+<pre class="language-rebol">view [
+    label "Password:"  pass: password-field
+    check "Show it" do [set-face/field pass not value 'hidden]
+]</pre>
+
+<p>In a browser, a password manager can fill it in.</p>
 
 <p><code>stylize</code> makes styles of your own. Each is made in every look, from that look's parent style:</p>
 

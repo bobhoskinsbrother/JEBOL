@@ -3,6 +3,7 @@ package dev.jebol.android.unit;
 import android.view.KeyEvent;
 
 import dev.jebol.adapter.android.AndroidKeys;
+import dev.jebol.domain.host.HeldKeys;
 import dev.jebol.domain.host.ScreenEventDetail;
 import dev.jebol.domain.host.ScreenEventType;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +28,7 @@ class AndroidKeysTest {
             KeyEvent.KEYCODE_PAGE_UP + ", page-up",
             KeyEvent.KEYCODE_PAGE_DOWN + ", page-down",
             KeyEvent.KEYCODE_INSERT + ", insert",
+            KeyEvent.KEYCODE_FORWARD_DEL + ", delete",
     })
     @DisplayName("a key that types nothing is a control event named as the desktop names it")
     void namesAControl(int keyCode, String name) {
@@ -41,6 +43,24 @@ class AndroidKeysTest {
                 new AndroidKeys.Report(ScreenEventType.KEY, new ScreenEventDetail.Typed(8)));
         assertThat(AndroidKeys.reportFor(KeyEvent.KEYCODE_ENTER)).containsExactly(
                 new AndroidKeys.Report(ScreenEventType.KEY, new ScreenEventDetail.Typed(13)));
+    }
+
+    @Test
+    @DisplayName("a key pressed with Control or Shift says so, and Tab is the key 9")
+    void saysWhatWasHeld() {
+        assertThat(AndroidKeys.reportFor(pressed(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_SHIFT_ON))).containsExactly(
+                new AndroidKeys.Report(ScreenEventType.CONTROL,
+                        new ScreenEventDetail.NamedKey("left", new HeldKeys(false, true))));
+        assertThat(AndroidKeys.reportFor(pressed(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_CTRL_ON))).containsExactly(
+                new AndroidKeys.Report(ScreenEventType.CONTROL,
+                        new ScreenEventDetail.NamedKey("left", new HeldKeys(true, false))));
+        assertThat(AndroidKeys.reportFor(pressed(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON))).containsExactly(
+                new AndroidKeys.Report(ScreenEventType.KEY,
+                        new ScreenEventDetail.Typed(9, new HeldKeys(false, true))));
+    }
+
+    private static KeyEvent pressed(int keyCode, int held) {
+        return new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, held);
     }
 
     @Test

@@ -101,7 +101,7 @@ struct PackagedScreen: View {
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "JEBOL", category: "app")
 
     var body: some View {
-        Surface(drawing: model.drawing, wantsTyping: model.wantsTyping, measured: reportViewport,
+        Surface(drawing: model.drawing, typing: model.typing, measured: reportViewport,
                 report: { line in model.input(line) })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
@@ -149,7 +149,7 @@ struct DeveloperScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             controls.padding()
-            Surface(drawing: model.drawing, wantsTyping: model.wantsTyping, measured: reportViewport,
+            Surface(drawing: model.drawing, typing: model.typing, measured: reportViewport,
                     report: { line in model.input(line) })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(.container, edges: [.horizontal, .bottom])

@@ -605,17 +605,16 @@ What a link says comes from a stranger, so it is data to the app and never code.
 **Done when** the same app is opened by its link, and told of a second one while it is open,
 in a browser and on each platform it is packaged for.
 
-### 44. A field that hides what is typed
+### 45. Files in the folder that are not the app's
 
-Asked for through WhatsUp, 2027-01-01, for its sign-in window, which is being built now.
-`request-password` hides its text, but it is a dialog of its own.
+Asked for through WhatsUp, 2027-01-01. Its service, notes and specs are in the app's folder.
+With `run --web` saving any of them loads the page again, and a package carries them all,
+the service's code included, where anybody can read it. Only `tests` is left out today.
 
-- **Each character shows as a dot.** GET-FACE gives the real text, and copying or cutting
-  does not give it away.
-- **The app can show the text and hide it again,** with the text, the cursor and the focus
-  kept, so that a button beside the field can do it while somebody types.
-- **In a window and on a page,** then on Android and iOS. On a page a password manager should
-  be able to fill it in.
+- **`app.reb` names them,** as in `ignore: [%server/ %docs/ %NOTES.md %*.db]`.
+- **Saving one starts nothing again, and no package or site carries it.**
+- **The guide's page on reloading is corrected.** It says that only files the app has used are
+  watched, which is so in a window and not with `run --web`.
 
-**Done when** a sign-in window with one works in a window and in a browser, and the test reads
-the pixels, the clipboard and the page to see that the text is in none of them while hidden.
+**Done when** a saved file that is named starts nothing again, and is in no package, on each
+platform.

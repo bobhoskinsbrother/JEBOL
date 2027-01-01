@@ -40,6 +40,7 @@ class WhatEachScreenNativeDeclaresTest {
         private final int displays;
         private final List<GobValue> shown = new ArrayList<>();
         private GobValue root;
+        private final List<String> passwordsAskedFor = new ArrayList<>();
 
         private AScreenThatRecords(boolean present, int displays) {
             this.present = present;
@@ -72,6 +73,12 @@ class WhatEachScreenNativeDeclaresTest {
                 throw new Denied("no-service", "there is no screen");
             }
             shown.add(gob);
+        }
+
+        @Override
+        public void showPasswordKeyboard(GobValue attached, boolean holdsText) {
+            shown.add(attached);
+            passwordsAskedFor.add(holdsText ? "holding text" : "empty");
         }
 
         @Override
@@ -132,6 +139,7 @@ class WhatEachScreenNativeDeclaresTest {
                 Arguments.of(new ShowNative(granted), "show", Set.of()),
                 Arguments.of(new CursorNative(granted), "cursor", Set.of()),
                 Arguments.of(new ShowSoftKeyboardNative(granted), "show-soft-keyboard", Set.of("attach")),
+                Arguments.of(new ShowPasswordKeyboardNative(granted), "show-password-keyboard", Set.of()),
                 Arguments.of(new ZoomWindowNative(granted), "zoom-window", Set.of()));
     }
 
@@ -141,6 +149,51 @@ class WhatEachScreenNativeDeclaresTest {
     void declaresItsNameAndRefinements(DefaultNative definition, String name, Set<String> refinements) {
         assertThat(definition.nativeName()).isEqualTo(name);
         assertThat(definition.refinementsDeclaredApart()).isEqualTo(refinements);
+    }
+
+    @Nested
+    @DisplayName("SHOW-PASSWORD-KEYBOARD")
+    class ThePasswordKeyboard {
+
+        @Test
+        @DisplayName("takes the gob typed into, and whether it holds text")
+        void declaresWhatItTakes() {
+            DefaultNative keyboard = new ShowPasswordKeyboardNative(grantWindows());
+
+            assertThat(keyboard.parametersAsWritten()).extracting(Parameter::name)
+                    .containsExactly("gob", "holds-text");
+            assertThat(findTheDeclaredParameter(keyboard, "gob"))
+                    .isEqualTo(Parameter.of("gob", Set.of(GobValue.TYPE)));
+            assertThat(findTheDeclaredParameter(keyboard, "holds-text"))
+                    .isEqualTo(Parameter.of("holds-text", Set.of(LogicValue.TYPE)));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("tells the screen which gob, and whether it holds text")
+        void tellsTheScreen(boolean holdsText) {
+            AScreenThatRecords screen = makeAScreenOf(1);
+            GobValue field = GobValue.empty();
+
+            Value returned = call(new ShowPasswordKeyboardNative(grantWindows()), screen, Set.of(),
+                    field, LogicValue.of(holdsText));
+
+            assertThat(returned).isEqualTo(UnsetValue.unset());
+            assertThat(screen.shown).containsExactly(field);
+            assertThat(screen.passwordsAskedFor).containsExactly(holdsText ? "holding text" : "empty");
+        }
+
+        @Test
+        @DisplayName("is refused where windows were not granted, and the screen hears nothing")
+        void isRefusedWithoutWindows() {
+            AScreenThatRecords screen = makeAScreenOf(1);
+
+            Raised refused = catchTheRefusalOf(new ShowPasswordKeyboardNative(new GrantedServices()), screen,
+                    Set.of(), GobValue.empty(), LogicValue.of(false));
+
+            assertThat(refused).isNotNull();
+            assertThat(screen.passwordsAskedFor).isEmpty();
+        }
     }
 
     @Nested

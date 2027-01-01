@@ -24,11 +24,19 @@ public sealed interface ScreenEventDetail {
     }
 
     /** A key that typed this character. */
-    record Typed(int codepoint) implements ScreenEventDetail {
+    record Typed(int codepoint, HeldKeys held) implements ScreenEventDetail {
+
+        public Typed(int codepoint) {
+            this(codepoint, HeldKeys.NONE);
+        }
     }
 
     /** A key that types nothing, by its name in {@code system/catalog}'s key list. */
-    record NamedKey(String name) implements ScreenEventDetail {
+    record NamedKey(String name, HeldKeys held) implements ScreenEventDetail {
+
+        public NamedKey(String name) {
+            this(name, HeldKeys.NONE);
+        }
     }
 
     /** Where a wheel turned, and how far: the GUI reads the amount as its offset. */

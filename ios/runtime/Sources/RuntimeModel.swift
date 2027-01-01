@@ -10,7 +10,7 @@ final class RuntimeModel: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var picture: NativeMessage?
     @Published private(set) var drawing: Drawing?
-    @Published private(set) var wantsTyping = false
+    @Published private(set) var typing = Typing.released
     private(set) var runID: UInt64?
     @Published private(set) var appSource = ""
     @Published private(set) var place = ""
@@ -123,7 +123,7 @@ final class RuntimeModel: ObservableObject {
             output = ""
             picture = nil
             drawing = nil
-            wantsTyping = false
+            typing = .released
             status = "Running"
             isRunning = true
         } catch {
@@ -157,13 +157,13 @@ final class RuntimeModel: ObservableObject {
                 drawing = nil
                 status = "The picture could not be read: \(error)"
             }
-        case JEBOL_BRIDGE_TYPING: wantsTyping = message.text == "take"
+        case JEBOL_BRIDGE_TYPING: typing = Typing(said: message.text)
         case JEBOL_BRIDGE_PLACE: place = message.text
         case JEBOL_BRIDGE_ERROR: status = message.text
         case JEBOL_BRIDGE_FINISHED:
             status = message.text
             isRunning = false
-            wantsTyping = false
+            typing = .released
             startAgainOnceStopped()
         default: break
         }

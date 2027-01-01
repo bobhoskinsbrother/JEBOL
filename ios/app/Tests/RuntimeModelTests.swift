@@ -360,4 +360,32 @@ final class RuntimeModelTests: XCTestCase {
         wait(for: [finished], timeout: 15)
         return try scriptEntries(since: started)
     }
+
+    @MainActor
+    func testAFieldThatHidesItsTextAsksForASecureKeyboardUntilItShowsIt() {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let surface = SurfaceView(frame: .zero)
+        let finished = expectation(description: "the field was focused, shown and hidden again")
+        var secure: [Bool] = []
+        let token = runtime.observe { message in
+            guard message.runID == model.runID else { return }
+            if message.kind == JEBOL_BRIDGE_TYPING && message.text != "release" {
+                surface.typing = model.typing
+                secure.append(surface.isSecureTextEntry)
+            }
+            if message.kind == JEBOL_BRIDGE_FINISHED { finished.fulfill() }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = """
+            w: view/no-wait [pass: password-field] \
+            pass: w/pane/1/data \
+            while [not in pass/facets 'text-edit] [pass: pass/gob/pane/1/data] \
+            focus pass set-face/field pass false 'hidden set-face/field pass true 'hidden 1
+            """
+        model.foreground()
+        wait(for: [finished], timeout: 15)
+        XCTAssertEqual(model.result, "1")
+        XCTAssertEqual(secure, [true, false, true])
+    }
 }

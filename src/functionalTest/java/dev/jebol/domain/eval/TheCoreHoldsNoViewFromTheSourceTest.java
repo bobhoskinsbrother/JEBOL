@@ -21,7 +21,8 @@ class TheCoreHoldsNoViewFromTheSourceTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
             "view", "unview", "load-gui", "size-class?", "handle-events", "do-events", "init-view-system",
-            "show", "cursor", "gui-metric", "init-top-window", "show-soft-keyboard", "zoom-window",
+            "show", "cursor", "gui-metric", "init-top-window", "show-soft-keyboard", "show-password-keyboard",
+            "zoom-window",
             "size-text", "caret-to-offset", "offset-to-caret", "material-scheme", "request-color"})
     @DisplayName("the core has no value for a word only the view part brings")
     void hasNoWordOfViews(String word) {

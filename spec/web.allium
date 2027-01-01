@@ -742,6 +742,41 @@ rule ShowSoftKeyboardOnAPageFocusesTheHiddenInput {
     ensures: the_gob_kept_above_the_keyboard() = attached
 }
 
+-- While a password-field that hides its text has the focus, the input is a
+-- password's, over the field and as large as it, so that a browser's password
+-- manager can find and fill it. It is see-through and takes no press, so the
+-- canvas is what is seen and pressed. Once the field shows its text, another
+-- field has the focus or somebody presses elsewhere, the input is a plain one
+-- again. A field that holds text is not filled unless the person asks for it.
+rule AHiddenFieldOnAPageTypesThroughAPasswordInput {
+    when: script_asks_for_the_soft_keyboard(run, attached)
+    requires: the_screen_is_a_page(run)
+    requires: hides_its_text(attached)
+
+    ensures: the_hidden_input_is_a_passwords(run)
+    ensures: the_hidden_input_lies_over(run, attached)
+}
+
+-- The input keeps only what it types. A key with a name, such as an arrow, Home or
+-- Delete, goes to the script as it does when no field has the focus, and so does
+-- Control, or Command on a Mac, with A, C or X. A paste comes as the input's text.
+rule TheHiddenInputPassesOnTheKeysThatTypeNothing {
+    when: a_key_is_pressed_in_the_hidden_input(run, pressed)
+    requires: types_nothing(pressed) or is_select_all_copy_or_cut(pressed)
+
+    ensures: the_script_hears_the_key(run, pressed)
+}
+
+-- What a password manager fills in takes the place of all the field held. What
+-- is typed or pasted goes in at the cursor, as in any field. The input is
+-- emptied after each, so the page keeps no copy.
+rule APasswordManagersTextReplacesTheFields {
+    when: a_password_manager_fills_the_hidden_input(run, text)
+
+    ensures: the_focused_field_holds(run, text)
+    ensures: the_hidden_input_is_empty(run)
+}
+
 -- A phone's keyboard shrinks the page's visual viewport and not its layout,
 -- so the page's size does not change and nothing reflows. When the keyboard
 -- would cover the gob it was raised for, the picture is moved up just far

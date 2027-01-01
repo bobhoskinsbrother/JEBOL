@@ -27,7 +27,7 @@
     worker.postMessage(fields);
   }
 
-  const asks = new JebolAsks({ answer: postToWorker, tell: postToWorker, key: postToWorker });
+  const asks = new JebolAsks({ canvas: canvas, answer: postToWorker, tell: postToWorker, key: postToWorker });
   const navigation = new JebolNavigation({ tell: postToWorker, tellAsThePageGoes: postToWorker });
 
   function hearWorker(message) {
@@ -40,7 +40,7 @@
     } else if (said.type === 'ask') {
       asks.take(said);
     } else if (said.type === 'typing') {
-      asks.holdTyping(said.held, said.heading);
+      asks.holdTyping(said);
     } else if (said.type === 'cursor') {
       screen.useCursor(said);
     } else if (said.type === 'function-keys') {

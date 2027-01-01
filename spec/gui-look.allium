@@ -398,9 +398,9 @@ rule AWindowHasRoomForTheLeastSizeOfItsFaces {
 -- The controls R3's GUI lacks
 ------------------------------------------------------------
 
--- Seven styles of JEBOL's own, in modules/jebol-controls.reb, which are in
+-- Eight styles of JEBOL's own, in modules/jebol-controls.reb, which are in
 -- every look: tab-bar, drop-down, switch, outline-button, compact-list,
--- code-list and status-text. R3's GUI has none of them. A face of one is
+-- code-list, status-text and password-field. R3's GUI has none of them. A face of one is
 -- given its value by set-face and gives it to get-face as every other face
 -- does, and does its actions when the user changes it and not when a script
 -- does.
@@ -494,6 +494,124 @@ rule AMenuIsLeft {
     requires: chooser.is_open
 
     ensures: chooser.is_open = false
+}
+
+-- password-field is a field whose text is hidden until the app shows it, with
+-- set-face/field and 'hidden. Its value is always the text typed.
+--
+-- Hidden text never reaches the gob. The gob holds a dot for each character,
+-- so no screen, picture of a window or list of what is painted has the text,
+-- or where its words begin and end.
+entity PasswordField {
+    typed: String
+    hidden: Boolean
+    cursor: Integer
+    selected: String?
+}
+
+invariant HiddenTextIsDotsInItsGob {
+    for field in PasswordField:
+        text_in_its_gob(field) =
+            if field.hidden: dots(count(field.typed)) else: field.typed
+}
+
+rule APasswordFieldBeginsHidden {
+    when: a_password_field_is_made(typed)
+
+    ensures: PasswordField.created(typed: typed, hidden: true, cursor: 0, selected: null)
+}
+
+-- Only the gob changes: the text, the cursor, the selection and the focus stay.
+rule AScriptShowsOrHidesAPassword {
+    when: script_sets_hidden(field, hidden)
+
+    ensures: field.hidden = hidden
+    ensures: field_is_drawn_again(field)
+}
+
+-- Neither copy nor cut takes hidden text, from a key or from the menu of a long
+-- press, which does not offer them. The clipboard and the text stay as they
+-- were. Paste and select-all work as in any field.
+rule HiddenTextIsNotCopiedOrCut {
+    when: copy_or_cut_asked(field)
+    requires: field.hidden
+
+    ensures: the_text_is_unchanged(field)
+    ensures: the_clipboard_is_unchanged()
+}
+
+-- Control and X is the menu's cut: the selection goes to the clipboard and out
+-- of the text. R3's 2010 GUI deleted it, and with nothing selected deleted a
+-- character.
+rule ControlXCutsTheSelection {
+    when: cut_asked(field)
+    requires: not field.hidden
+    requires: field.selected != null
+
+    ensures: the_clipboard_holds(field.selected)
+    ensures: field.selected = null
+}
+
+-- A face that is on or off holds true or false, never none, and its action is
+-- given the same. R3's 2010 GUI gave none for false.
+rule AFaceThatIsOffHoldsFalse {
+    when: script_reads_a_face(face)
+    requires: is_on_or_off(face)
+
+    ensures: the_value_read_is(if is_on(face): true else: false)
+}
+
+rule AScriptReadsWhetherTextIsHidden {
+    when: script_reads_hidden(field)
+
+    ensures: the_value_read_is(field.hidden)
+}
+
+-- A text, a title or a label given a colour is drawn in it, and in the look's
+-- colour without one. R3's 2010 GUI took the colour and did nothing with it.
+rule ATextIsDrawnInTheColourItIsGiven {
+    when: a_text_is_made(text, colour)
+
+    ensures: drawn_in(text, if colour != null: colour else: the_looks_colour_for(text))
+}
+
+-- A face that shows one line is high enough for the letters that hang below it.
+rule ALineOfTextIsShownWhole {
+    when: a_face_with_one_line_is_made(face)
+
+    ensures: height(face) >= height_of_a_line_of_its_font(face)
+}
+
+-- Tab and Enter in a field go to the next face that takes the keys, in the order
+-- the layout is written: into a group or a panel, and out of one to what follows
+-- it. R3's 2010 GUI looked only among the faces of the same panel, and skipped
+-- every field in a group. Tab with Shift goes to the one before, where R3's went
+-- forward too. After the last one, or before the first, nothing has the keys.
+rule TabGoesToTheNextFaceInTheWindow {
+    when: tab_or_enter_pressed(window, face, pressed)
+    requires: not takes_more_than_a_line(face)
+    requires: not (is_tab(pressed) and shift_is_held(pressed))
+
+    ensures: has_the_keys(window,
+        the_next_that_takes_keys_as_the_layout_is_written(window, face))
+}
+
+rule ShiftAndTabGoBack {
+    when: tab_or_enter_pressed(window, face, pressed)
+    requires: not takes_more_than_a_line(face)
+    requires: is_tab(pressed) and shift_is_held(pressed)
+
+    ensures: has_the_keys(window,
+        the_one_before_that_takes_keys_as_the_layout_is_written(window, face))
+}
+
+-- A double click, and the keys that go by a word, would say where the words
+-- are, so all hidden text counts as one word.
+rule HiddenTextIsOneWord {
+    when: a_word_is_selected_or_passed(field)
+    requires: field.hidden
+
+    ensures: the_word_spans(field, 0, count(field.typed))
 }
 
 -- switch is a check drawn as Material's switch: on or off at once, where a

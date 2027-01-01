@@ -452,10 +452,7 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
                     .isEqualTo(TRUE);
         }
 
-        @Test
-        @DisplayName("control and C copy a field's selection to the clipboard, ENLINE given the text, which 3.22 takes where it refuses a binary")
-        void controlCCopiesTheSelection() {
-            RememberedClipboard clipboard = new RememberedClipboard("");
+        private Interpreter withAFieldToCopyFrom(RememberedClipboard clipboard) {
             Interpreter interpreter = Interpreter.createOn(
                     AnInterpreter.standardPorts().withScreen(screen).withClipboard(clipboard),
                     OutputPort.discard(),
@@ -467,14 +464,51 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
             answerTo(interpreter, """
                     window: view/no-wait [entry: field "copy me"]
                     entry: face-named window 'entry
-                    focus entry
-                    select-all entry""");
-            GobValue window = Lists.first(screen.listWhatOpened());
+                    focus entry""");
+            return interpreter;
+        }
 
-            screen.actAsTheOperator(ScreenEventType.KEY, window, new ScreenEventDetail.Typed('\u0003'));
+        private void type(Interpreter interpreter, int codepoint) {
+            screen.actAsTheOperator(ScreenEventType.KEY, Lists.first(screen.listWhatOpened()),
+                    new ScreenEventDetail.Typed(codepoint));
             assertThat(waitForEvents(interpreter)).isEqualTo("fine");
+        }
+
+        @Test
+        @DisplayName("control and C copy a field's selection to the clipboard, ENLINE given the text, which 3.22 takes where it refuses a binary")
+        void controlCCopiesTheSelection() {
+            RememberedClipboard clipboard = new RememberedClipboard("");
+            Interpreter interpreter = withAFieldToCopyFrom(clipboard);
+            answerTo(interpreter, "select-all entry");
+
+            type(interpreter, '\u0003');
 
             assertThat(clipboard.held()).isEqualTo("copy me");
+        }
+
+        @Test
+        @DisplayName("control and X move a field's selection to the clipboard, where the 2010 GUI deleted it")
+        void controlXCutsTheSelection() {
+            RememberedClipboard clipboard = new RememberedClipboard("");
+            Interpreter interpreter = withAFieldToCopyFrom(clipboard);
+            answerTo(interpreter, "select-all entry");
+
+            type(interpreter, '\u0018');
+
+            assertThat(clipboard.held()).isEqualTo("copy me");
+            assertThat(answerTo(interpreter, "empty? get-face entry")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("control and X with nothing selected change neither the field nor the clipboard")
+        void controlXWithNoSelectionDoesNothing() {
+            RememberedClipboard clipboard = new RememberedClipboard("kept");
+            Interpreter interpreter = withAFieldToCopyFrom(clipboard);
+
+            type(interpreter, '\u0018');
+
+            assertThat(clipboard.held()).isEqualTo("kept");
+            assertThat(answerTo(interpreter, "(get-face entry) == {copy me}")).isEqualTo(TRUE);
         }
 
         @Test

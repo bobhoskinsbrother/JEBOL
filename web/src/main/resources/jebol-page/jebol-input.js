@@ -108,11 +108,24 @@ class JebolInput {
     });
   }
 
+  static typesText(pressed) {
+    return !(pressed.key in JebolInput.namedKeys) && !(pressed.key in JebolInput.controlCharacters)
+        && !JebolInput.editingKeys.has(JebolInput.typedCodePoint(pressed));
+  }
+
   static typedCodePoint(pressed) {
+    const letters = pressed.ctrlKey ? /^[a-z]$/i : pressed.metaKey ? /^[acvx]$/i : null;
+    if (letters && !pressed.altKey && letters.test(pressed.key)) {
+      return pressed.key.toUpperCase().codePointAt(0) - JebolInput.beforeControlA;
+    }
     if (pressed.key in JebolInput.controlCharacters) {
       return JebolInput.controlCharacters[pressed.key];
     }
     return [...pressed.key].length === 1 ? pressed.key.codePointAt(0) : null;
+  }
+
+  static keysHeld(pressed) {
+    return { control: pressed.ctrlKey ? 1 : 0, shift: pressed.shiftKey ? 1 : 0 };
   }
 
   reportKey(pressed, typing, naming) {
@@ -127,12 +140,12 @@ class JebolInput {
           return;
         }
       }
-      this.report({ type: naming, named: named });
+      this.report({ type: naming, named: named, ...JebolInput.keysHeld(pressed) });
       return;
     }
     const typed = JebolInput.typedCodePoint(pressed);
     if (typed !== null) {
-      this.report({ type: typing, code: typed });
+      this.report({ type: typing, code: typed, ...JebolInput.keysHeld(pressed) });
     }
   }
 
@@ -144,12 +157,14 @@ class JebolInput {
 JebolInput.namedKeys = {
   PageUp: 'page-up', PageDown: 'page-down', End: 'end', Home: 'home',
   ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down',
-  Insert: 'insert',
+  Insert: 'insert', Delete: 'delete',
   F1: 'f1', F2: 'f2', F3: 'f3', F4: 'f4', F5: 'f5', F6: 'f6',
   F7: 'f7', F8: 'f8', F9: 'f9', F10: 'f10', F11: 'f11', F12: 'f12',
   Shift: 'shift', Control: 'control', Alt: 'alt', Pause: 'pause', CapsLock: 'capital'
 };
-JebolInput.controlCharacters = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, Delete: 127 };
+JebolInput.controlCharacters = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27 };
+JebolInput.beforeControlA = 64;
+JebolInput.editingKeys = new Set([1, 3, 24]);
 JebolInput.pixelsPerNotch = 100;
 JebolInput.linesPerNotch = 3;
 JebolInput.lineScroll = 30;

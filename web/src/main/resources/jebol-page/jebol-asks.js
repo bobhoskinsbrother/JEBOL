@@ -1,5 +1,6 @@
 const MOST_ASKS_OF_A_SAVE_PICKER = 10;
 const CAMERA_FIRST_FRAME_WAIT = 10000;
+const SELECT_ALL = 1;
 
 class JebolAsks {
 
@@ -33,16 +34,55 @@ class JebolAsks {
     return this.typingHeld;
   }
 
-  holdTyping(held, heading) {
-    this.typingHeld = held;
+  holdTyping(said) {
     const typing = this.typingInput();
-    typing.setAttribute('aria-label', heading || 'Type into the form on the screen');
-    if (held) {
+    if (said.moved) {
+      this.placePasswordInput(typing, said.password);
+      return;
+    }
+    this.typingHeld = said.held;
+    typing.setAttribute('aria-label', said.heading || 'Type into the form on the screen');
+    if (said.password) {
+      this.layPasswordInput(typing, said.password);
+    } else {
+      JebolAsks.hideInput(typing);
+    }
+    if (said.held) {
       typing.value = '';
       typing.focus({ preventScroll: true });
     } else {
       typing.blur();
     }
+  }
+
+  layPasswordInput(typing, field) {
+    typing.setAttribute('autocomplete', field.holdsText ? 'new-password' : 'current-password');
+    typing.setAttribute('type', 'password');
+    typing.style.cssText = 'position:fixed;box-sizing:border-box;margin:0;border:0;padding:0;outline:0;'
+        + 'font-size:16px;color:transparent;background:transparent;caret-color:transparent;pointer-events:none';
+    this.placePasswordInput(typing, field);
+  }
+
+  placePasswordInput(typing, field) {
+    const canvas = this.page.canvas.getBoundingClientRect();
+    Object.assign(typing.style, {
+      left: canvas.left + field.left + 'px',
+      top: canvas.top + field.top + 'px',
+      width: field.wide + 'px',
+      height: field.high + 'px'
+    });
+  }
+
+  static hideInput(typing) {
+    typing.setAttribute('type', 'text');
+    typing.setAttribute('autocomplete', 'off');
+    typing.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;'
+        + 'font-size:16px;z-index:-1';
+  }
+
+  static isFilledByPasswordManager(typing, changed) {
+    return typing.type === 'password'
+        && (!changed.inputType || changed.inputType === 'insertReplacementText');
   }
 
   give(ask, fields) {
@@ -807,27 +847,27 @@ class JebolAsks {
     }
     const typing = document.createElement('input');
     typing.id = 'jebol-typing';
-    typing.type = 'text';
-    typing.setAttribute('autocomplete', 'off');
+    JebolAsks.hideInput(typing);
     typing.setAttribute('autocapitalize', 'off');
     typing.setAttribute('spellcheck', 'false');
     typing.setAttribute('aria-label', 'Type into the form on the screen');
-    typing.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;'
-        + 'font-size:16px;z-index:-1';
-    const controlCharacters = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, Delete: 127 };
     typing.addEventListener('keydown', pressed => {
-      pressed.stopPropagation();
-      if (pressed.isComposing) {
-        return;
-      }
-      if (pressed.key in controlCharacters) {
+      if (pressed.isComposing || JebolInput.typesText(pressed)) {
+        pressed.stopPropagation();
+      } else if (!(pressed.key in JebolInput.namedKeys)) {
         pressed.preventDefault();
-        this.page.key({ type: 'key', code: controlCharacters[pressed.key] });
       }
     });
-    typing.addEventListener('keyup', pressed => pressed.stopPropagation());
+    typing.addEventListener('keyup', pressed => {
+      if (pressed.isComposing || JebolInput.typesText(pressed)) {
+        pressed.stopPropagation();
+      }
+    });
     typing.addEventListener('input', changed => {
       if (!changed.isComposing) {
+        if (typing.value && JebolAsks.isFilledByPasswordManager(typing, changed)) {
+          this.page.key({ type: 'key', code: SELECT_ALL });
+        }
         this.sendTyped(typing);
       }
     });

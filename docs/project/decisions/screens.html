@@ -1172,6 +1172,23 @@ is.</li>
 did nothing. Rebol's own suite does not test SHOW. The R3 GUI still shows its queue a
 gob at a time, so it runs on both.</p>
 
+<h2 id="decision-114">114. Hidden text never reaches the gob</h2>
+
+<p>The <code>password-field</code> is a <code>field</code> whose gob holds dots. The text typed
+is only in the face.</p>
+
+<ul>
+<li><strong>The GUI hides it, not each screen.</strong> A screen is never given the text,
+so it is in no picture of the window, no list of what is painted and no page.</li>
+<li><strong><code>password-field</code>, not <code>password</code>.</strong> A style's name can no longer
+be an app's own word, and apps have a word <code>password</code>.</li>
+<li><strong>On a page it is typed into a password input laid over it,</strong> see-through,
+so that a browser's password manager finds it. What the manager fills in replaces the
+field's text. A field that already holds text is marked <code>new-password</code>, as
+Firefox would otherwise fill it again each time it was hidden.</li>
+<li><strong><code>show-password-keyboard</code> is JEBOL's own command,</strong> beside R3's
+<code>show-soft-keyboard</code>, whose refinements stay R3's.</li>
+</ul>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

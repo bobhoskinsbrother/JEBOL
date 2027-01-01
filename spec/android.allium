@@ -172,6 +172,15 @@ rule TheKeyboardGoingPutsThePictureBack {
     ensures: view.shifted_up_by = 0
 }
 
+-- For a field that hides its text the keyboard is asked for a password's layout,
+-- so that it neither suggests, corrects nor remembers what is typed.
+rule AHiddenFieldAsksForAPasswordKeyboard {
+    when: script_asks_for_the_soft_keyboard(view, attached)
+    requires: hides_its_text(attached)
+
+    ensures: the_keyboard_is_a_passwords(view)
+}
+
 -- Text the keyboard commits is one key event per code point, in order. A
 -- keyboard commits a word at a time, and a script reads keys one at a time.
 rule CommittedTextIsOneKeyPerCodePoint {

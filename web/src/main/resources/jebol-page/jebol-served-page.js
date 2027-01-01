@@ -14,7 +14,7 @@
     navigator.sendBeacon('event', JSON.stringify(fields));
   }
 
-  const asks = new JebolAsks({ answer: dispatch, tell: dispatch, key: dispatch });
+  const asks = new JebolAsks({ canvas: canvas, answer: dispatch, tell: dispatch, key: dispatch });
   const navigation = new JebolNavigation({ tell: dispatch, tellAsThePageGoes: sendAsThePageGoes });
   navigation.arrive();
 
@@ -26,8 +26,7 @@
     pictures.addEventListener('open', () => input.reportViewportSize());
     pictures.addEventListener('ask', message => asks.take(JSON.parse(message.data)));
     pictures.addEventListener('typing', message => {
-      const said = JSON.parse(message.data);
-      asks.holdTyping(said.held, said.heading);
+      asks.holdTyping(JSON.parse(message.data));
     });
     pictures.addEventListener('cursor', message => screen.useCursor(JSON.parse(message.data)));
     pictures.addEventListener('function-keys', message => input.captureFunctionKeys(JSON.parse(message.data).keys));

@@ -3,6 +3,7 @@ package dev.jebol.adapter.web;
 import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.Fired;
 import dev.jebol.domain.host.Firing;
+import dev.jebol.domain.host.HeldKeys;
 import dev.jebol.domain.host.Navigation;
 import dev.jebol.domain.host.PointerButton;
 import dev.jebol.domain.host.PointerChange;
@@ -166,10 +167,10 @@ final class PageEvent {
             case DOWN, UP, MOVE, ALT_DOWN, ALT_UP, AUX_DOWN, AUX_UP -> Optional.empty();
             case KEY, KEY_UP -> eventFields.readWholeNumber("code")
                     .filter(this::isCharacter)
-                    .map(ScreenEventDetail.Typed::new);
+                    .map(codepoint -> new ScreenEventDetail.Typed(codepoint, keysHeld()));
             case CONTROL, CONTROL_UP -> eventFields.text("named")
                     .filter(named -> EventCatalogue.findKeyIndexOf(named).isPresent())
-                    .map(ScreenEventDetail.NamedKey::new);
+                    .map(named -> new ScreenEventDetail.NamedKey(named, keysHeld()));
             case CLOSE, RESIZE, OFFSET -> Optional.of(new ScreenEventDetail.NothingMore());
             case SCROLL_LINE, SCROLL_PAGE -> wheelTurn();
             case BACK, FORWARD, MINIMIZE, MAXIMIZE, RESTORE -> Optional.empty();
@@ -230,6 +231,10 @@ final class PageEvent {
         return Optional.of(new PointerReport(change.get(), pointer.get(), at.get(), across.get(), down.get(), button,
                 eventFields.text("pointer").filter("touch"::equals).isPresent(),
                 isHeld("control"), isHeld("shift")));
+    }
+
+    private HeldKeys keysHeld() {
+        return new HeldKeys(isHeld("control"), isHeld("shift"));
     }
 
     private boolean isHeld(String key) {

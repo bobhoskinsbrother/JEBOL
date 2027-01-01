@@ -3,6 +3,7 @@ package dev.jebol.application;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.ImagePort;
 import dev.jebol.domain.host.NavigationPort;
+import dev.jebol.domain.host.PasswordInput;
 import dev.jebol.domain.host.PressRule;
 import dev.jebol.domain.host.PointerChange;
 import dev.jebol.domain.host.PointerFlag;
@@ -69,6 +70,7 @@ public final class OneSurfaceScreen extends GobScreen {
     private Optional<String> titleShown = Optional.empty();
     private OptionalLong pageLeftAt = OptionalLong.empty();
     private Optional<GobValue> keptAboveTheKeyboard = Optional.empty();
+    private Optional<PasswordInput> typedPassword = Optional.empty();
     private int keyboardHigh;
     private final Map<GobStorage, WindowZoom> zooms = new IdentityHashMap<>();
     private Optional<int[]> zoomedFrom = Optional.empty();
@@ -192,6 +194,7 @@ public final class OneSurfaceScreen extends GobScreen {
         }
         isPictureRequired = false;
         viewer.paint(paintPage());
+        moveTypedPassword();
         showTitleIfChanged();
     }
 
@@ -483,18 +486,47 @@ public final class OneSurfaceScreen extends GobScreen {
         GobValue attached = keptAboveTheKeyboard.get();
         GobValue window = windowHolding(attached);
         int[] within = whereShown(window).mapBack(at[0], at[1]);
+        PairValue corner = cornerWithin(window, attached);
+        PairValue size = attached.storage().size();
+        return within[0] >= corner.x() && within[0] < corner.x() + size.x()
+                && within[1] >= corner.y() && within[1] < corner.y() + size.y();
+    }
+
+    private static PairValue cornerWithin(GobValue window, GobValue attached) {
         double left = 0;
         double top = 0;
         for (GobStorage step = attached.storage(); step != null && step != window.storage(); step = step.parent()) {
             left += step.offset().x();
             top += step.offset().y();
         }
+        return PairValue.of(left, top);
+    }
+
+    private void moveTypedPassword() {
+        if (typedPassword.isEmpty() || keptAboveTheKeyboard.isEmpty()) {
+            return;
+        }
+        PasswordInput known = typedPassword.get();
+        PasswordInput placed = placePasswordInput(keptAboveTheKeyboard.get(), known.holdsText());
+        if (!placed.equals(known)) {
+            typedPassword = Optional.of(placed);
+            viewer.movePassword(placed);
+        }
+    }
+
+    private PasswordInput placePasswordInput(GobValue attached, boolean holdsText) {
+        GobValue window = windowHolding(attached);
+        ShownWindow shown = whereShown(window);
+        PairValue corner = cornerWithin(window, attached);
         PairValue size = attached.storage().size();
-        return within[0] >= left && within[0] < left + size.x() && within[1] >= top && within[1] < top + size.y();
+        int[] from = shown.mapForward(corner.x(), corner.y());
+        int[] to = shown.mapForward(corner.x() + size.x(), corner.y() + size.y());
+        return new PasswordInput(from[0], from[1], to[0] - from[0], to[1] - from[1], holdsText);
     }
 
     private void lowerKeyboard() {
         keptAboveTheKeyboard = Optional.empty();
+        typedPassword = Optional.empty();
         isPictureRequired = true;
         viewer.releaseTyping();
     }
@@ -603,8 +635,18 @@ public final class OneSurfaceScreen extends GobScreen {
     @Override
     public void showSoftKeyboard(Optional<GobValue> attached) {
         keptAboveTheKeyboard = attached;
+        typedPassword = Optional.empty();
         isPictureRequired = true;
         viewer.takeTyping("");
+    }
+
+    @Override
+    public void showPasswordKeyboard(GobValue attached, boolean holdsText) {
+        keptAboveTheKeyboard = Optional.of(attached);
+        isPictureRequired = true;
+        PasswordInput placed = placePasswordInput(attached, holdsText);
+        typedPassword = Optional.of(placed);
+        viewer.takePassword(placed);
     }
 
     @Override
@@ -629,6 +671,11 @@ public final class OneSurfaceScreen extends GobScreen {
         default void takePostedLines() {
         }
         default void takeTyping(String heading) {
+        }
+        default void takePassword(PasswordInput input) {
+            takeTyping("");
+        }
+        default void movePassword(PasswordInput input) {
         }
         default void releaseTyping() {
         }

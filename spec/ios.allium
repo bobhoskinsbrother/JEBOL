@@ -246,3 +246,12 @@ rule OnlyTheUITestsBootTheirTemporarySimulator {
     ensures: ui_tests_boot_their_own_device_only_when_they_need_the_ios_ui(suite)
     ensures: each_suites_temporary_device_is_deleted_when_the_suite_ends(suite)
 }
+
+-- A field that hides its text has iOS's secure keyboard, which neither suggests nor
+-- remembers what is typed. Showing the text brings back the plain one.
+rule AHiddenFieldHasTheSecureKeyboard {
+    when: script_asks_for_the_soft_keyboard(run, attached)
+    requires: the_screen_is_an_ios_apps(run)
+
+    ensures: the_keyboard_is_secure(run) = hides_its_text(attached)
+}

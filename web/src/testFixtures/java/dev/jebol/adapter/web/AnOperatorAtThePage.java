@@ -18,6 +18,8 @@ import org.openqa.selenium.bidi.module.Browser;
 import org.openqa.selenium.bidi.module.BrowsingContextInspector;
 import org.openqa.selenium.bidi.module.Script;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.firefox.FirefoxCommandContext;
+import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.logging.LogEntry;
 import org.openqa.selenium.logging.LogType;
@@ -93,6 +95,20 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                 + '; it fetched ' + performance.getEntriesByType('resource')
                     .map(each => each.name.split('/').pop() + ' ' + each.responseStatus).join(', ');""";
 
+    private static final String SAVE_LOGIN = """
+            const [origin, password, done] = arguments;
+            const login = Cc['@mozilla.org/login-manager/loginInfo;1'].createInstance(Ci.nsILoginInfo);
+            login.init(origin, origin, null, 'somebody', password, '', '');
+            Services.logins.initializationPromise
+                .then(() => Services.logins.addLoginAsync(login))
+                .then(() => done(''), refused => done(String(refused)));""";
+
+    private static final String FORGET_LOGINS = """
+            const done = arguments[0];
+            Services.logins.removeAllLoginsAsync()
+                .then(() => done(''), refused => done(String(refused)));""";
+
+    private Optional<String> savedPassword = Optional.empty();
     private boolean everyPopupBlocked;
     private boolean leavingWatched;
     private PageBrowsers.AStartedBrowser started;
@@ -157,6 +173,11 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         return this;
     }
 
+    public AnOperatorAtThePage whoseFirefoxSavedThePassword(String password) {
+        savedPassword = Optional.of(password);
+        return this;
+    }
+
     public AnOperatorAtThePage opensThePage() {
         return opensThePageAt("");
     }
@@ -190,7 +211,21 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         }
     }
 
+    private void askFirefoxItself(String script, Object... given) {
+        FirefoxDriver firefox = (FirefoxDriver) browser;
+        firefox.setContext(FirefoxCommandContext.CHROME);
+        try {
+            Object refused = firefox.executeAsyncScript(script, given);
+            if (!"".equals(refused)) {
+                throw new IllegalStateException("Firefox's password manager said " + refused);
+            }
+        } finally {
+            firefox.setContext(FirefoxCommandContext.CONTENT);
+        }
+    }
+
     private void openFirefoxTabAt(String hash) {
+        savedPassword.ifPresent(password -> askFirefoxItself(SAVE_LOGIN, origin, password));
         BrowsingContext tab = new BrowsingContext(browser,
                 new CreateContextParameters(WindowType.TAB).userContext(userContext));
         browser.switchTo().window(tab.getId());
@@ -535,6 +570,11 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                 && heading.equals(browser.findElement(By.id("jebol-typing")).getDomAttribute("aria-label")));
     }
 
+    public void waitUntilTypingIs(String type) {
+        waitUntil("the hidden input was of type " + type,
+                () -> type.equals(readTheAttributeOf("jebol-typing", "type")));
+    }
+
     public void waitForThePromptSaying(String fragment) {
         waitUntil("the prompt asked " + fragment, () -> !browser.findElements(By.id("jebol-ask")).isEmpty()
                 && browser.findElement(By.id("jebol-ask")).isDisplayed()
@@ -620,6 +660,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
             return;
         }
         try {
+            savedPassword.ifPresent(password -> askFirefoxItself(FORGET_LOGINS));
             watchingForLeavePrompts.ifPresent(BrowsingContextInspector::close);
             serviceWorkersConsole.ifPresent(ChromesDevToolsSocket::close);
             consoleRecorder.ifPresent(new Script(browser)::removePreloadScript);

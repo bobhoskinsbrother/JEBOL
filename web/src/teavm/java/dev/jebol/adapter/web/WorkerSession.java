@@ -13,6 +13,7 @@ import dev.jebol.application.OneSurfaceScreen;
 import dev.jebol.application.ScriptOutcome;
 import dev.jebol.application.ThreadPause;
 import dev.jebol.application.WebExtensionProvider;
+import dev.jebol.domain.host.PasswordInput;
 import dev.jebol.domain.host.DeclaredApp;
 import dev.jebol.domain.host.Fired;
 import dev.jebol.domain.host.Firing;
@@ -179,12 +180,22 @@ final class WorkerSession implements PageViewer {
 
     @Override
     public void takeTyping(String heading) {
-        postToPage(new TypingMessage(true, heading).write());
+        postToPage(TypingMessage.takeTyping(heading).write());
+    }
+
+    @Override
+    public void takePassword(PasswordInput input) {
+        postToPage(TypingMessage.takePassword(input).write());
+    }
+
+    @Override
+    public void movePassword(PasswordInput input) {
+        postToPage(TypingMessage.movePassword(input).write());
     }
 
     @Override
     public void releaseTyping() {
-        postToPage(new TypingMessage(false, "").write());
+        postToPage(TypingMessage.releaseTyping().write());
     }
 
     @Override

@@ -7,6 +7,7 @@ import dev.jebol.adapter.host.DrawingJson;
 import dev.jebol.adapter.host.Java2DSurface;
 import dev.jebol.application.OneSurfaceScreen;
 import dev.jebol.application.DefaultFont;
+import dev.jebol.domain.host.PasswordInput;
 import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.HistoryEntry;
@@ -171,12 +172,22 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     @Override
     public void takeTyping(String heading) {
-        dispatchToRegisteredBrowsers("typing", new TypingMessage(true, heading).write());
+        dispatchToRegisteredBrowsers("typing", TypingMessage.takeTyping(heading).write());
+    }
+
+    @Override
+    public void takePassword(PasswordInput input) {
+        dispatchToRegisteredBrowsers("typing", TypingMessage.takePassword(input).write());
+    }
+
+    @Override
+    public void movePassword(PasswordInput input) {
+        dispatchToRegisteredBrowsers("typing", TypingMessage.movePassword(input).write());
     }
 
     @Override
     public void releaseTyping() {
-        dispatchToRegisteredBrowsers("typing", new TypingMessage(false, "").write());
+        dispatchToRegisteredBrowsers("typing", TypingMessage.releaseTyping().write());
     }
 
     @Override

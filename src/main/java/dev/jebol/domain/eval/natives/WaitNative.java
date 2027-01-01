@@ -4,6 +4,7 @@ import dev.jebol.domain.eval.Comparison;
 import dev.jebol.domain.eval.Evaluator;
 import dev.jebol.domain.eval.RefinedCallable;
 import dev.jebol.domain.eval.EventPath;
+import dev.jebol.domain.host.HeldKeys;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.Fired;
 import dev.jebol.domain.host.Place;
@@ -334,8 +335,15 @@ public class WaitNative extends PortWakingNative {
             case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) -> raisePointerFlags(made, flags);
             case ScreenEventDetail.Gestured(int across, int down, double amount, Set<PointerFlag> flags) ->
                     raisePointerFlags(made, flags).withCarried(DecimalValue.of(amount));
+            case ScreenEventDetail.Typed(int codepoint, HeldKeys held) -> raiseHeldFlags(made, held);
+            case ScreenEventDetail.NamedKey(String name, HeldKeys held) -> raiseHeldFlags(made, held);
             default -> made;
         };
+    }
+
+    private static EventValue raiseHeldFlags(EventValue made, HeldKeys held) {
+        EventValue raised = held.control() ? made.withFlag(EventValue.Flag.CONTROL) : made;
+        return held.shift() ? raised.withFlag(EventValue.Flag.SHIFT) : raised;
     }
 
     private static EventValue raisePointerFlags(EventValue made, Set<PointerFlag> flags) {
@@ -357,9 +365,9 @@ public class WaitNative extends PortWakingNative {
                     List.of(SetWordValue.of("offset"), PairValue.of(across, down));
             case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) ->
                     List.of(SetWordValue.of("offset"), PairValue.of(across, down));
-            case ScreenEventDetail.Typed(int codepoint) ->
+            case ScreenEventDetail.Typed(int codepoint, HeldKeys held) ->
                     List.of(SetWordValue.of("key"), CharacterValue.of(codepoint));
-            case ScreenEventDetail.NamedKey(String name) -> EventCatalogue.findKeyIndexOf(name)
+            case ScreenEventDetail.NamedKey(String name, HeldKeys held) -> EventCatalogue.findKeyIndexOf(name)
                     .<List<Value>>map(position -> List.of(
                             SetWordValue.of("code"), IntegerValue.of(position + 1)))
                     .orElse(List.of());

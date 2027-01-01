@@ -43,7 +43,7 @@ class ARequesterOpensAndGivesItsAnswerTest {
     }
 
     @Test
-    @DisplayName("REQUEST opens over the app's window, waits, and gives true for Yes and none for No")
+    @DisplayName("REQUEST opens over the app's window, waits, and gives true for Yes and false for No")
     void request() {
         answer(ANSWERING);
 
@@ -53,7 +53,7 @@ class ARequesterOpensAndGivesItsAnswerTest {
                 yes-chosen: request/ask "Sure?" "Delete <b>every</b> note?"
                 answer-with false
                 reduce [yes-chosen request/ask "Sure?" "Delete it?" seen length? system/view/screen-gob]"""))
-                .isEqualTo("[#(true) _ 2 1]");
+                .isEqualTo("[#(true) #(false) 2 1]");
     }
 
     @Test

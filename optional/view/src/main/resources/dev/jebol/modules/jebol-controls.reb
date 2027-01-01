@@ -2,7 +2,8 @@ REBOL [
 	Title: "The controls JEBOL adds to the R3 GUI"
 	Purpose: {
 		Tabs, a drop-down and its menu, a switch, an outlined button, a compact
-		list, a list of coloured source and a text with a status dot. LOAD-GUI
+		list, a list of coloured source, a text with a status dot and a field
+		that hides what is typed. LOAD-GUI
 		does this file after r3-gui.reb and before jebol-material.reb, which
 		gives them their Material form.
 	}
@@ -742,6 +743,11 @@ stylize [
 				arg
 			]
 		]
+	]
+
+	password-field: field [
+		about: "Single line text input that shows dots, until 'hidden is set to false."
+		faced: [hidden: true]
 	]
 
 	status-text: text [

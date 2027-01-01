@@ -2,6 +2,7 @@ package dev.jebol.android.functional;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.text.InputType;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.inputmethod.EditorInfo;
@@ -174,6 +175,44 @@ class AndroidScreenTest {
 
         assertThat(answer("wait [system/ports/event 0.3] heard")).isEqualTo("""
                 [#"h" #"é" #"^H" #"^M"]""");
+    }
+
+    @Test
+    @DisplayName("a field that hides its text asks for a password's keyboard, and a plain one for a keyboard with no suggestions")
+    void aHiddenFieldAsksForAPasswordKeyboard() {
+        openSession();
+        made.get().measureViewport(1600, 1200);
+        answer("""
+                w: view/no-wait [pass: password-field other: field]
+                walk: func [gob] [
+                    foreach sub any [gob/pane []] [
+                        if object? sub/data [
+                            switch select sub/data 'name [pass [pass: sub/data] other [other: sub/data]]
+                        ]
+                        walk sub
+                    ]
+                ]
+                walk w
+                """);
+
+        answer("focus pass");
+        assertThat(readKeyboardAskedFor()).isEqualTo(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+
+        answer("set-face/field pass false 'hidden");
+        assertThat(readKeyboardAskedFor())
+                .isEqualTo(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+
+        answer("set-face/field pass true 'hidden  focus other");
+        assertThat(readKeyboardAskedFor())
+                .isEqualTo(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    }
+
+    private int readKeyboardAskedFor() {
+        EditorInfo asked = new EditorInfo();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(
+                () -> made.get().onCreateInputConnection(asked));
+        return asked.inputType;
     }
 
     @Test

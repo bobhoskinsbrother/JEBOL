@@ -5,6 +5,7 @@ import dev.jebol.application.DefaultFont;
 import dev.jebol.application.OneSurfaceScreen;
 import dev.jebol.domain.host.FilePort;
 import dev.jebol.domain.host.ImagePort;
+import dev.jebol.domain.host.PasswordInput;
 import dev.jebol.domain.render.DrawingCommand;
 import dev.jebol.domain.render.TextMeasurement;
 
@@ -14,6 +15,7 @@ import java.util.Optional;
 final class BridgeViewer implements OneSurfaceScreen.Viewer {
 
     private static final int TYPING_TAKEN = 1;
+    private static final int PASSWORD_TAKEN = 2;
     private static final int TYPING_RELEASED = 0;
     private static final int CHANNELS = 4;
     private static final long LARGEST_OFFSCREEN_OCTETS = 64L * 1024 * 1024;
@@ -71,6 +73,11 @@ final class BridgeViewer implements OneSurfaceScreen.Viewer {
     @Override
     public void takeTyping(String heading) {
         NativeBridge.typing(TYPING_TAKEN);
+    }
+
+    @Override
+    public void takePassword(PasswordInput input) {
+        NativeBridge.typing(PASSWORD_TAKEN);
     }
 
     @Override

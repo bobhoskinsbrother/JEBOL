@@ -732,8 +732,9 @@ int32_t jebol_bridge_place(const void *bytes, int32_t length) {
 }
 
 int32_t jebol_bridge_typing(int32_t wanted) {
-    return wanted ? publish_for_active_run(JEBOL_BRIDGE_TYPING, "take", 4)
-                  : publish_for_active_run(JEBOL_BRIDGE_TYPING, "release", 7);
+    static const char *const typing[] = {"release", "take", "password"};
+    if (wanted < 0 || wanted > 2) return 0;
+    return publish_for_active_run(JEBOL_BRIDGE_TYPING, typing[wanted], (int32_t) strlen(typing[wanted]));
 }
 
 int32_t jebol_bridge_copy_viewport(void *size) {

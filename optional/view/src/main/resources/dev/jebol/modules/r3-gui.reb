@@ -121,6 +121,8 @@ face:
 face-state:
 font:
 char-space:
+typed:
+keys:
 char-valid:
 none
 handler: none
@@ -339,13 +341,12 @@ face [object!]
 act [word!] "Actor identifier"
 data {Argument to the actor (use block for multiple args).}
 ] [
-all [
+if all [
 style: style-of face
 actors: style/actors
 debug-gui 'do-style [act face/style select face/facets 'name]
 actor: select actors act
-actor face :data
-]
+] [actor face :data]
 ]
 has-actor?: funct [
 "Return true if face's style has this actor."
@@ -491,12 +492,43 @@ guie/focal-face: none
 if face [
 do-style face 'on-focus true
 guie/focal-face: face
-if in face/facets 'text-edit [show-soft-keyboard/attach face/gob]
+if in face/facets 'text-edit [guie/typed/ask-for-keyboard face]
 ]
 ]
 unfocus: does [focus none]
-next-focus: funct [face] [
-focus find-face-actor face 'on-focus
+guie/keys: context [
+	first-in: func [
+		"The first of these faces that takes the keys, itself or in the faces it holds; the last with back?."
+		faces [block!] back? /local found
+	] [
+		foreach face either back? [reverse copy faces] [faces] [
+			if found: either has-actor? face 'on-focus [face] [
+				first-in any [select face 'faces []] back?
+			] [return found]
+		]
+		none
+	]
+	face-beside: func [
+		"The next face of the window that takes the keys, in the order the layout is written; the one before with back?."
+		face [object!] back? /local outer faces at found
+	] [
+		while [
+			all [face/gob/parent object? outer: face/gob/parent/data faces: select outer 'faces]
+		] [
+			if at: find faces face [
+				if found: first-in either back? [copy/part faces at] [next at] back? [return found]
+			]
+			face: outer
+		]
+		none
+	]
+]
+next-focus: funct [
+	"Gives the keys to the next face that takes them, or nobody after the last."
+	face
+	/back "To the one before"
+] [
+	focus guie/keys/face-beside face true? back
 ]
 tall-face?: funct [
 {Returns TRUE if the face is taller than it is wide.}
@@ -1608,7 +1640,7 @@ key: none
 shift?: none
 chars: [
 #"^H" [remove-text-face face -1]
-#"^X" [remove-text-face face 1]
+#"^X" [guie/typed/cut face]
 #"^C" [copy-text-face face]
 #"^V" [insert-text-face face load-clip-text]
 #"^-"
@@ -1616,7 +1648,7 @@ chars: [
 either get-facet face 'lines [
 insert-text-face face pick [#"^-" #"^/"] key = tab
 ] [
-next-focus face
+either all [key = tab shift?] [next-focus/back face] [next-focus face]
 do-face face
 ]
 ]
@@ -1692,6 +1724,7 @@ out: make block! 6
 foreach field [font para anti-alias] [
 if style/:field [repend out [field style/:field]]
 ]
+if given: get-facet face 'text-color [out/font: make out/font [color: given]]
 if val: select face/state 'scroll [
 cs: negate max 0x0 face/facets/content-size - face/facets/area-size
 repend out ['scroll as-pair val/x * cs/x val/y * cs/y]
@@ -1734,9 +1767,61 @@ gob/text: reduce [
 ]
 size-text gob
 ]
+guie/typed: context [
+dot: #"•"
+hides?: func [
+"True when a face shows its text as dots."
+face [object!]
+] [
+true? select face/facets 'hidden
+]
+put-in-gob: funct [
+"Puts a face's text in its gob, as dots when the face hides it."
+face [object!]
+] [
+text: back tail face/gob/pane/1/text
+either hides? face [
+change text append/dup copy "" dot length? face/facets/text-edit
+] [
+change text face/facets/text-edit
+]
+if all [hides? face face/state/cursor] [update-text-caret face]
+]
+place-in-gob: funct [
+"Where a place in a face's text is in its gob's text."
+face [object!]
+place [string! none!]
+] [
+if place [at last face/gob/pane/1/text index? place]
+]
+place-in-typed: funct [
+"Where a place in a face's gob's text is in the text typed."
+face [object!]
+place [string!]
+] [
+at face/facets/text-edit index? place
+]
+cut: funct [
+{Move the marked text of a field or area to the clipboard, unless it is hidden.}
+face
+] [
+if all [face/state/mark-head not hides? face] [remove-text-face/clip face none]
+]
+ask-for-keyboard: func [
+"Shows the keyboard for a face that takes typing, a password's when it hides its text."
+face [object!]
+] [
+either hides? face [
+show-password-keyboard face/gob not empty? face/facets/text-edit
+] [
+show-soft-keyboard/attach face/gob
+]
+]
+]
 resize-text-face: funct [
 face
 ] [
+guie/typed/put-in-gob face
 face/state/xpos: none
 all [
 tgob: first face/gob
@@ -1768,9 +1853,9 @@ txt: face/gob/pane/1/text
 car: select txt 'caret
 txt: back tail txt
 car/caret/1: car/start/1: car/end/1: txt
-car/caret/2: face/state/cursor
-car/start/2: face/state/mark-head
-car/end/2: face/state/mark-tail
+car/caret/2: guie/typed/place-in-gob face face/state/cursor
+car/start/2: guie/typed/place-in-gob face face/state/mark-head
+car/end/2: guie/typed/place-in-gob face face/state/mark-tail
 ]
 goto-caret: funct [
 "Set text caret to a specific position."
@@ -1783,7 +1868,8 @@ gob: first face/gob
 car: select gob/text 'caret
 txt: back tail gob/text
 car/caret/1: car/start/1: car/end/1: txt
-car/caret/2: face/state/cursor: at face/facets/text-edit pos
+face/state/cursor: at face/facets/text-edit pos
+car/caret/2: guie/typed/place-in-gob face face/state/cursor
 car/start/2: none
 car/end/2: none
 ]
@@ -1844,7 +1930,7 @@ right [face/gob/size/y]
 ]
 y: xy/y + (rowh / 2) + v
 caret: offset-to-caret tgob as-pair x y
-first caret
+guie/typed/place-in-typed face first caret
 ]
 --- "R3 GUI - Text: cursor movement"
 guie/char-space: charset { ^-
@@ -1862,6 +1948,9 @@ cursor: state/cursor
 sc: any [state/mark-head cursor]
 tc: none
 reset-x: true
+if guie/typed/hides? face [
+action: any [select [back-word head next-word tail full-word whole] action action]
+]
 cursor: switch action [
 left [skip cursor negate count]
 right [skip cursor count]
@@ -1932,6 +2021,11 @@ tc: find tc guie/char-valid
 ]
 any [tc tail cursor]
 ]
+whole [
+select?: true
+sc: head cursor
+tail cursor
+]
 full-word [
 select?: true
 tc: cursor
@@ -1993,9 +2087,10 @@ if clip [save-clip-text text]
 resize-text-face face
 ]
 copy-text-face: funct [
-{Copy text from a field or area at cursor/mark position.}
+{Copy text from a field or area at cursor/mark position, unless it is hidden.}
 face
 ] [
+if guie/typed/hides? face [exit]
 state: face/state
 either mhead: state/mark-head [
 save-clip-text copy/part mhead state/mark-tail
@@ -2019,6 +2114,7 @@ cursor
 event
 ] [
 if block? cursor [cursor: first cursor]
+cursor: guie/typed/place-in-typed face cursor
 clear-text-caret face
 face/state/cursor: cursor
 face/state/xpos: none
@@ -2896,7 +2992,7 @@ either same? first mapped window [second mapped] [(second mapped) - window/offse
 ]
 place-in-window: func [index [string!] /local tgob] [
 tgob: sub-gob? face
-within-window tgob caret-to-offset tgob back tail tgob/text index
+within-window tgob caret-to-offset tgob back tail tgob/text guie/typed/place-in-gob face index
 ]
 on-screen: func [place [pair!]] [place + window/offset]
 end-of: func [end [word!]] [
@@ -2917,7 +3013,7 @@ all [face/state/mark-head face/state/mark-head <> face/state/mark-tail]
 ]
 choose-items: does [
 items: case [
-has-selection? [[cut copy paste select-all]]
+all [has-selection? not guie/typed/hides? face] [[cut copy paste select-all]]
 empty? face/facets/text-edit [[paste]]
 true [[paste select-all]]
 ]
@@ -2937,7 +3033,7 @@ redraw/without-menu
 extend-to: func [point [pair!] /local tgob cur at-finger] [
 tgob: sub-gob? face
 unless cur: offset-to-caret tgob point - within-window tgob 0x0 [exit]
-at-finger: first cur
+at-finger: guie/typed/place-in-typed face first cur
 case [
 (index? at-finger) < index? first pressed-word [
 face/state/mark-head: at-finger
@@ -3060,7 +3156,7 @@ found
 act: func [item [word!]] [
 attempt [
 switch item [
-cut [remove-text-face/clip face none]
+cut [guie/typed/cut face]
 copy [copy-text-face face]
 paste [insert-text-face face load-clip-text]
 select-all [select-all face]
@@ -3077,7 +3173,7 @@ close
 move-end: func [end [word!] point [pair!] /local tgob cur] [
 tgob: sub-gob? face
 if cur: offset-to-caret tgob point - within-window tgob 0x0 [
-set-end end first cur
+set-end end guie/typed/place-in-typed face first cur
 ]
 ]
 long-pressed?: func [event] [
@@ -4019,6 +4115,8 @@ face/facets/text-body: either block? arg/2 [arg/2] [form any [arg/2 ""]]
 title: text [
 about: "Title text style without background."
 facets: [
+size: 200x24
+max-size: 2000x24
 text-style: 'title
 ]
 ]
@@ -4091,8 +4189,7 @@ extend-face face 'attached arg
 update-scrollers face sub-gob? face
 ]
 on-update: [
-gob: sub-gob? face
-change back tail gob/text face/facets/text-edit
+guie/typed/put-in-gob face
 ]
 on-resize: [
 face/gob/size: arg
@@ -4112,16 +4209,27 @@ goto-caret face arg/2
 see-caret face
 show-later face
 ]
+hidden [
+face/facets/hidden: true? arg/2
+guie/typed/put-in-gob face
+if face/state/cursor [
+update-text-caret face
+see-caret face
+]
+if same? face guie/focal-face [guie/typed/ask-for-keyboard face]
+]
 ]
 update-scrollers face sub-gob? face
 ]
 on-get: [
-if arg = 'value [
-face/facets/text-edit
+switch arg [
+value [face/facets/text-edit]
+hidden [guie/typed/hides? face]
 ]
 ]
 on-clear: [
 clear face/facets/text-edit
+guie/typed/put-in-gob face
 show-later face
 ]
 on-scroll: [
@@ -4172,7 +4280,7 @@ cur: offset-to-caret sub-gob? face arg/event/offset
 ] [
 state: face/state
 unless state/mark-head [state/mark-head: state/cursor]
-state/mark-tail: state/cursor: first cur
+state/mark-tail: state/cursor: guie/typed/place-in-typed face first cur
 update-text-caret face
 see-caret face
 update-scrollers face sub-gob? face
@@ -4191,8 +4299,8 @@ show-later face
 none
 ]
 on-reset: [
-txt: face/gob/pane/1/text
-clear last txt
+clear face/facets/text-edit
+guie/typed/put-in-gob face
 show-later face
 none
 ]

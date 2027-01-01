@@ -1,6 +1,7 @@
 package dev.jebol.ios;
 
 import dev.jebol.application.OneSurfaceScreen;
+import dev.jebol.domain.host.HeldKeys;
 import dev.jebol.domain.host.PointerButton;
 import dev.jebol.domain.host.PointerChange;
 import dev.jebol.domain.host.PointerReport;
@@ -13,6 +14,7 @@ import java.util.Set;
 final class BridgeInput {
 
     private static final int POINTER_FIELDS = 8;
+    private static final int KEY_FIELDS = 3;
     private static final int RETURN = 13;
     private static final Map<String, Integer> KEYS_THAT_TYPE_A_CONTROL_CHARACTER = Map.of(
             "backspace", 8, "tab", 9, "return", RETURN);
@@ -67,12 +69,16 @@ final class BridgeInput {
                 .forEach(codePoint -> screen.report(ScreenEventType.KEY, new ScreenEventDetail.Typed(codePoint)));
     }
 
-    private static void deliverKey(String name, OneSurfaceScreen screen) {
+    private static void deliverKey(String pressed, OneSurfaceScreen screen) {
+        String[] fields = pressed.split(" ");
+        String name = fields[0];
+        HeldKeys held = fields.length == KEY_FIELDS
+                ? new HeldKeys(isSet(fields[1]), isSet(fields[2])) : HeldKeys.NONE;
         Integer typed = KEYS_THAT_TYPE_A_CONTROL_CHARACTER.get(name);
         if (typed != null) {
-            screen.report(ScreenEventType.KEY, new ScreenEventDetail.Typed(typed));
+            screen.report(ScreenEventType.KEY, new ScreenEventDetail.Typed(typed, held));
         } else if (KEYS_THAT_TYPE_NOTHING.contains(name)) {
-            screen.report(ScreenEventType.CONTROL, new ScreenEventDetail.NamedKey(name));
+            screen.report(ScreenEventType.CONTROL, new ScreenEventDetail.NamedKey(name, held));
         }
     }
 

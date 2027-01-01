@@ -1,6 +1,7 @@
 package dev.jebol.adapter.host;
 
 import dev.jebol.application.DefaultFont;
+import dev.jebol.domain.host.HeldKeys;
 import dev.jebol.domain.host.WindowHistory;
 import dev.jebol.domain.host.ColourScheme;
 import dev.jebol.domain.host.FilePort;
@@ -34,6 +35,8 @@ import java.util.function.IntFunction;
 
 public final class DesktopScreen extends GobScreen {
 
+    private static final String LETTERS_THAT_EDIT = "acvx";
+    private static final char BEFORE_A = 'a' - 1;
     private static final String MACOS_APP_NAME_PROPERTY = "apple.awt.application.name";
     private static final List<Integer> ICON_SIZES = List.of(16, 32, 64, 128, 256, 512);
 
@@ -106,7 +109,7 @@ public final class DesktopScreen extends GobScreen {
     }
 
     void pressKey(int keyCode, int modifiers, char typed, GobValue window) {
-        queueKey(keyCode, typed, ScreenEventType.KEY, ScreenEventType.CONTROL, window);
+        queueKey(keyCode, applyCommandKey(typed, modifiers), keysHeld(modifiers), ScreenEventType.KEY, ScreenEventType.CONTROL, window);
         chords.keyDirection(keyCode, modifiers).ifPresent(navigation()::reportMoveRequest);
     }
 
@@ -144,6 +147,20 @@ public final class DesktopScreen extends GobScreen {
             case MouseEvent.BUTTON3 -> PointerButton.SECONDARY;
             default -> PointerButton.MAIN;
         };
+    }
+
+    private char applyCommandKey(char typed, int modifiersEx) {
+        if (system != DesktopSystem.MACOS || (modifiersEx & InputEvent.META_DOWN_MASK) == 0 || typed < ' ') {
+            return typed;
+        }
+        char letter = Character.toLowerCase(typed);
+        return LETTERS_THAT_EDIT.indexOf(letter) < 0
+                ? KeyEvent.CHAR_UNDEFINED : (char) (letter - BEFORE_A);
+    }
+
+    private static HeldKeys keysHeld(int modifiersEx) {
+        return new HeldKeys((modifiersEx & InputEvent.CTRL_DOWN_MASK) != 0,
+                (modifiersEx & InputEvent.SHIFT_DOWN_MASK) != 0);
     }
 
     private static Set<PointerFlag> flagsHeld(int modifiersEx) {
@@ -616,7 +633,8 @@ public final class DesktopScreen extends GobScreen {
 
             @Override
             public void keyReleased(KeyEvent up) {
-                queueKey(up.getKeyCode(), up.getKeyChar(), ScreenEventType.KEY_UP, ScreenEventType.CONTROL_UP, gob);
+                queueKey(up.getKeyCode(), applyCommandKey(up.getKeyChar(), up.getModifiersEx()), keysHeld(up.getModifiersEx()),
+                        ScreenEventType.KEY_UP, ScreenEventType.CONTROL_UP, gob);
             }
         };
         FrameListeners listeners = new FrameListeners(closing, stateChanges, moves, keys);
@@ -686,16 +704,16 @@ public final class DesktopScreen extends GobScreen {
         }
     }
 
-    private void queueKey(int keyCode, char typed, ScreenEventType typing, ScreenEventType naming,
-                          GobValue window) {
+    private void queueKey(int keyCode, char typed, HeldKeys held, ScreenEventType typing,
+                          ScreenEventType naming, GobValue window) {
 
         Optional<String> named = Optional.ofNullable(KEYS_THAT_TYPE_NOTHING.get(keyCode));
         if (named.isPresent()) {
-            post(naming, window, new ScreenEventDetail.NamedKey(named.get()));
+            post(naming, window, new ScreenEventDetail.NamedKey(named.get(), held));
             return;
         }
         if (typed != KeyEvent.CHAR_UNDEFINED) {
-            post(typing, window, new ScreenEventDetail.Typed(typed));
+            post(typing, window, new ScreenEventDetail.Typed(typed, held));
         }
     }
 
@@ -709,6 +727,7 @@ public final class DesktopScreen extends GobScreen {
             Map.entry(KeyEvent.VK_RIGHT, "right"),
             Map.entry(KeyEvent.VK_DOWN, "down"),
             Map.entry(KeyEvent.VK_INSERT, "insert"),
+            Map.entry(KeyEvent.VK_DELETE, "delete"),
             Map.entry(KeyEvent.VK_F1, "f1"),
             Map.entry(KeyEvent.VK_F2, "f2"),
             Map.entry(KeyEvent.VK_F3, "f3"),

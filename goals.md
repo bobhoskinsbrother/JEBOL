@@ -17,7 +17,7 @@ to have, and that is not started unless the owner asks for it, is in
 Ordered by importance. The owner, 2026-12-22: these get the port ready to be
 used in earnest, so that use finds what is wrong with it.
 
-The next new one is number 45.
+The next new one is number 46.
 
 ### 37. The dev tools follow the life of an app
 
@@ -43,6 +43,23 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    `:devtools-app:endToEndTests` and `:devtools:endToEndTests` with `./gradlew -p tools`,
    after `./gradlew publishJebol` if JEBOL changed. Try it on the systems it affects, with
    `ci try-windows` and `ci try-mac`. Commit each part separately.
+
+### 44. A field that hides what is typed
+
+The owner, 2027-01-01: before the rest of the packaging. WhatsUp's sign-in window needs it,
+and `request-password` is a dialog of its own.
+
+- **`password-field`** is a style beside `field`, whose text shows as dots. Its value is the
+  text typed. Copying and cutting do nothing while it is hidden.
+- **`set-face/field pass false 'hidden`** shows the text, and `true` hides it again, with the
+  cursor and the focus kept.
+- **On a page a password manager fills it in.**
+- **A phone's keyboard is told** that it is a password, and does not remember it.
+
+The rules are in `spec/gui-look.allium`, `spec/web.allium`, `spec/android.allium` and
+`spec/ios.allium`. Left: its iOS test, which CI's Mac runs.
+**Done when** a sign-in window with one works in a window, in a browser and on both phones,
+and is in the guide.
 
 ### 34. Publishing JEBOL
 
@@ -153,9 +170,10 @@ downloaded from GitHub before it goes to any system's store.
     for JEBOL's own.
   - **Done,** and decision 113 says how: `package --apt`, `--brew` and `--winget` for
     anybody's app, and JEBOL's own command with `packageJebolForApt`, `packageJebolForBrew`
-    and `packageJebolForWinget`. What is left of it: what each manager's trial did by hand
-    becomes a test; `ci release` makes the packages and publishes them; and `winget install`
-    from Microsoft's repository, which can be tried only once it is there.
+    and `packageJebolForWinget`. WinGet's install, upgrade and removal are a test on
+    Windows, and APT's are one in an Ubuntu with no network, in Docker. What is left of it:
+    Homebrew's, on the Mac; `ci release` makes the packages and publishes them; and
+    `winget install` from Microsoft's repository, which can be tried only once it is there.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager; and beside the dev tools'
     app of another version, as the two share one service. The install command goes in

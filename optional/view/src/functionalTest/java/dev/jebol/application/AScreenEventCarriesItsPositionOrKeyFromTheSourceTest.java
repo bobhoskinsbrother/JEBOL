@@ -1,5 +1,6 @@
 package dev.jebol.application;
 
+import dev.jebol.domain.host.HeldKeys;
 import dev.jebol.domain.host.HostService;
 import dev.jebol.domain.host.OutputPort;
 import dev.jebol.domain.host.ScreenEventDetail;
@@ -102,6 +103,29 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
         assertThat(readWhatTheHandlerSawAfter(ScreenEventType.SCROLL_PAGE,
                 new ScreenEventDetail.Scrolled(10, 20, -10)))
                 .isEqualTo("[[scroll-page 0x-10 _]]");
+    }
+
+    @ParameterizedTest(name = "Control {0} and Shift {1} held: event/flags is {2}")
+    @CsvSource({"false, false, _", "true, false, [control]", "false, true, [shift]", "true, true, '[control shift]'"})
+    @DisplayName("a key's event says whether Control and Shift were held, as R3's host does")
+    @Timeout(20)
+    void saysWhatWasHeld(boolean control, boolean shift, String flags) {
+        HeldKeys held = new HeldKeys(control, shift);
+        String watcher = """
+                flags-seen: copy []
+                handle-events [
+                    name: 'flags priority: 90
+                    handler: func [event] [if find [key control] event/type [append/only flags-seen event/flags] event]
+                ]""";
+        interpreter.defineNewWordsIn(watcher);
+        interpreter.run(watcher);
+        screen.actAsTheOperator(ScreenEventType.KEY, findTheWindow(), new ScreenEventDetail.Typed('a', held));
+        screen.actAsTheOperator(ScreenEventType.CONTROL, findTheWindow(), new ScreenEventDetail.NamedKey("left", held));
+        screen.actAsTheOperator(ScreenEventType.CLOSE, findTheWindow());
+        interpreter.run("do-events");
+
+        assertThat(interpreter.display(interpreter.run("flags-seen")))
+                .isEqualTo("[" + flags + " " + flags + "]");
     }
 
     @Test

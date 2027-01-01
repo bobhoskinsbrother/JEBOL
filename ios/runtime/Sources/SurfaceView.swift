@@ -12,7 +12,9 @@ enum SurfaceInput {
 
     static func typed(_ text: String) -> String { "typed " + text }
 
-    static func key(_ name: String) -> String { "key " + name }
+    static func key(_ name: String, held: UIKeyModifierFlags = []) -> String {
+        "key " + name + " " + flag(held.contains(.control)) + " " + flag(held.contains(.shift))
+    }
 
     static func keyboard(high: Int) -> String { "keyboard " + String(max(0, high)) }
 
@@ -32,11 +34,24 @@ enum SurfaceInput {
         case .keyboardEnd: "end"
         case .keyboardDeleteForward: "delete"
         case .keyboardInsert: "insert"
+        case .keyboardTab: "tab"
         default: nil
         }
     }
 
     private static func flag(_ set: Bool) -> String { set ? "1" : "0" }
+}
+
+enum Typing {
+    case released, plain, password
+
+    init(said: String) {
+        switch said {
+        case "take": self = .plain
+        case "password": self = .password
+        default: self = .released
+        }
+    }
 }
 
 final class SurfaceView: UIView, UIKeyInput {
@@ -45,10 +60,16 @@ final class SurfaceView: UIView, UIKeyInput {
     }
     var measured: (CGSize) -> Void = { _ in }
     var report: (String) -> Void = { _ in }
-    var wantsTyping = false {
+    var typing = Typing.released {
         didSet {
-            guard wantsTyping != oldValue else { return }
-            if wantsTyping { becomeFirstResponder() } else { resignFirstResponder() }
+            guard typing != oldValue else { return }
+            if typing == .released {
+                resignFirstResponder()
+            } else if isFirstResponder {
+                reloadInputViews()
+            } else {
+                becomeFirstResponder()
+            }
         }
     }
     private var reportedSize: CGSize = .zero
@@ -128,7 +149,7 @@ final class SurfaceView: UIView, UIKeyInput {
         for touch in touches { touchIDs.removeValue(forKey: ObjectIdentifier(touch)) }
     }
 
-    override var canBecomeFirstResponder: Bool { wantsTyping }
+    override var canBecomeFirstResponder: Bool { typing != .released }
 
     var hasText: Bool { true }
 
@@ -138,6 +159,11 @@ final class SurfaceView: UIView, UIKeyInput {
 
     func deleteBackward() {
         report(SurfaceInput.key("backspace"))
+    }
+
+    var isSecureTextEntry: Bool {
+        get { typing == .password }
+        set { _ = newValue }
     }
 
     var autocorrectionType: UITextAutocorrectionType {
@@ -153,8 +179,8 @@ final class SurfaceView: UIView, UIKeyInput {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var unheard = Set<UIPress>()
         for press in presses {
-            if let code = press.key?.keyCode, let name = SurfaceInput.namedKey(code) {
-                report(SurfaceInput.key(name))
+            if let key = press.key, let name = SurfaceInput.namedKey(key.keyCode) {
+                report(SurfaceInput.key(name, held: key.modifierFlags))
             } else {
                 unheard.insert(press)
             }
@@ -187,7 +213,7 @@ final class SurfaceView: UIView, UIKeyInput {
 
 struct Surface: UIViewRepresentable {
     let drawing: Drawing?
-    let wantsTyping: Bool
+    let typing: Typing
     let measured: (CGSize) -> Void
     let report: (String) -> Void
 
@@ -199,6 +225,6 @@ struct Surface: UIViewRepresentable {
         view.measured = measured
         view.report = report
         view.drawing = drawing
-        view.wantsTyping = wantsTyping
+        view.typing = typing
     }
 }

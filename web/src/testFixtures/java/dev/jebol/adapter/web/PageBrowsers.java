@@ -199,6 +199,8 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
         profile.setPreference("media.navigator.streams.fake", true);
         profile.setPreference("dom.webmidi.gated", false);
         profile.setPreference("dom.disable_beforeunload", false);
+        profile.setPreference("signon.rememberSignons", true);
+        profile.setPreference("signon.autofillForms", true);
         if (wanted.everyPopupBlocked()) {
             profile.setPreference("dom.popup_allowed_events", "");
             profile.setPreference("dom.popup_maximum", 0);
@@ -209,7 +211,7 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
         asked.addArguments("-headless", "-width=1000", "-height=700");
         asked.setProfile(profile);
         speakBidi(asked, wanted);
-        GeckoDriverService.Builder service = new GeckoDriverService.Builder();
+        GeckoDriverService.Builder service = new GeckoDriverService.Builder().withAllowSystemAccess(true);
         here.ifPresent(found -> {
             asked.setBinary(found.browser());
             service.usingDriverExecutable(found.driver());
