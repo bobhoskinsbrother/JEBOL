@@ -23,6 +23,7 @@ val mergeOptionalParts = tasks.register("mergeOptionalParts") {
     inputs.files(declaredByService.values).withPropertyName("servicesFiles")
     outputs.dir(merged)
     doLast {
+        merged.get().asFile.deleteRecursively()
         declaredByService.forEach { (service, declared) ->
             val listing = merged.get().file(service).asFile
             listing.parentFile.mkdirs()

@@ -33,14 +33,17 @@ val carriedApp = layout.buildDirectory.dir("generated/carried-app")
 
 val listCarriedApp = tasks.register<Sync>("listCarriedApp") {
     description = "The app's files as the companion jar carries them, with the list of their names"
+    val carried = "dev/jebol/devtools/app/carried"
     from(appFolder) {
         exclude("build/**", "linux/**", "macos/**", "windows/**", ".gitignore")
+        into(carried)
     }
-    into(carriedApp.map { it.dir("dev/jebol/devtools/app/carried") })
+    into(carriedApp)
     doLast {
-        val names = destinationDir.walkTopDown().filter { it.isFile && it.name != "files.txt" }
-            .map { it.relativeTo(destinationDir).invariantSeparatorsPath }.sorted().toList()
-        destinationDir.resolve("files.txt").writeText(names.joinToString("\n", postfix = "\n"))
+        val folder = destinationDir.resolve(carried)
+        val names = folder.walkTopDown().filter { it.isFile && it.name != "files.txt" }
+            .map { it.relativeTo(folder).invariantSeparatorsPath }.sorted().toList()
+        folder.resolve("files.txt").writeText(names.joinToString("\n", postfix = "\n"))
     }
 }
 

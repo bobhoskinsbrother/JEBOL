@@ -49,6 +49,7 @@ abstract class WriteExtensionDescriptor : DefaultTask() {
 
     @TaskAction
     fun write() {
+        destination.get().asFile.deleteRecursively()
         val descriptor = destination.get().file("META-INF/jebol/extension.reb").asFile
         descriptor.parentFile.mkdirs()
         val lines = mutableListOf(

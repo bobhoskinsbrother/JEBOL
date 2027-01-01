@@ -103,6 +103,25 @@ class TheTwoJarsEndToEndTest {
     }
 
     @Test
+    @DisplayName("everything in the jars and the extensions' own is under dev.jebol, but for the page's files, and no name from an earlier build is left in them")
+    void carriesNothingUnderAnotherName() throws IOException {
+        List<Path> jars = new ArrayList<>(List.of(jar(CORE), jar(FULL)));
+        for (String name : EVERY_EXTENSION) {
+            jars.add(EXTENSIONS.resolve(name).resolve("build/jebol-extension/jebol-" + name + ".jar"));
+        }
+
+        for (Path each : jars) {
+            assertThat(entriesOf(each)).as(each.toString()).isNotEmpty();
+            assertThat(entriesOf(each).stream().filter(entry -> !isJebols(entry))).as(each.toString()).isEmpty();
+        }
+    }
+
+    private static boolean isJebols(String entry) {
+        return "dev/jebol/".startsWith(entry) || entry.startsWith("dev/jebol/") || entry.startsWith("jebol-page/")
+                || entry.startsWith("META-INF/") && !entry.startsWith("META-INF/services/org.");
+    }
+
+    @Test
     @DisplayName("jebol-core runs a script on its own, and has what R3's Core product has and no more")
     void runsCoreAlone() throws Exception {
         assertThat(linesPrintedBy(jar(CORE), """
