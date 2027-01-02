@@ -342,6 +342,7 @@ fun packagesJebolFor(manager: String) =
         group = "publishing"
         description = "The command jebol as a package for $manager, and what installs it, in build/jebol-packages"
         dependsOn(jebolCommand)
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
         classpath = release.runtimeClasspath
         mainClass = "dev.jebol.devtools.JebolPackages"
         args(manager, jebolDeclaration.path, jebolCommand.get().destinationDir.path, JEBOL_RELEASE,
