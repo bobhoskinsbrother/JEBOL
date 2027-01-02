@@ -119,7 +119,8 @@ fun packagesOfThisSystem(): File {
 fun JavaExec.runsOnReleaseJava() {
     val releaseJava = providers.gradleProperty("releaseJava")
     if (releaseJava.isPresent) {
-        executable(releaseJava.map { "$it/bin/java" }.get())
+        val isWindows = providers.systemProperty("os.name").get().startsWith("Windows")
+        executable(releaseJava.map { if (isWindows) "$it/bin/java.exe" else "$it/bin/java" }.get())
     } else {
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
     }
