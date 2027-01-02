@@ -34,6 +34,7 @@ final class RichText {
 
     private TextRun style;
     private TextLayout layout = TextLayout.STANDARD;
+    private Optional<ClipRectangle> seenIn = Optional.empty();
     private Optional<ObjectValue> caretObject = Optional.empty();
     private List<Value> items = List.of();
     private int next;
@@ -42,7 +43,12 @@ final class RichText {
         this.style = new TextRun("", penColour, PaintInstruction.Writing.ORDINARY_SIZE, false, false);
     }
 
-    record Line(List<TextRun> runs, List<Integer> placeOfEachRun, TextLayout layout, TextCaret caret) {
+    record Line(List<TextRun> runs, List<Integer> placeOfEachRun, TextLayout layout, TextCaret caret,
+            Optional<ClipRectangle> seenIn) {
+
+        Line(List<TextRun> runs, List<Integer> placeOfEachRun, TextLayout layout, TextCaret caret) {
+            this(runs, placeOfEachRun, layout, caret, Optional.empty());
+        }
 
         Optional<Integer> findRunAt(int placeInBlock) {
             int run = placeOfEachRun.indexOf(placeInBlock);
@@ -58,7 +64,7 @@ final class RichText {
         }
         Line withoutCaret = new Line(List.copyOf(runs), List.copyOf(places), layout, TextCaret.NONE);
         return new Line(withoutCaret.runs(), withoutCaret.placeOfEachRun(), layout,
-                caretObject.map(fields -> readCaretIn(fields, withoutCaret)).orElse(TextCaret.NONE));
+                caretObject.map(fields -> readCaretIn(fields, withoutCaret)).orElse(TextCaret.NONE), seenIn);
     }
 
     private Value readVariable(Value item) {
@@ -209,6 +215,16 @@ final class RichText {
         style = style.withAlignment(Optional.empty());
         readField(fields, "wrap?", LogicValue.class).ifPresent(wraps -> layout = layout.wrap(wraps.truth()));
         readField(fields, "scroll", PairValue.class).ifPresent(this::scrollBy);
+        seenIn = readField(fields, "seen-in", AnyBlockValue.class).flatMap(this::makeRectangleBetween);
+    }
+
+    private Optional<ClipRectangle> makeRectangleBetween(AnyBlockValue corners) {
+        return corners.remaining().size() == 2
+                && corners.remaining().get(0) instanceof PairValue from
+                && corners.remaining().get(1) instanceof PairValue to
+                ? Optional.of(new ClipRectangle(roundToWholePixels(from.x()), roundToWholePixels(from.y()),
+                        roundToWholePixels(to.x() - from.x()), roundToWholePixels(to.y() - from.y())))
+                : Optional.empty();
     }
 
     private int roundToWholePixels(double measurement) {

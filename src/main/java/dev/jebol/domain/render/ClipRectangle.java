@@ -28,6 +28,10 @@ public record ClipRectangle(int across, int down, int wide, int high) {
         return new ClipRectangle(left, top, right - left, bottom - top);
     }
 
+    ClipRectangle moveBy(int movedAcross, int movedDown) {
+        return new ClipRectangle(across + movedAcross, down + movedDown, wide, high);
+    }
+
     public boolean isEmpty() {
         return wide <= 0 || high <= 0;
     }

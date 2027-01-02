@@ -209,7 +209,7 @@ public record PaintList(List<PaintInstruction> instructions) {
             gathered.addAll(paintItsDrawBlock(gob, where, where.wide(), where.high(), drawDialect));
         } else if (gob.contentKind() == GobStorage.Content.TEXT
                 && gob.readContentIfKind(GobStorage.Content.TEXT) instanceof AnyBlockValue richText) {
-            gathered.addAll(writeAsRichText(richText, where));
+            gathered.addAll(writeAsRichText(richText, where, gob.offset()));
         } else {
             makeInstructionFor(gob, where).ifPresent(gathered::add);
         }
@@ -275,11 +275,18 @@ public record PaintList(List<PaintInstruction> instructions) {
                 PaintInstruction.Writing.writePlainly(where, text, Colour.BLACK));
     }
 
-    private static List<PaintInstruction> writeAsRichText(AnyBlockValue richText, Placement where) {
+    private static List<PaintInstruction> writeAsRichText(
+            AnyBlockValue richText, Placement where, PairValue offsetInParent) {
+
         RichText.Line line = new RichText(Colour.BLACK).lineIn(richText);
+        Placement seen = line.seenIn()
+                .map(area -> area.moveBy(where.across() - roundToWhole(offsetInParent.x()),
+                        where.down() - roundToWhole(offsetInParent.y())))
+                .map(area -> where.withClip(where.clip().overlapWith(area)))
+                .orElse(where);
         return line.runs().isEmpty()
                 ? List.of()
-                : List.of(new PaintInstruction.Writing(where, line.runs(), line.layout(), line.caret()));
+                : List.of(new PaintInstruction.Writing(seen, line.runs(), line.layout(), line.caret()));
     }
 
     private static Optional<PaintInstruction> picture(

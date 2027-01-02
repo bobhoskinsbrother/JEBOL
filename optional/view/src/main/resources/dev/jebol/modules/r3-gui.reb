@@ -974,6 +974,7 @@ face/facets/touch-inset: inset
 ] [
 if inset <> 0x0 [extend face/facets 'touch-inset inset]
 ]
+if all [text-gob text-gob/text] [keep-room-clear face]
 ]
 inset-for-touch: func [
 "How far a face's drawing sits inside its room."
@@ -1992,7 +1993,7 @@ gob: make gob! [offset: 0x0 size: gsize data: face]
 fstyle: face-font? face
 gob/text: append reduce [
 'font fstyle/font
-'para fstyle/para
+'para make fstyle/para [seen-in: none]
 'anti-alias fstyle/anti-alias
 'scroll 0x0
 'caret select face/state 'caret
@@ -2093,6 +2094,35 @@ gob: sub-gob? face
 unless get-facet face 'lines [size/x: 10000]
 gob/size: size
 gob/size: max size as-pair first size-text gob text-high? face
+keep-room-clear face
+]
+keep-room-clear: funct [
+"Keeps a face's text out of the room around it, in the direction that the text is scrolled."
+face [object!]
+] [
+gob: sub-gob? face
+para: select gob/text 'para
+inset: inset-for-touch face
+size: face/gob/size - (2 * inset)
+from: 0x0
+to: size + 0x0
+either get-facet face 'lines [
+spare: room-to-spare? face
+from/y: min spare para/origin/y
+to/y: size/y - min spare para/margin/y
+] [
+from/x: para/origin/x
+to/x: size/x - para/margin/x + caret-width
+]
+para/seen-in: reduce [inset + from inset + to]
+]
+caret-width: 1
+room-to-spare?: funct [
+"How much room a face has above and below when one line is in its middle."
+face [object!]
+] [
+size: face/gob/size - (2 * inset-for-touch face)
+max 0 size/y - (second face-char-size? face) / 2
 ]
 text-high?: funct [
 "How high a face's text is, and in a face of more than one line with the room kept above and below it."
@@ -2195,7 +2225,7 @@ inset: second inset-for-touch face
 para: select gob/text 'para
 high: second face-char-size? face
 room: face/gob/size/y - (2 * inset)
-spare: max 0 room - high / 2
+spare: room-to-spare? face
 top: second caret-xy? gob
 y: gob/offset/y - inset
 y: min y room - top - high - min spare para/margin/y

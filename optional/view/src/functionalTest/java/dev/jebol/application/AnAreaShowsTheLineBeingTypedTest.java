@@ -9,7 +9,9 @@ import dev.jebol.domain.host.OutputPort;
 import dev.jebol.domain.host.ScreenEventDetail;
 import dev.jebol.domain.host.ScreenEventType;
 import dev.jebol.domain.host.WindowHistory;
+import dev.jebol.domain.render.ClipRectangle;
 import dev.jebol.domain.render.DrawingCommand;
+import dev.jebol.domain.render.PlacedText;
 import dev.jebol.domain.render.TextMeasurement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -30,7 +32,9 @@ class AnAreaShowsTheLineBeingTypedTest {
 
     private static final int ENTER = 13;
 
-    private static final class NobodyLooking implements OneSurfaceScreen.Viewer {
+    private static final class Onlooker implements OneSurfaceScreen.Viewer {
+
+        private volatile List<DrawingCommand> painted = List.of();
 
         @Override
         public boolean isConnected() {
@@ -44,12 +48,14 @@ class AnAreaShowsTheLineBeingTypedTest {
 
         @Override
         public void paint(List<DrawingCommand> painting) {
+            painted = painting;
         }
     }
 
+    private final Onlooker onlooker = new Onlooker();
     private final AtomicLong now = new AtomicLong(1_000_000);
     private final OneSurfaceScreen screen =
-            OneSurfaceScreen.showTo(new NobodyLooking(), new WindowHistory(), new ClasspathFiles(), now::get);
+            OneSurfaceScreen.showTo(onlooker, new WindowHistory(), new ClasspathFiles(), now::get);
     private Interpreter interpreter;
 
     private void start(GuiLook look) {
@@ -79,7 +85,9 @@ class AnAreaShowsTheLineBeingTypedTest {
 
     private String answerTo(String source) {
         interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        String answer = interpreter.display(interpreter.run(source));
+        assertThat(answer).as(source).doesNotStartWith("** ");
+        return answer;
     }
 
     private void deliver() {
@@ -159,6 +167,101 @@ class AnAreaShowsTheLineBeingTypedTest {
                     text-high: 10 * line-high
                     reduce [thumb < (whole * 100 / text-high + 1) thumb > (whole * 100 / text-high * 0.75)]"""))
                     .isEqualTo("[#(true) #(true)]");
+        }
+    }
+
+    @Nested
+    @DisplayName("and the room around its text")
+    class TheRoomAroundItsText {
+
+        private DrawingCommand.Text paintTextWithCursor() {
+            answerTo("show w");
+            return onlooker.painted.stream().filter(DrawingCommand.Text.class::isInstance)
+                    .map(DrawingCommand.Text.class::cast)
+                    .filter(text -> text.text().caret().isPresent())
+                    .findFirst().orElseThrow();
+        }
+
+        private int number(String source) {
+            return (int) Math.round(Double.parseDouble(answerTo("to decimal! " + source)));
+        }
+
+        private void isKeptClearDown(int above, int below) {
+            DrawingCommand.Text text = paintTextWithCursor();
+            int top = text.where().down() - number("box/gob/pane/1/offset/y");
+            ClipRectangle seen = text.where().clip();
+            assertThat(seen.down() - top).as("above").isEqualTo(above);
+            assertThat(top + number("box/gob/size/y") - seen.down() - seen.high()).as("below").isEqualTo(below);
+        }
+
+        @ParameterizedTest(name = "a {1} in the look {0}")
+        @CsvSource({"MATERIAL, area", "MATERIAL_DARK, text-box", "R3_2010, area", "MATERIAL, code-area",
+                "MATERIAL, area options [min-size: 300x78 max-size: 300x78]",
+                "MATERIAL, area options [min-size: 300x90 max-size: 300x90]"})
+        @DisplayName("stays clear above and below it, before it is scrolled, at its end, in its middle and at its beginning")
+        void staysClearAboveAndBelow(GuiLook look, String style) {
+            start(look);
+            answerTo("w: view/no-wait [one: " + style + "] one: named 'one box: box-of one focus box");
+            int above = number("second get in select box/gob/pane/1/text 'para 'origin");
+            int below = number("second get in select box/gob/pane/1/text 'para 'margin");
+            type('M');
+            isKeptClearDown(above, below);
+
+            for (int line = 0; line < 12; line++) {
+                type(ENTER);
+                type('M');
+            }
+            isKeptClearDown(above, below);
+            for (int pressed = 0; pressed < 12; pressed++) {
+                press("up");
+                isKeptClearDown(above, below);
+            }
+        }
+
+        @ParameterizedTest(name = "{1} high in the look {0}")
+        @CsvSource({"MATERIAL, 40", "MATERIAL, 50", "R3_2010, 20"})
+        @DisplayName("is less where there is room for hardly more than a line, and the line is drawn whole")
+        void isLessInAShortOne(GuiLook look, int high) {
+            start(look);
+            answerTo("w: view/no-wait [one: text-box 300x" + high + "] one: named 'one box: box-of one focus box");
+            for (int line = 0; line < 5; line++) {
+                type('M');
+                type(ENTER);
+            }
+            type('M');
+
+            DrawingCommand.Text text = paintTextWithCursor();
+            ClipRectangle seen = text.where().clip();
+            int lineTop = text.where().down() + number("second caret-xy? box/gob/pane/1");
+            assertThat(seen.down()).isLessThanOrEqualTo(lineTop);
+            assertThat(seen.down() + seen.high()).isGreaterThanOrEqualTo(lineTop + number("line-high"));
+        }
+
+        @ParameterizedTest(name = "a {1} in the look {0}")
+        @CsvSource({"MATERIAL, field", "R3_2010, field", "MATERIAL, password-field"})
+        @DisplayName("stays clear at the sides of a field's, whose cursor is drawn whole")
+        void staysClearAtTheSides(GuiLook look, String style) {
+            start(look);
+            answerTo("w: view/no-wait [one: " + style + "] one: named 'one box: one focus box");
+            int before = number("first get in select box/gob/pane/1/text 'para 'origin");
+            int after = number("first get in select box/gob/pane/1/text 'para 'margin");
+            for (int typed = 0; typed < 60; typed++) {
+                type('M');
+            }
+
+            DrawingCommand.Text text = paintTextWithCursor();
+            int left = text.where().across() - number("box/gob/pane/1/offset/x");
+            int right = left + number("box/gob/size/x");
+            ClipRectangle seen = text.where().clip();
+            PlacedText.PlacedCaret caret = text.text().caret().orElseThrow();
+            assertThat(text.where().across()).isLessThan(left);
+            assertThat(seen.across() - left).isEqualTo(before);
+            assertThat(right - seen.across() - seen.wide()).isBetween(after - 2, after);
+            assertThat(caret.across() + caret.wide()).isLessThanOrEqualTo(seen.across() + seen.wide());
+
+            press("home");
+            caret = paintTextWithCursor().text().caret().orElseThrow();
+            assertThat(caret.across()).isGreaterThanOrEqualTo(seen.across());
         }
     }
 

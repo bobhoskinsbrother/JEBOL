@@ -702,6 +702,18 @@ rule AnAreaFollowsItsCursor {
     ensures: thumb_of(scrollbar_of(face)) = window_of(face).height / text_of(face).height
 }
 
+-- Text that is scrolled goes out of sight where the room around it begins, not at
+-- the edge of the face, so a field's text does not run into its outline. The text of
+-- a field is scrolled sideways, and of an area up and down. A face with room for
+-- hardly more than a line keeps less room clear, so that the line is seen whole.
+rule TheRoomAroundTextStaysClear {
+    when: text_is_scrolled(face)
+    requires: takes_typing(face)
+
+    ensures: no_text_is_drawn_in_the_room_around_it_in_the_direction_it_scrolls(face)
+    ensures: is_drawn_whole(line_of(cursor_of(face))) and is_drawn_whole(cursor_of(face))
+}
+
 rule AnAreaWithoutTheKeysShowsTheBeginningOfNewText {
     when: a_script_sets_the_text_of(face)
     requires: takes_typing(face) and takes_more_than_a_line(face) and not has_the_keys(face)
