@@ -519,6 +519,16 @@ rule TheAndroidPackage {
     ensures: a_bundle_is_made_beside_it()
 }
 
+-- The names and titles an app declares may have spaces and quotes in them, and
+-- each system's packager takes an argument apart in its own way.
+rule ADesktopAppStartsWithWhatItDeclared {
+    when: made: Package.created
+    requires: made.platform in {linux, macos, windows}
+
+    ensures: the_launcher_starts(made.declaration.entry)
+    ensures: each_launch_option_arrives_as_it_was_written(made)
+}
+
 rule TheLinuxPackage {
     when: made: Package.created
     requires: made.platform = linux
@@ -536,6 +546,7 @@ rule TheMacPackage {
 
     ensures: the_app_bundle_has(made.declaration.identity, made.declaration.version,
         made.declaration.build, sentences_for(made.declaration.uses))
+    ensures: menu_bar_and_dock_call_it(made.declaration.title)
     ensures: signed_ad_hoc()
 }
 

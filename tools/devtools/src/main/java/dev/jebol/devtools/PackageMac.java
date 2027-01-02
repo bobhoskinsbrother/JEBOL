@@ -10,6 +10,7 @@ import java.util.Map;
 public class PackageMac extends DesktopPackage {
 
     private static final int LONGEST_MAC_PACKAGE_NAME = 16;
+    private static final String APPLICATION_NAME = "-Dapple.awt.application.name=";
     static final String MAC_GESTURES_EXPORTED = "--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED";
 
     PackageMac(Workshop workshop) {
@@ -30,6 +31,7 @@ public class PackageMac extends DesktopPackage {
     protected List<String> launchProperties(AppDeclaration declaration) {
         List<String> properties = new ArrayList<>(super.launchProperties(declaration));
         properties.add(MAC_GESTURES_EXPORTED);
+        properties.add(APPLICATION_NAME + declaration.title());
         return properties;
     }
 

@@ -62,7 +62,7 @@ public abstract class DesktopPackage implements AppPackage {
                 "--resource-dir", resources.toString(),
                 "--dest", packages.toString()));
         for (String property : launchProperties(declaration)) {
-            arguments.addAll(List.of("--java-options", property));
+            arguments.addAll(List.of("--java-options", quote(property)));
         }
         for (List<String> each : platformArgumentSets(declaration, resources)) {
             List<String> run = new ArrayList<>(arguments);
@@ -125,7 +125,7 @@ public abstract class DesktopPackage implements AppPackage {
     }
 
     protected List<String> launchProperties(AppDeclaration declaration) {
-        return LaunchProperties.list(declaration).stream().map(DesktopPackage::quotedIfSpaced).toList();
+        return LaunchProperties.list(declaration);
     }
 
     static void copyRuntime(AppDeclaration declaration, Path input) {
@@ -144,8 +144,8 @@ public abstract class DesktopPackage implements AppPackage {
         }
     }
 
-    private static String quotedIfSpaced(String argument) {
-        return argument.contains(" ") ? '"' + argument + '"' : argument;
+    static String quote(String option) {
+        return '"' + option.replace("\"", "\\\"") + '"';
     }
 
     private Path linkRuntime(AppDeclaration declaration, Path runtime) {

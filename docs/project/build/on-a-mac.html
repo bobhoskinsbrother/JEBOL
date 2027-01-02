@@ -188,9 +188,10 @@ these two. Grant it only if a window test that types is later shown to need
 it; a blank capture is the sign Screen Recording is missing.</li>
 <li><strong>Cmd where Linux has Ctrl.</strong> <code>DesktopSystem.MACOS</code> already chooses the
 chords; no test failed on it.</li>
-<li><strong>The packaged <code>.app</code>.</strong> The menu bar names the app from
-<code>apple.awt.application.name</code>, which <code>DesktopScreen</code> sets to "JEBOL" even
-for a packaged app. Gatekeeper quarantines a downloaded ad-hoc signed
+<li><strong>The packaged <code>.app</code>.</strong> The menu bar and the dock name the app from
+<code>apple.awt.application.name</code>. A packaged app's launcher gives Java the app's title in it,
+and <code>DesktopScreen</code> sets it to "JEBOL" where there is none. Without either, macOS shows
+the name of the first class. Gatekeeper quarantines a downloaded ad-hoc signed
 <code>.app</code>, which a locally built one never meets. A Mac app does not quit
 when its last window closes.</li>
 </ul>

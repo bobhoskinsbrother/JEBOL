@@ -92,7 +92,9 @@ public final class DesktopScreen extends GobScreen {
     }
 
     public static DesktopScreen onThisMachine(FilePort files) {
-        System.setProperty(MACOS_APP_NAME_PROPERTY, JebolIcon.APPLICATION_NAME);
+        if (System.getProperty(MACOS_APP_NAME_PROPERTY) == null) {
+            System.setProperty(MACOS_APP_NAME_PROPERTY, JebolIcon.APPLICATION_NAME);
+        }
         DesktopSystem system = DesktopSystem.named(System.getProperty(OPERATING_SYSTEM_PROPERTY, ""));
         return confirmingWith(files, new SwingLeavingConfirmation(), system);
     }

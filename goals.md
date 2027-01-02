@@ -97,8 +97,7 @@ downloaded from GitHub before it goes to any system's store.
 - **Each download is made on CI from one pinned Temurin,** tried where there is no Java,
   and removed again. On Ubuntu the `.deb` is 87 MB, and 193 MB installed. `ci release`
   makes all of them round the one jar, and each has been built on the machine that is to
-  build it. Left: seeing `ci release` do so, and opening the installed app's window on
-  Windows and the Mac.
+  build it, and opened there. Left: seeing `ci release` do so.
 - **The window says when there is a newer version,** from
   `jebol.dev/assets/newest-version.txt`, and its button opens
   `jebol.dev/start/download.html`. The first is there, and a test holds it to
