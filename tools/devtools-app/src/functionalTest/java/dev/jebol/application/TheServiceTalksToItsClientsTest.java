@@ -31,6 +31,7 @@ class TheServiceTalksToItsClientsTest implements WebSocket.Listener {
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<String> received = new CopyOnWriteArrayList<>();
+    private final List<String> ended = new CopyOnWriteArrayList<>();
     private final StringBuilder partial = new StringBuilder();
     private TheDevtoolsApp app;
     private String address;
@@ -63,6 +64,17 @@ class TheServiceTalksToItsClientsTest implements WebSocket.Listener {
             partial.setLength(0);
         }
         return WebSocket.Listener.super.onText(webSocket, data, last);
+    }
+
+    @Override
+    public void onError(WebSocket webSocket, Throwable error) {
+        ended.add(error.toString());
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket webSocket, int code, String reason) {
+        ended.add(code + " " + reason);
+        return WebSocket.Listener.super.onClose(webSocket, code, reason);
     }
 
     @Test
@@ -183,6 +195,22 @@ class TheServiceTalksToItsClientsTest implements WebSocket.Listener {
         while (!ready.getAsBoolean() && System.nanoTime() < deadline) {
             app.answerTo("service-socket/take-turn");
         }
-        assertThat(ready.getAsBoolean()).as("messages received %s", received).isTrue();
+        assertThat(ready.getAsBoolean())
+                .as(() -> "messages received " + received + ", connection ended " + ended + ", service " + describeService())
+                .isTrue();
+    }
+
+    private String describeService() {
+        return app.answerTo("""
+                reduce [
+                    'stopped service/stopped?
+                    'last-error attempt [form system/state/last-error]
+                    'peers collect [
+                        foreach peer service-socket/peers [
+                            keep/only reduce [open? peer/port peer/incoming peer/port/data]
+                        ]
+                    ]
+                ]
+                """);
     }
 }
