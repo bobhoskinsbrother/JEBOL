@@ -97,7 +97,7 @@ downloaded from GitHub before it goes to any system's store.
 - **Each download is made on CI from one pinned Temurin,** tried where there is no Java,
   and removed again. On Ubuntu the `.deb` is 87 MB, and 193 MB installed. `ci release`
   makes all of them round the one jar, and each has been built on the machine that is to
-  build it, and opened there. Left: seeing `ci release` do so.
+  build it, and opened there. A rehearsal of `ci release` made them all, 2027-01-02.
 - **The window says when there is a newer version,** from
   `jebol.dev/assets/newest-version.txt`, and its button opens
   `jebol.dev/start/download.html`. The first is there, and a test holds it to
@@ -109,14 +109,18 @@ downloaded from GitHub before it goes to any system's store.
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar and the five
   downloads below, the `jebol` command's files for Homebrew and WinGet, and the libraries
   once there is a signing key. Once GitHub has the release it fills APT's repository and
-  adds the formula to Homebrew's, `homebrew-jebol`, which is the owner's to make. Left:
-  the signing key, and WinGet's manifests, which go to Microsoft's list as a pull request.
+  adds the formula to Homebrew's, `homebrew-jebol`. The keys and both repositories are
+  there. `ci release rehearse` does it all but sends nothing, and passed 2027-01-02. What
+  it cannot rehearse is the upload to Maven Central and to the Plugin Portal. Left:
+  WinGet's manifests, which go to Microsoft's list as a pull request.
 - **APT's repository is at `https://apt.jebol.dev/`,** the owner, 2027-01-02: a GitHub
-  repository of its own, as each release brings a `.deb` of 40 MB. APT looks for upgrades
+  repository of its own, as each release brings a `.deb` of 82 MB. APT looks for upgrades
   where it found the last version, so the address cannot change after the first release.
   The repository, `apt-jebol`, and the domain's record are made. `ci release` replaces
   what it holds, its history too, so it never grows past one release. The
-  address works over HTTPS. Left: letting the release token write to the repository.
+  address works over HTTPS, and the rehearsal's package was installed from its signed
+  repository in a clean Ubuntu, and removed. GitHub takes no file over 100 MB, so the
+  package has 18 MB left to grow.
 - **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
   `apps/starting.html` and `debugging/llm.html` link to `jebol-devtools.jar` in GitHub's
   latest release, and there is no release, so each answers 404. The first release puts
@@ -141,7 +145,7 @@ downloaded from GitHub before it goes to any system's store.
   one, and otherwise the app's tests. The owner agreed to the rest the same day:
   - **`jebol --help` lists the commands** after the switches.
   - **The package manager installs the Java.** The dev tools need a JDK 25 to run, debug
-    and package. Naming it as a dependency keeps the package near 40 MB, and nobody
+    and package. Naming it as a dependency keeps the package near 82 MB, and nobody
     has two.
   - **R3's nine extensions come with it,** beside the jar as in the distribution, so that
     `import` finds them.
