@@ -25,8 +25,10 @@ val published = file(tools.file(providers.gradleProperty("jebolRepository").getO
 val hasAndroidRuntime = published.resolve("dev/jebol/jebol-android").isDirectory
 val hasIosRuntime = published.resolve("dev/jebol/jebol-ios").isDirectory
 
+configurations.runtimeClasspath { extendsFrom(interpreterJar) }
+
 dependencies {
-    implementation(jebol("jebol-interpreter"))
+    compileOnly(jebol("jebol-interpreter"))
     compileOnly(jebol("jebol-debugger"))
     "testFixturesImplementation"(gradleTestKit())
     "testFixturesImplementation"(jebol("jebol-interpreter"))
@@ -201,13 +203,13 @@ tasks.jar {
 
 val devtoolsRepository = tools.layout.buildDirectory.dir("devtools-repo")
 
-publishing {
-    publications {
-        create<MavenPublication>("interpreter") {
-            artifactId = "jebol-interpreter"
-            artifact(provider { interpreterJar.singleFile }) { extension = "jar" }
-        }
+tasks.named<Jar>("jar") {
+    from(contentsOf(interpreterJar)) {
+        exclude("META-INF/MANIFEST.MF")
     }
+}
+
+publishing {
     repositories {
         maven {
             name = "devtools"
@@ -222,9 +224,18 @@ afterEvaluate {
     }
 }
 
+val emptyDevtoolsRepository = tasks.register<Delete>("emptyDevtoolsRepository") {
+    description = "Take out of build/devtools-repo what an earlier build published"
+    delete(devtoolsRepository)
+}
+
+tasks.withType<PublishToMavenRepository>().configureEach {
+    dependsOn(emptyDevtoolsRepository)
+}
+
 val publishDevtools = tasks.register("publishDevtools") {
     group = "publishing"
-    description = "Publish the plugin, and the interpreter it reads app.reb with, into build/devtools-repo"
+    description = "Publish the plugin into build/devtools-repo"
     dependsOn("publishAllPublicationsToDevtoolsRepository")
 }
 
@@ -371,6 +382,7 @@ fun Test.runsTheDevtoolsJar() {
 tasks.named<Test>("endToEndTests") {
     dependsOn(publishDevtools, jebolCommand)
     runsTheDevtoolsJar()
+    systemProperty("jebol.pluginRepository", devtoolsRepository.get().asFile.path)
     systemProperty("jebol.commandFolder", jebolCommand.get().destinationDir.path)
     systemProperty("jebol.commandDeclaration", jebolDeclaration.path)
     if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {

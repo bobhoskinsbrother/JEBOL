@@ -612,6 +612,16 @@ rule TheLibrariesForJavaProjects {
     ensures: documents_what_a_host_program_calls(folder)
 }
 
+-- A Gradle build takes the plugin from the Plugin Portal, and nothing else from
+-- anywhere: what the plugin reads an app with is in its own jar. So no other
+-- repository has to be named in the build, and no library has to be published before it.
+rule TheGradlePluginNeedsNothingElse {
+    when: the_plugin_is_published(folder)
+
+    ensures: holds_only(folder, {"jebol-devtools", "dev.jebol.devtools.gradle.plugin"})
+    ensures: names_no_other_library(folder, "jebol-devtools")
+}
+
 -- The dev tools' own app is given out under a name that no release changes, so an
 -- address of the newest release's file is the same for each. Beside each file is its
 -- checksum, as `sha256sum --check` reads it. The app carries the jar that the release

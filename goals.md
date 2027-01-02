@@ -222,9 +222,9 @@ The path to the rest:
 2. CI: `ci release` signs the libraries that `./gradlew :publishing:central:writeLibraries`
    writes, has Central check them, and publishes them once GitHub has the rest; a test
    builds an outside project against them. Done but for the key, and for the plugin on the
-   Plugin Portal. The plugin depends on `dev.jebol:jebol-interpreter`, which goes to no
-   repository, so published as it is it would work for nobody: it is to depend on
-   `jebol-core` on Central, under the release's number, and so is published after it.
+   Plugin Portal. It holds all it needs, so it waits for no library. The Portal looks at a
+   new plugin by hand, which can take a few days, so its first version goes there ahead of
+   the release. It takes a key and a secret, which the owner's account there gives.
 3. **The docs are brought up to date after the packaging and the release work,** the
    owner, 2027-01-01: how to install `jebol` with each package manager, how to upgrade and
    remove it, the dev tools' app, and every page that tells its reader to download the jar
