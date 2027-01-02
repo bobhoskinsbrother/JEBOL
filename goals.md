@@ -115,8 +115,8 @@ downloaded from GitHub before it goes to any system's store.
   repository of its own, as each release brings a `.deb` of 40 MB. APT looks for upgrades
   where it found the last version, so the address cannot change after the first release.
   The repository, `jebol-apt`, and the domain's record are made. `ci release` replaces
-  what it holds, its history too, so it never grows past one release. Left: GitHub's
-  certificate for the address, and letting the release token write to the repository.
+  what it holds, its history too, so it never grows past one release. The
+  address works over HTTPS. Left: letting the release token write to the repository.
 - **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
   `apps/starting.html` and `debugging/llm.html` link to `jebol-devtools.jar` in GitHub's
   latest release, and there is no release, so each answers 404. The first release puts
@@ -186,7 +186,8 @@ downloaded from GitHub before it goes to any system's store.
     | WinGet | the package, its folder, its command's link and what it added to `PATH`; the setting that allows a manifest from a folder, put back as it was |
     | All three | the app's own files, its running service, the web server the try started, and the signing key made for it, which is never one of the maker's |
 - **The download page gives each file's checksum,** signed with JEBOL's key, as the apps
-  may not be signed. Agreed, 2026-12-31.
+  may not be signed. Agreed, 2026-12-31. `ci release` publishes them as
+  `checksums.txt.asc` once there is a key. Left: the page.
 - **The app says when there is a newer one.** A package manager upgrades the command, and
   nothing upgrades an app that was downloaded. Agreed, 2026-12-31.
 - **The Intel Mac's app is built by CI.** `jpackage` builds for the system and processor of
