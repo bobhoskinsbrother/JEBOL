@@ -47,12 +47,13 @@ record StartedProcess(Process process) implements AutoCloseable {
 
     private void awaitOwnEnd() {
         try {
-            if (process.waitFor(EndOfProcess.SECONDS_TO_END, TimeUnit.SECONDS)) {
-                return;
+            if (!process.waitFor(EndOfProcess.SECONDS_TO_END, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
             }
+            process.waitFor();
         } catch (InterruptedException stopped) {
+            process.destroyForcibly().onExit().join();
             Thread.currentThread().interrupt();
         }
-        process.destroyForcibly().onExit().join();
     }
 }

@@ -63,11 +63,12 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
     }
 
     @AfterEach
-    void stop() {
-        List<ProcessHandle> started = Stream.concat(Stream.ofNullable(session).map(Process::toHandle),
-                programs.stream()).toList();
-        List<CompletableFuture<ProcessHandle>> ends = started.stream().map(ProcessHandle::onExit).toList();
-        started.forEach(ProcessHandle::destroyForcibly);
+    void stop() throws InterruptedException {
+        List<CompletableFuture<ProcessHandle>> ends = programs.stream().map(ProcessHandle::onExit).toList();
+        if (session != null) {
+            session.destroyForcibly().waitFor();
+        }
+        programs.forEach(ProcessHandle::destroyForcibly);
         ends.forEach(end -> end.orTimeout(20, TimeUnit.SECONDS).join());
     }
 

@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 public final class DevtoolsWindow {
@@ -46,10 +45,13 @@ public final class DevtoolsWindow {
         }
         Process window = starting.start();
         Thread stopping = new Thread(() -> {
-            CompletableFuture<Process> end = window.onExit();
             window.descendants().forEach(ProcessHandle::destroy);
             window.destroy();
-            end.join();
+            try {
+                window.waitFor();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
             deleteTree(unpacked);
         });
         Runtime.getRuntime().addShutdownHook(stopping);

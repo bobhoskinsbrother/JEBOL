@@ -435,8 +435,11 @@ jars of the last one, and Windows refuses that while a process still has them op
 On Windows, <code>onExit()</code> asked for after <code>destroy()</code> completes as soon as
 the process has an exit code, a few milliseconds before its files are closed: the files
 could not be deleted in 623 tries of 630. Asked for before <code>destroy()</code>, it was
-right in all of 629. <code>Process.waitFor()</code> is right after it too, for a process one
-started oneself.</p>
+right in all of 629 on a machine with little to do. On a busy one the wait, which starts on
+a thread of its own, can come after the end, and two runs of CI failed so. So a process
+one started oneself is waited for with <code>Process.waitFor()</code> without a time, which
+waits for the process whenever it is asked. A program started by another has only
+<code>onExit()</code>.</p>
 
 <p><strong>The LLM says where the app runs:</strong> on this computer, on a page, on an Android phone or
 in the iOS simulator. No browser is opened for a page. The LLM is given the address,
