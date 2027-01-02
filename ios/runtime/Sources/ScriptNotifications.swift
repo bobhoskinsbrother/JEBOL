@@ -63,6 +63,7 @@ final class ScriptNotifications {
         let kind = response.actionIdentifier == UNNotificationDismissActionIdentifier
             ? JEBOL_FIRING_NOTIFICATION_DISMISSED
             : JEBOL_FIRING_NOTIFICATION_CLICKED
+        Self.log.notice("iOS says a notification was \(kind == JEBOL_FIRING_NOTIFICATION_DISMISSED ? "dismissed" : "clicked", privacy: .public)")
         if !NativeRuntime.shared.fire(kind, name: key) {
             Self.log.error("the runtime refused the answer to \(key, privacy: .public)")
         }

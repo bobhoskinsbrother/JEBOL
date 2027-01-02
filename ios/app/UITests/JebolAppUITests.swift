@@ -168,7 +168,7 @@ final class JebolAppUITests: XCTestCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         expectContained("waiting", in: app.staticTexts["output"])
         XCUIDevice.shared.press(.home)
-        openThroughView(notificationInCentre(titled: "ring", pulledOver: springboard, in: springboard),
+        openThroughView(notificationInCentre(titled: "ring", in: springboard),
                         titled: "JEBOL", in: springboard)
         expectContained(#""rang""#, in: app.staticTexts["result"])
         app.terminate()
@@ -386,7 +386,7 @@ final class JebolAppUITests: XCTestCase {
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         expectContained("shown", in: app.staticTexts["output"])
-        let entry = notificationInCentre(titled: title, pulledOver: app, in: springboard)
+        let entry = notificationInCentre(titled: title, in: springboard)
         entry.swipeLeft()
         let row = entry.frame
         let clear = springboard.buttons.matching(NSPredicate { button, _ in
@@ -422,7 +422,7 @@ final class JebolAppUITests: XCTestCase {
         expectContained("shown, quitting", in: app.staticTexts["output"])
         XCUIDevice.shared.press(.home)
         app.terminate()
-        openThroughView(notificationInCentre(titled: title, pulledOver: springboard, in: springboard),
+        openThroughView(notificationInCentre(titled: title, in: springboard),
                         titled: title, in: springboard)
         if !app.wait(for: .runningForeground, timeout: 30) {
             failShowing(springboard, "the tap did not start the app")
@@ -431,27 +431,44 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
-    private func notificationInCentre(titled title: String, pulledOver screen: XCUIApplication,
-                                      in springboard: XCUIApplication) -> XCUIElement {
-        let top = screen.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
-        top.press(forDuration: 0.1, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.75)))
-        let banner = springboard.descendants(matching: .any).matching(identifier: "NotificationShortLookView")
-            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        if banner.waitForExistence(timeout: 5) && banner.isHittable {
-            return banner
+    private func openNotificationCentre(in springboard: XCUIApplication) -> XCUIElement {
+        let centre = springboard.otherElements["combined-list-view"]
+        let centreIsOpen = NSPredicate { _, _ in centre.exists && centre.frame.minY == 0 }
+        let passingBanner = springboard.descendants(matching: .any)
+            .matching(identifier: "NotificationShortLookView").firstMatch
+        for _ in 1...3 {
+            let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
+            let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.75))
+            top.press(forDuration: 0.1, thenDragTo: bottom)
+            let opened = XCTNSPredicateExpectation(predicate: centreIsOpen, object: nil)
+            if XCTWaiter.wait(for: [opened], timeout: 3) == .completed { return centre }
+            let passed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                   object: passingBanner)
+            _ = XCTWaiter.wait(for: [passed], timeout: 30)
         }
-        let group = springboard.descendants(matching: .any).matching(identifier: "ListCell")
+        failShowing(springboard, "Notification Centre did not open")
+        return centre
+    }
+
+    private func notificationInCentre(titled title: String, in springboard: XCUIApplication) -> XCUIElement {
+        let centre = openNotificationCentre(in: springboard)
+        let entry = centre.descendants(matching: .any).matching(identifier: "NotificationShortLookView")
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        if entry.waitForExistence(timeout: 5) && entry.isHittable {
+            return entry
+        }
+        let group = centre.descendants(matching: .any).matching(identifier: "ListCell")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         if !group.waitForExistence(timeout: 30) {
             failShowing(springboard, "the notification is not in Notification Centre")
         }
         group.tap()
         let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"),
-                                               object: banner)
+                                               object: entry)
         if XCTWaiter.wait(for: [opened], timeout: 10) != .completed {
             failShowing(springboard, "the notification's group did not open")
         }
-        return banner
+        return entry
     }
 
     private func openThroughView(_ entry: XCUIElement, titled title: String, in springboard: XCUIApplication) {
