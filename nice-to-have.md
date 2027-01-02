@@ -657,3 +657,26 @@ app can try Shift+Enter or Shift+Tab, though an app can tell them apart.
 
 **Done when** a test goes back a field with Shift+Tab and starts a line with Shift+Enter on
 each of them, and the guide says how.
+
+### 50. A smaller `jebol-devtools.jar`
+
+The owner, 2027-01-02, on seeing that the release's jar is 79 MB. The command and every
+app to download carry that jar, so each of them is as much larger.
+
+It holds a built JEBOL for each system that an app is packaged for, so that packaging
+neither compiles one nor downloads it:
+
+| What | In the jar |
+| --- | --- |
+| iOS: full and core, each for an iPhone and for the simulator | 40.2 MB |
+| The web: full and core | 14.5 MB |
+| The desktop's jars | 9.0 MB |
+| The twelve extensions | 5.6 MB |
+| Android | 4.5 MB |
+| The dev tools, the guide and the fonts | about 4 MB |
+
+Only a Mac with Xcode can use the part for iOS. GitHub takes no file over 100 MB in a
+repository, and the package for APT, which is in one, is 83 MB.
+
+- **To be decided: how.** The owner has two or three ways in mind, and says which before
+  any of it is planned. Leaving iOS out of the downloads for Linux and Windows is not one.
