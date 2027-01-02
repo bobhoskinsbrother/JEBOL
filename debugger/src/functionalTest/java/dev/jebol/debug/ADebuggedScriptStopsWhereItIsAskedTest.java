@@ -626,6 +626,34 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     }
 
     @Test
+    @DisplayName("an error that text the script loaded catches stops the run only when every one is asked for")
+    void loadedTextCatchesItsErrors() {
+        String source = """
+                REBOL []
+                part: func [n] [
+                    10 / n
+                ]
+                do {a: try [part 0]}
+                do load {b: attempt [part 0]}
+                run: func [code [block!]] [try code]
+                run load {part 0}
+                do {part 0}
+                """;
+        session.stopAtErrors(ErrorStops.UNCAUGHT);
+        start(source);
+
+        assertThat(awaitStop()).startsWith("error").contains("attempt to divide by zero");
+        assertThat(place()).isEqualTo("part:3");
+        assertThat(lineOfCaller()).isEqualTo(9);
+        assertThat(goOn()).isEqualTo(ENDED);
+
+        session.stopAtErrors(ErrorStops.EVERY);
+        start(source);
+        awaitStop();
+        assertThat(lineOfCaller()).isEqualTo(5);
+    }
+
+    @Test
     @DisplayName("an error about a block says the line of the block where it went wrong")
     void anErrorSaysTheLineOfItsBlock() {
         session.stopAtErrors(ErrorStops.UNCAUGHT);

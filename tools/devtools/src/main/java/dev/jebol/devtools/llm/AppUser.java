@@ -47,8 +47,7 @@ final class AppUser {
     }
 
     void settleIn() {
-        evaluate(LIBRARY + "/do " + LIBRARY + "/bind " + LIBRARY + "/load/all " + quote(readScript()) + " " + LIBRARY
-                + " none");
+        evaluate(LIBRARY + "/do " + LIBRARY + "/bind [" + readScript() + "\n] " + LIBRARY + " none");
     }
 
     private static String readScript() {
@@ -125,7 +124,11 @@ final class AppUser {
             news.whenComplete((given, failed) -> debuggee.wake());
             boolean hasCome = debuggee.awaitAnswer(news, run, Duration.ofNanos(until - System.nanoTime()));
             if (!news.isDone()) {
-                return new Doing(names, outcomes, hasCome ? describeWhy(run) : How.OUT_OF_TIME);
+                How how = hasCome ? describeWhy(run) : How.OUT_OF_TIME;
+                if (how == How.APP_STOPPED) {
+                    readOutcomesBeforeStop(outcomes);
+                }
+                return new Doing(names, outcomes, how);
             }
             Optional<Message> given = DebuggerLine.readIfGiven(news);
             if (given.isEmpty()) {
@@ -134,6 +137,12 @@ final class AppUser {
             outcomes.addAll(readOutcomes(readString(given.get())));
         }
         return new Doing(names, outcomes, How.DONE);
+    }
+
+    private void readOutcomesBeforeStop(List<TestOutcome> outcomes) {
+        while (readValue(evaluate(USER + "news-after " + outcomes.size())) instanceof StringValue molded) {
+            outcomes.addAll(readOutcomes(molded.text()));
+        }
     }
 
     private How describeWhy(int run) {

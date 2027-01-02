@@ -91,11 +91,19 @@ public class TranscodeNative extends DefaultNative {
             throw Raised.of(EvaluationFailure.PAST_END);
         }
         if (asked.answeringValueAlone()) {
-            return Lists.first(values);
+            return loadedByRunningCode(Lists.first(values));
         }
-        return reading.markWhereLinesStart(BlockValue.of(stopsShortOfEnd(asked)
+        AnyBlockValue read = reading.markWhereLinesStart(BlockValue.of(stopsShortOfEnd(asked)
                 ? withWhatWasLeftUnread(asked, values, reading)
                 : values));
+        return loadedByRunningCode(read);
+    }
+
+    private static Value loadedByRunningCode(Value read) {
+        if (read instanceof AnyBlockValue block) {
+            block.markLoadedByRunningCode();
+        }
+        return read;
     }
 
     private boolean needsMoreText(Reading asked, Transcoder.Reading reading) {

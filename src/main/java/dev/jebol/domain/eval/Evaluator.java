@@ -216,7 +216,7 @@ public final class Evaluator {
             return evaluateForgivingStrandedOperator(code, context);
         }
         catchersOpen.push(new Catcher(
-                code.storage().knowsItsSource() || isInnermostBlockWrittenInScript(), walksInProgress.size()));
+                code.storage().isWrittenInScript() || isInnermostBlockWrittenInScript(), walksInProgress.size()));
         try {
             return evaluateForgivingStrandedOperator(code, context);
         } finally {
@@ -226,7 +226,7 @@ public final class Evaluator {
 
     private boolean isInnermostBlockWrittenInScript() {
         return !walksInProgress.isEmpty() && !walksInProgress.peek().isEmpty()
-                && walksInProgress.peek().peek().code.storage().knowsItsSource();
+                && walksInProgress.peek().peek().code.storage().isWrittenInScript();
     }
 
     private boolean willErrorBeCaught() {
@@ -766,7 +766,9 @@ public final class Evaluator {
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }
-        return walk(bindIntoUserContext(read.values().orElseThrow()), findUserContext(), 1);
+        AnyBlockValue code = read.values().orElseThrow();
+        code.markLoadedByRunningCode();
+        return walk(bindIntoUserContext(code), findUserContext(), 1);
     }
 
     public AnyBlockValue bindIntoUserContext(AnyBlockValue code) {

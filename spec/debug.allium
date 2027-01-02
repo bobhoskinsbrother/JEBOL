@@ -304,6 +304,8 @@ rule AnotherAwaitedValueTakesThePlaceOfTheFirst {
 -- JEBOL's own library catches errors too. One of its own that it catches counts as
 -- caught, and one from the script's code that it runs, as DO of a file does, does
 -- not: the library raises that again.
+-- Text that a script loads as it runs is the script's code too, so a TRY in it
+-- catches as one in the file does, though the text has no file and no lines.
 rule AnErrorStopsTheRunBeforeItUnwinds {
     when: ErrorRaised(run, raised)
     requires: run.status = running

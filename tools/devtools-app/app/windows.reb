@@ -4,8 +4,7 @@ app-windows: make object! [
     library: "system/contexts/lib/"
     user: "system/options/app-user/"
     install: ajoin [
-        library "do " library "bind " library "load/all "
-        mold read/string %app-user.reb " system/contexts/lib none"
+        library "do " library "bind [" read/string %app-user.reb "^/] system/contexts/lib none"
     ]
 
     track: func [query] [

@@ -20,6 +20,8 @@ public final class BlockStorage extends ProtectableStorage {
 
     private SourceLines sourceLines;
 
+    private boolean isLoadedByRunningCode;
+
     public BlockStorage() {
         items = EMPTY;
     }
@@ -91,6 +93,14 @@ public final class BlockStorage extends ProtectableStorage {
 
     public boolean knowsItsSource() {
         return sourceLines != null;
+    }
+
+    public void markLoadedByRunningCode() {
+        isLoadedByRunningCode = true;
+    }
+
+    public boolean isWrittenInScript() {
+        return isLoadedByRunningCode || knowsItsSource();
     }
 
     public Optional<String> sourceFile() {
@@ -231,6 +241,7 @@ public final class BlockStorage extends ProtectableStorage {
                 setLineBreakAt(marked - startingAt + 1, true);
             }
         }
+        isLoadedByRunningCode = older.isLoadedByRunningCode;
         if (older.sourceLines != null) {
             sourceLines = older.sourceLines.copyFrom(startingAt);
         }

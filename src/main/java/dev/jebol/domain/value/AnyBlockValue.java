@@ -166,7 +166,9 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
 
         private Value readSourceToNoughtByte(String source, Optional<SourceOrigin> origin, Maker maker) {
             int endsAt = source.indexOf('\0');
-            return as(maker.readSource(endsAt < 0 ? source : source.substring(0, endsAt), origin));
+            AnyBlockValue read = maker.readSource(endsAt < 0 ? source : source.substring(0, endsAt), origin);
+            read.markLoadedByRunningCode();
+            return as(read);
         }
     }
 
@@ -381,6 +383,15 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
             throw Raised.differentKindsOfSet(this, other);
         }
         return BlockValue.of(keeping.from(remaining(), theirs.remaining()));
+    }
+
+    public void markLoadedByRunningCode() {
+        storage.markLoadedByRunningCode();
+        for (int at = 1; at <= storage.length(); at++) {
+            if (storage.at(at) instanceof AnyBlockValue inner) {
+                inner.markLoadedByRunningCode();
+            }
+        }
     }
 
     @Override

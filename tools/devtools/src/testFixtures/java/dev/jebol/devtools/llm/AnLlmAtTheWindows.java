@@ -47,6 +47,8 @@ public record AnLlmAtTheWindows(AnAppAnLlmWorksOn app) {
         stopsInWhatAButtonDoes();
         repeatsItsStepsAfterASave();
         testsTheApp();
+        judgesATestByTheErrorsInItsOwnCode();
+        blamesTheTestTheAppStoppedIn();
         findsTheAppWhereATestStoppedIt();
     }
 
@@ -222,6 +224,55 @@ public record AnLlmAtTheWindows(AnAppAnLlmWorksOn app) {
         assertThat(llm().use("test_app", AT_LENGTH.with("file", "first"))).contains("1 passed, 0 failed");
         assertThat(llm().use("test_app", AT_LENGTH.with("name", "a note is kept"))).contains("1 passed, 0 failed");
         assertThat(llm().failureOf("test_app", AT_LENGTH.with("name", "no such test"))).contains("no such test");
+    }
+
+    private static String halvingApp() {
+        return NOTES.replace("view/options [", """
+                half: func [n [integer!]] [
+                    if odd? n [cause-error 'user 'message ["odd"]]
+                    n / 2
+                ]
+                view/options [
+                    button "Halve" do [half 3]""");
+    }
+
+    private void judgesATestByTheErrorsInItsOwnCode() throws IOException {
+        app.save("main.reb", halvingApp());
+        app.save("tests/caught.reb", """
+                test "one before" [expect [2 = half 4]]
+                test "caught by try" [expect [error? try [half 3]]]
+                test "caught in a step" [refused: try [half 3]  expect [error? refused]]
+                test "caught by attempt" [expect [none? attempt [half 3]]]
+                test "caught by nothing in a step" [half 3]
+                test "caught by nothing in a condition" [expect/within [half 3] 0.1]
+                test "one after" [expect [3 = half 6]]
+                """);
+
+        assertTells(llm().use("test_app", AT_LENGTH.with("file", "caught")), """
+                5 passed, 2 failed
+                FAILED tests/caught.reb "caught by nothing in a step"
+                line 5: test "caught by nothing in a step" [half 3]
+                odd
+                FAILED tests/caught.reb "caught by nothing in a condition"
+                expected [half 3], which failed: odd
+                passed tests/caught.reb "one after"
+                """);
+    }
+
+    private void blamesTheTestTheAppStoppedIn() throws IOException {
+        app.save("tests/blamed.reb", """
+                test "one before" [expect [2 = half 4]]
+                test "stops the app" [click "Halve"]
+                test "one after" [expect [3 = half 6]]
+                """);
+
+        assertTells(llm().use("test_app", AT_LENGTH.with("file", "blamed")), """
+                1 passed, 1 failed
+                FAILED tests/blamed.reb "stops the app"
+                The app stopped in the middle of it
+                passed tests/blamed.reb "one before"
+                not run: tests/blamed.reb "one after"
+                """);
     }
 
     private void findsTheAppWhereATestStoppedIt() throws IOException {

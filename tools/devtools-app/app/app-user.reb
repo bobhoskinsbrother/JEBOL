@@ -375,6 +375,13 @@ unless select system/options 'app-user [
             :outcome
         ]
 
+        as-code-of-test: func [
+            "This code as part of the text of the test, so an error in it is caught there and stops nothing"
+            code [block!]
+        ] [
+            append copy/part script 0 code
+        ]
+
         is-met?: func [condition [block!]] [
             set/any 'newest-value run-code condition
             all [not error? :newest-value not unset? :newest-value :newest-value]
@@ -442,9 +449,9 @@ unless select system/options 'app-user [
         do-script: func [/local outcome at after own-queue] [
             at: script
             own-queue: queue
-            set/any 'outcome run-code [do/next at 'after]
+            set/any 'outcome run-code as-code-of-test [do/next at 'after]
             if same? own-queue queue [
-                either error? :outcome [fail say-error outcome at] [script: after]
+                either after [script: after] [fail say-error outcome at]
                 foreach step queue [append/only step at]
             ]
         ]
