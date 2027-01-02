@@ -48,6 +48,17 @@ class AWindowsKeysSayWhatWasHeldTest {
                 .isEqualTo(new ScreenEventDetail.Typed('\t', held));
     }
 
+    @Test
+    @DisplayName("Enter is the character 13 on a desktop, as in a browser and on a phone")
+    void enterIsCarriageReturn() {
+        assertThat(press(KeyEvent.VK_ENTER, 0, '\n').detail())
+                .isEqualTo(new ScreenEventDetail.Typed('\r', HeldKeys.NONE));
+        assertThat(press(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK, '\n').detail())
+                .isEqualTo(new ScreenEventDetail.Typed('\r', new HeldKeys(false, true)));
+        assertThat(press(KeyEvent.VK_J, InputEvent.CTRL_DOWN_MASK, '\n').detail())
+                .isEqualTo(new ScreenEventDetail.Typed('\n', new HeldKeys(true, false)));
+    }
+
     @ParameterizedTest(name = "Command and {0} is the character {1}")
     @CsvSource({"a, 1", "c, 3", "v, 22", "x, 24"})
     @DisplayName("on a Mac, Command with A, C, V or X is the character that Control makes of it")

@@ -641,6 +641,7 @@ public final class DesktopScreen extends GobScreen {
         };
         FrameListeners listeners = new FrameListeners(closing, stateChanges, moves, keys);
         listeners.attachTo(frame);
+        frame.setFocusTraversalKeysEnabled(false);
         frameListeners.put(frame, listeners);
         frame.getContentPane().addMouseListener(new MouseListener() {
 
@@ -706,6 +707,8 @@ public final class DesktopScreen extends GobScreen {
         }
     }
 
+    private static final char RETURN = '\r';
+
     private void queueKey(int keyCode, char typed, HeldKeys held, ScreenEventType typing,
                           ScreenEventType naming, GobValue window) {
 
@@ -715,7 +718,7 @@ public final class DesktopScreen extends GobScreen {
             return;
         }
         if (typed != KeyEvent.CHAR_UNDEFINED) {
-            post(typing, window, new ScreenEventDetail.Typed(typed, held));
+            post(typing, window, new ScreenEventDetail.Typed(keyCode == KeyEvent.VK_ENTER ? RETURN : typed, held));
         }
     }
 
