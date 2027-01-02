@@ -196,10 +196,9 @@ downloaded from GitHub before it goes to any system's store.
   `nice-to-have.md`.
 - **Tried where nothing is installed.** On each system, with no Java on it: download
   and open it, make an app, run it, change it while it is open, debug it, and package it.
-- **What packaging asks of the system.** On Windows the dev tools make the app's folder
-  and a setup program. The setup program needs the WiX toolset, which Windows does not
-  have, so the app either carries it, if its licence allows, or makes the folder alone. Android's SDK and Xcode are the makers'
-  own and stay a thing to install, for those who make phone apps.
+- **What packaging asks of the system.** Android's SDK and Xcode are the makers' own and
+  stay a thing to install, for those who make phone apps. WiX is the same for a Windows
+  setup program, and without it an app is its folder, zipped (decision 116).
 - **Nothing is paid to release JEBOL,** on principle: the owner, 2026-12-31. No
   certificate or membership is bought, so only free signing is used:
 

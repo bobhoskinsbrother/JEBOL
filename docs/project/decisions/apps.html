@@ -577,6 +577,32 @@ stopped, with Windows' SmartScreen running, which most likely was asking a quest
 source gives a package from Microsoft's repository trust without one. So the installer is tried with
 Windows' own <code>msiexec</code>, and WinGet lists it and removes it.</p>
 
+<h2 id="decision-116">116. What is given out is made round one jar, and needs nothing else</h2>
+
+<p>The owner, 2026-12-26, asked that the dev tools' app have nothing more to install.</p>
+
+<p><strong>One jar is built, and everything else carries it.</strong> Only a Mac makes the iOS part, so the
+Mac builds <code>jebol-devtools.jar</code>. Each system's app, the <code>jebol</code> command and the Gradle
+plugin are then made round that same file, named by <code>-PreleasedJar</code>. Building it again on
+each system would give a Windows app that cannot package for iOS.</p>
+
+<p><strong>The app carries a Java with the tools it uses,</strong> made with <code>jlink</code>, and not a whole
+JDK. Running, debugging and packaging need Java's own tools, so an ordinary trimmed Java would
+not do. It links the smaller Java of an app it packages from its own.</p>
+
+<p><strong>WiX is not carried.</strong> Without it a Windows app is its folder, zipped, and the command says
+how to get WiX for a setup program. So nobody is stopped, and the download is not made larger
+for the few who want an installer.</p>
+
+<p><strong>The Gradle plugin's jar holds the interpreter it reads <code>app.reb</code> with.</strong> The plugin
+comes from the Plugin Portal and JEBOL's libraries from Maven Central. Naming one of them as
+a dependency would make each build declare both repositories, and the plugin wait for Central.
+The cost is a jar of 38 MB, and no other repository.</p>
+
+<p><strong>What cannot be taken back goes last.</strong> A version on Maven Central or the Plugin Portal can
+never be replaced. So a release has both check what they are to get before anything is
+published, and gives it to them once GitHub has the rest.</p>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
