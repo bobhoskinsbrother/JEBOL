@@ -215,16 +215,18 @@ downloaded from GitHub before it goes to any system's store.
 
 The path to the rest:
 
-1. The owner: an account on the Plugin Portal, and the signing key, which
-   `~/Code/jebol-ci/bin/keep-signing-key` makes and keeps, showing it to nobody. Its public
-   half then goes to the key servers that Central reads. The account on Central and its
+1. The owner: an account on the Plugin Portal, whose key and secret
+   `~/Code/jebol-ci/bin/keep-plugin-portal-key` asks for and keeps, and the signing key,
+   which `~/Code/jebol-ci/bin/keep-signing-key` makes and keeps, showing it to nobody. Its
+   public half then goes to the key servers that Central reads. The account on Central and its
    user token are had; the token is with CI's other secrets.
 2. CI: `ci release` signs the libraries that `./gradlew :publishing:central:writeLibraries`
    writes, has Central check them, and publishes them once GitHub has the rest; a test
-   builds an outside project against them. Done but for the key, and for the plugin on the
-   Plugin Portal. It holds all it needs, so it waits for no library. The Portal looks at a
-   new plugin by hand, which can take a few days, so its first version goes there ahead of
-   the release. It takes a key and a secret, which the owner's account there gives.
+   builds an outside project against them. It also has the Plugin Portal check the plugin,
+   made of the released jar, and gives it to the Portal once GitHub has the rest. Done but
+   for the keys, and the Portal itself has not been asked yet, as it answers nothing without
+   one. The Portal looks at a new plugin by hand, which can take a few days, so the docs
+   name the plugin once it is there.
 3. **The docs are brought up to date after the packaging and the release work,** the
    owner, 2027-01-01: how to install `jebol` with each package manager, how to upgrade and
    remove it, the dev tools' app, and every page that tells its reader to download the jar
