@@ -56,6 +56,8 @@ public class WaitNative extends PortWakingNative {
 
     private static final double MILLISECONDS_IN_SECOND = 1000;
 
+    private static final long LONGEST_WAIT_MILLISECONDS = Long.MAX_VALUE / NANOSECONDS_IN_MILLISECOND / 2;
+
     @Override
     public String nativeName() {
         return "wait";
@@ -128,7 +130,8 @@ public class WaitNative extends PortWakingNative {
         boolean untilWoken = milliseconds.isEmpty() && namesPort(waitedOn);
         boolean isAtRest = untilWoken
                 || !isOnlyThese && !evaluator.isHandlingEvent() && waitsForUser(milliseconds.orElse(0L), evaluator);
-        long left = milliseconds.map(asked -> Math.max(0, asked)).orElse(0L);
+        long left = milliseconds.map(asked -> Math.max(0, asked)).orElse(0L) * NANOSECONDS_IN_MILLISECOND;
+        long counted = evaluator.ports().pause().readNanoseconds();
         while (true) {
             evaluator.deliverWhatWasPosted();
             if (isOnlyThese || evaluator.isHandlingEvent()) {
@@ -140,20 +143,18 @@ public class WaitNative extends PortWakingNative {
                 return woken;
             }
             long longest = pollMilliseconds(evaluator);
-            long slice = untilWoken ? longest : Math.min(longest, left);
-            long started = System.nanoTime();
+            long slice = untilWoken ? longest : Math.min(longest, Math.ceilDiv(left, NANOSECONDS_IN_MILLISECOND));
             if ((!untilWoken && left <= 0) || !sleepWithoutBeingInterrupted(slice, isAtRest, evaluator)) {
                 return NoneValue.none();
             }
-            left -= countTimePassedIn(slice, started, evaluator);
+            long now = evaluator.ports().pause().readNanoseconds();
+            left -= countTimePassed(slice * NANOSECONDS_IN_MILLISECOND, now - counted, evaluator);
+            counted = now;
         }
     }
 
-    private long countTimePassedIn(long slice, long started, Evaluator evaluator) {
-        if (!evaluator.postbox().isHoldingAnything()) {
-            return slice;
-        }
-        return Math.min(slice, (System.nanoTime() - started) / NANOSECONDS_IN_MILLISECOND);
+    private long countTimePassed(long slice, long passed, Evaluator evaluator) {
+        return evaluator.postbox().isHoldingAnything() ? passed : Math.max(slice, passed);
     }
 
     private Optional<Long> findHowLongToWaitAmong(List<Value> waitedOn) {
@@ -166,9 +167,10 @@ public class WaitNative extends PortWakingNative {
     }
 
     private long countMillisecondsIn(Value duration) {
-        return duration instanceof TimeValue(long nanoseconds)
+        long milliseconds = duration instanceof TimeValue(long nanoseconds)
                 ? nanoseconds / NANOSECONDS_IN_MILLISECOND
                 : (long) (MILLISECONDS_IN_SECOND * Comparison.asDouble(duration));
+        return Math.min(milliseconds, LONGEST_WAIT_MILLISECONDS);
     }
 
     private Value findWhicheverPortWoke(List<Value> waitedOn, Evaluator evaluator) {

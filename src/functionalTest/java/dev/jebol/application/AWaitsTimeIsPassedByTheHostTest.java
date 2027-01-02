@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
@@ -21,20 +22,37 @@ class AWaitsTimeIsPassedByTheHostTest {
         private final List<Long> askedFor = new ArrayList<>();
         private final boolean letsItPass;
         private final int mostPauses;
+        private final Duration takenByEach;
+        private long clock;
 
         ARecordedPause(boolean letsItPass) {
             this(letsItPass, Integer.MAX_VALUE);
         }
 
         ARecordedPause(boolean letsItPass, int mostPauses) {
+            this(letsItPass, mostPauses, Duration.ZERO);
+        }
+
+        ARecordedPause(boolean letsItPass, int mostPauses, Duration takenByEach) {
             this.letsItPass = letsItPass;
             this.mostPauses = mostPauses;
+            this.takenByEach = takenByEach;
+        }
+
+        static ARecordedPause taking(Duration takenByEach) {
+            return new ARecordedPause(true, 1000, takenByEach);
         }
 
         @Override
         public boolean pauseFor(long milliseconds) {
             askedFor.add(milliseconds);
+            clock += takenByEach.toNanos();
             return letsItPass && askedFor.size() < mostPauses;
+        }
+
+        @Override
+        public long readNanoseconds() {
+            return clock;
         }
     }
 
@@ -69,6 +87,43 @@ class AWaitsTimeIsPassedByTheHostTest {
     }
 
     @Test
+    @DisplayName("a wait whose slices take longer than they were asked to ends when its time has gone by")
+    void endsByTheClockWhenSlicesTakeLonger() {
+        ARecordedPause pause = ARecordedPause.taking(Duration.ofMillis(77));
+        Interpreter interpreter = makeAnInterpreterWithThePause(pause);
+
+        interpreter.run("wait 0.25");
+
+        assertThat(pause.askedFor).containsExactly(50L, 50L, 50L, 19L);
+    }
+
+    @ParameterizedTest(name = "slices of {0} ms")
+    @CsvSource({"10, 100", "11, 91", "77, 13", "1000, 1"})
+    @DisplayName("a second's wait with a window open is a second by the clock, however long a slice takes")
+    void endsByTheClockWithAWindowOpen(long taken, int pauses) {
+        ARecordedPause pause = ARecordedPause.taking(Duration.ofMillis(taken));
+        Interpreter interpreter = makeAnInterpreterWithThePause(pause);
+
+        interpreter.run("""
+                system/view/screen-gob: make gob! []
+                append system/view/screen-gob make gob! [size: 10x10]
+                wait 1""");
+
+        assertThat(pause.askedFor).hasSize(pauses);
+    }
+
+    @Test
+    @DisplayName("a slice the clock says was shorter than it was asked to be counts as its whole length")
+    void countsAtLeastEachSlice() {
+        ARecordedPause pause = ARecordedPause.taking(Duration.ofMillis(30));
+        Interpreter interpreter = makeAnInterpreterWithThePause(pause);
+
+        interpreter.run("wait 0.12");
+
+        assertThat(pause.askedFor).containsExactly(50L, 50L, 20L);
+    }
+
+    @Test
     @DisplayName("a host that will not let the time pass ends the wait there")
     void endsTheWaitWhenAPauseDoesNotHappen() {
         ARecordedPause pause = new ARecordedPause(false);
@@ -84,6 +139,18 @@ class AWaitsTimeIsPassedByTheHostTest {
     @ValueSource(strings = {"wait none", "wait [none]", "wait [1 = 2]", "wait [{a}]", "wait [50%]", "wait [[0.001]]"})
     @DisplayName("a wait given neither a length nor a port goes on until it is stopped")
     void goesOnUntilStoppedWithoutLength(String source) {
+        ARecordedPause pause = new ARecordedPause(true, 200);
+        Interpreter interpreter = makeAnInterpreterWithThePause(pause);
+
+        interpreter.run(source);
+
+        assertThat(pause.askedFor).hasSize(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"wait 1e15", "wait 9000000000000000000", "wait 290000:00:00"})
+    @DisplayName("a wait of more years than anybody has goes on until it is stopped")
+    void goesOnUntilStoppedWithAnEndlessLength(String source) {
         ARecordedPause pause = new ARecordedPause(true, 200);
         Interpreter interpreter = makeAnInterpreterWithThePause(pause);
 

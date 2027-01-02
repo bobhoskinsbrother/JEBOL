@@ -28,6 +28,10 @@ public interface PausePort {
      */
     boolean pauseFor(long milliseconds);
 
+    default long readNanoseconds() {
+        return System.nanoTime();
+    }
+
     /**
      * Ends the slice in progress early, from any thread, because something has
      * arrived for the script; that slice still counts as passed. A pause that

@@ -4384,6 +4384,17 @@ rule AWaitWithNoPortToWakeItLetsTimePass {
         -- not happen, and the wait ends there rather than failing.
 }
 
+-- The time is the host's clock's, as it is R3's. A pause may take longer than the
+-- slice it was asked for, as a browser makes it on a page nobody is looking at, and
+-- what is handled between two slices takes time too: both count, so the wait ends
+-- when its length has gone by. A slice counts as at least its own length, so a host
+-- whose clock stands still still ends the wait after the slices it was asked for.
+rule AWaitEndsByTheClock {
+    when: SliceOfAWaitPassed(wait, slice)
+    requires: not something_has_been_posted()
+    ensures: wait.left = wait.left - longest_of(slice, passed_on_the_clock_since_the_last_slice(wait))
+}
+
 -- Rebol's awake for the system port processes every event, whichever ports
 -- WAIT was given, unless WAIT was given /ONLY. So a script that opens a window
 -- and then waits for time in a loop has the window painted and hears what is
@@ -4400,7 +4411,7 @@ rule EveryWaitServesTheWindows {
             what_is_done_in_the_windows_is_handled_while_it_waits()
 
     @guidance
-        -- What is handled does not shorten the wait.
+        -- What is handled does not end the wait, and is part of its time.
 }
 
 -- What is done in the windows is handled one thing at a time. An action that
@@ -13480,9 +13491,7 @@ rule DoCallbackRunsWhatTheEventCarries {
 
 -- WAIT takes what an extension posted, before each look at the ports. Given
 -- a time, it looks again after every slice of that time until a port wakes,
--- the time is up or the run is stopped. The time is counted in the slices
--- the host's pause lets pass, never by real time: a host whose pause
--- passes no real time still ends the wait after the slices it was asked for.
+-- the time is up or the run is stopped.
 -- Given no time, it looks once, as it did before extensions existed.
 rule WaitTakesWhatWasPosted {
     when: EvaluateCall(wait, ports)
