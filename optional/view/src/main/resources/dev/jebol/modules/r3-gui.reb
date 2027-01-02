@@ -1293,6 +1293,9 @@ options [
 if arg [
 arg: reduce/no-set arg
 append last-face/facets arg
+if all [select style-of last-face 'content size: select arg 'size] [
+extend last-face/options 'size size
+]
 ]
 ]
 debug [
@@ -1328,9 +1331,10 @@ grid/tot-sizes/1 + spacing
 extra: max 0x0 psize - grid/tot-sizes/1 - spacing
 most: max 1x1 grid/tot-sizes/3 - grid/tot-sizes/1
 ratio: extra * 100000 / most
-short: max 0 grid/tot-sizes/1/x + spacing/x - psize/x
-give: max 1 grid/tot-sizes/1/x - grid/tot-sizes/2/x
-squeeze: min 100000 short * 100000 / give
+short: max 0x0 grid/tot-sizes/1 + spacing - psize
+unless is-made-of-parts? panel [short/y: 0]
+give: max 1x1 grid/tot-sizes/1 - grid/tot-sizes/2
+squeeze: min 100000x100000 short * 100000 / give
 y: margin/y
 max-x: 0
 x: 0
@@ -1338,13 +1342,13 @@ forskip faces 0 [
 if empty? row [break]
 x: margin/x
 max-y: 0
-rsize: row/3 - row/1 * ratio + 50000 / 100000 + row/1 * 0x1
+rsize: row/3 - row/1 * ratio / 100000 + row/1 - (row/1 - row/2 * squeeze/y / 100000) * 0x1
 if row/2 [rsize: max rsize row/2]
 row-faces: faces
 forskip col 3 [
 unless face: first+ faces [break]
 cell-size: either fourth col [
-col/3 - col/1 * ratio / 100000 + col/1 - as-pair col/1/x - col/2/x * squeeze / 100000 0
+col/3 - col/1 * ratio / 100000 + col/1 - as-pair col/1/x - col/2/x * squeeze/x / 100000 0
 ] [
 psize - x - margin
 ]
@@ -1488,6 +1492,12 @@ select panel 'grid
 select panel/options 'content
 ]
 ]
+is-made-of-parts?: func [
+"True for a panel whose faces its style gives it, as an area's are, and not the layout."
+panel [object!]
+] [
+true? all [select panel 'grid not select panel/options 'content]
+]
 is-sized-by-its-faces?: func [
 "True for a panel as large as the faces in its grid: its size facet is the size it was last laid out at."
 face [object!]
@@ -1503,8 +1513,16 @@ natural-size?: funct [
 face [object!]
 ] [
 raise-to-min-size face either is-sized-by-its-faces? face [
-face/grid/tot-sizes/1 + total-spacing? face
+keep-to-max-size face face/grid/tot-sizes/1 + total-spacing? face
 ] [any [get-facet face 'size 0x0]]
+]
+keep-to-max-size: funct [
+"The size, and no more than the max-size of a face made of parts."
+face [object!]
+size [pair!]
+] [
+most: get-facet face 'max-size
+either all [is-made-of-parts? face most not negative? most] [min size most] [size]
 ]
 raise-to-min-size: funct [
 "The size, and no less than the face's min-size, unless the face has a size in the layout."
@@ -2067,15 +2085,24 @@ guie/typed/put-in-gob face
 face/state/xpos: none
 all [
 tgob: first face/gob
-size: size-text tgob
-tgob/size/y: max size/y face/facets/area-size/y
+tgob/size/y: max text-high? face face/facets/area-size/y
 ]
 ]
 fit-text-gob: funct [face size] [
 gob: sub-gob? face
 unless get-facet face 'lines [size/x: 10000]
 gob/size: size
-gob/size: max size size-text gob
+gob/size: max size as-pair first size-text gob text-high? face
+]
+text-high?: funct [
+"How high a face's text is, and in a face of more than one line with the room kept above and below it."
+face [object!]
+] [
+gob: sub-gob? face
+high: second size-text gob
+unless get-facet face 'lines [return high]
+para: select gob/text 'para
+high + para/origin/y + para/margin/y
 ]
 --- "R3 GUI - Text: caret handling"
 init-text-caret: func [face] [
@@ -2146,31 +2173,34 @@ if at + x > room [x: room - at]
 if at + x < margin [x: min 0 margin - at]
 gob/offset/x: inset + x
 ]
+show-text-anew: funct [
+"Makes room for a face's new text, and scrolls it to its caret, or to its beginning."
+face [object!]
+] [
+fit-text-gob face face/gob/size - (2 * inset-for-touch face) - 2
+see-caret face
+]
 see-caret: funct [
-"Force window to scroll for caret to be seen."
+"Scrolls a face to its caret, until the whole of the caret's line is seen."
 face
 ] [
-vgob: face/gob
-tgob: first vgob
-inset: inset-for-touch face
-offset: tgob/offset - inset
-size: vgob/size - (inset * 2)
-rowh: second face-char-size? face
-pos: caret-xy? tgob
-pos: pos - 0x2
-top: rowh - offset/y + (rowh / 2)
-bot: size/y - offset/y - (rowh / 2)
-case [
-lesser? pos/y top [
-tgob/offset: inset + min 0x0 (pos - rowh * 0x-1)
-true
+either get-facet face 'lines [see-caret-down face] [see-caret-across face]
 ]
-greater? pos/y bot [
-tgob/offset: inset + min 0x0 (pos - size + rowh * 0x-1)
-true
-]
-]
-see-caret-across face
+see-caret-down: funct [
+"Scrolls a face of more than one line up or down to its caret, or to its beginning when it has none."
+face
+] [
+gob: first face/gob
+inset: second inset-for-touch face
+para: select gob/text 'para
+high: second face-char-size? face
+room: face/gob/size/y - (2 * inset)
+spare: max 0 room - high / 2
+top: second caret-xy? gob
+y: gob/offset/y - inset
+y: min y room - top - high - min spare para/margin/y
+y: max y min 0 (min spare para/origin/y) - top
+gob/offset/y: inset + y
 ]
 move-caret: funct [
 "Move caret vertically. Return cursor string index."
@@ -4480,8 +4510,7 @@ face/facets/text-edit: reform any [face/state/value: arg/2 ""]
 clear-text-caret face
 do-style face 'on-update none
 guie/typed/go-to-end face
-fit-text-gob face face/gob/size - (2 * inset-for-touch face) - 2
-see-caret-across face
+show-text-anew face
 ]
 locate [
 goto-caret face arg/2
@@ -4510,6 +4539,8 @@ on-clear: [
 clear face/facets/text-edit
 guie/typed/put-in-gob face
 guie/typed/go-to-end face
+show-text-anew face
+update-scrollers face sub-gob? face
 show-later face
 ]
 on-scroll: [
@@ -4571,17 +4602,22 @@ on-focus: [
 either arg [
 unless face/state/cursor [face/state/cursor: face/facets/text-edit]
 update-text-caret face
+see-caret face
+update-scrollers face sub-gob? face
 ] [
 face/state/cursor: none
 clear-text-caret face
-]
 see-caret-across face
+]
 show-later face
 none
 ]
 on-reset: [
 clear face/facets/text-edit
 guie/typed/put-in-gob face
+guie/typed/go-to-end face
+show-text-anew face
+update-scrollers face sub-gob? face
 show-later face
 none
 ]
@@ -4636,7 +4672,7 @@ scroller
 actors: [
 on-set: [
 do-style face/faces/1 'on-set arg
-if arg/1 = 'value [
+if all [arg/1 = 'value not face/faces/1/state/cursor] [
 set-face face/faces/2 0%
 ]
 ]

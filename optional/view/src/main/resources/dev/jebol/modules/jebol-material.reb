@@ -665,11 +665,13 @@ material-look/dress: use [m] [
 					either arg [
 						unless face/state/cursor [face/state/cursor: face/facets/text-edit]
 						update-text-caret face
+						see-caret face
+						update-scrollers face sub-gob? face
 					][
 						face/state/cursor: none
 						clear-text-caret face
+						see-caret-across face
 					]
-					see-caret-across face
 					draw-face face
 					none
 				]

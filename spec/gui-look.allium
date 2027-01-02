@@ -394,6 +394,20 @@ rule AWindowHasRoomForTheLeastSizeOfItsFaces {
                 natural_size(face) = the_larger_each_way(size_facet(face), least_size(face))
 }
 
+-- An area, a list and any other style made of parts is as large as it is told to
+-- be, and its parts share that size. It is told in the layout, as in
+-- `area 300x100`, or by the size or the max-size among its options.
+rule AFaceMadeOfPartsTakesTheSizeItIsGiven {
+    when: a_face_is_laid_out(face)
+    requires: is_made_of_parts(face)
+
+    ensures:
+        if has_a_size_in_the_layout(face) or has_a_size_in_its_options(face):
+            size_of(face) = size_given(face)
+        else if has_a_max_size(face):
+            size_of(face) = the_smaller_each_way(natural_size(face), max_size(face))
+}
+
 ------------------------------------------------------------
 -- The controls R3's GUI lacks
 ------------------------------------------------------------
@@ -673,6 +687,26 @@ rule AFieldFollowsItsCursor {
     ensures:
         if has_the_keys(face): is_in_view(window_of(face), cursor_of(face))
         else: is_in_view(window_of(face), the_beginning_of(text(face)))
+}
+
+-- A face of more than one line is scrolled up and down, until the whole of the line
+-- with the cursor is seen and not only a part of its letters. So it is when the keys
+-- come back to it, and when a script gives it other text or clears it. Its
+-- scrollbar's thumb is as much of the bar as the area is of the text, the room kept
+-- above and below the text included.
+rule AnAreaFollowsItsCursor {
+    when: text_or_cursor_changed(face)
+    requires: takes_typing(face) and takes_more_than_a_line(face) and has_the_keys(face)
+
+    ensures: is_wholly_in_view(window_of(face), line_of(cursor_of(face)))
+    ensures: thumb_of(scrollbar_of(face)) = window_of(face).height / text_of(face).height
+}
+
+rule AnAreaWithoutTheKeysShowsTheBeginningOfNewText {
+    when: a_script_sets_the_text_of(face)
+    requires: takes_typing(face) and takes_more_than_a_line(face) and not has_the_keys(face)
+
+    ensures: is_in_view(window_of(face), the_beginning_of(text(face)))
 }
 
 -- The face that has the keys is outlined when it got them from the keyboard or
