@@ -645,3 +645,15 @@ focus.
 
 **Done when** a sign-in form is sent with Enter in a window, in a browser and on both phones,
 and the guide says how.
+
+### 49. A key pressed with Shift in an app's test
+
+Asked for through WhatsUp, 2027-01-02. A test's `press` gives a key alone, so no test of an
+app can try Shift+Enter or Shift+Tab, though an app can tell them apart.
+
+- **A test presses a key with Shift, Control or Alt held,** in a window, in a browser and on
+  both phones.
+- **To be decided:** how it is written, such as `press/shift 'enter`.
+
+**Done when** a test goes back a field with Shift+Tab and starts a line with Shift+Enter on
+each of them, and the guide says how.

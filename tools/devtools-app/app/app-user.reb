@@ -326,13 +326,17 @@ unless select system/options 'app-user [
             ] [last list-windows]
         ]
 
+        place-of-key: func ["Where a key's name is among those an event can have" key [word!]] [
+            index? any [
+                find system/catalog/event-keys key
+                do make error! ajoin ["there is no key named " key]
+            ]
+        ]
+
         strike: func [key [char! word!] /local kinds pressed] [
             if empty? list-windows [do make error! "the app has no window open"]
             pressed: either word? key [
-                reduce [quote code: index? any [
-                    find system/catalog/event-keys key
-                    do make error! ajoin ["there is no key named " key]
-                ]]
+                reduce [quote code: place-of-key key]
             ] [reduce [quote key: key]]
             kinds: either char? key [[key key-up]] [[control control-up]]
             foreach kind kinds [
@@ -503,6 +507,7 @@ unless select system/options 'app-user [
                 "Presses a key: a character, or a word such as enter, tab, backspace, escape, left or f1"
                 key [char! word!]
             ] [
+                if all [word? key not find [enter tab backspace escape] key] [place-of-key key]
                 later reduce ['strike any [
                     all [word? key select [enter #"^M" tab #"^-" backspace #"^H" escape #"^["] key]
                     key

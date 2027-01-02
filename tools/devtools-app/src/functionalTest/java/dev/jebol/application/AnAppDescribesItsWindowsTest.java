@@ -289,6 +289,17 @@ class AnAppDescribesItsWindowsTest {
     }
 
     @Test
+    @DisplayName("a key that does not exist fails its own test, and the app and the tests after it go on")
+    void failsATestThatPressesAKeyThereIsNot() {
+        assertThat(outcomesOf("""
+                test "presses no key" [press 'shift-enter]
+                test "presses a key" [press 'enter  press 'f1  press 'left  press #"a"]
+                test "is right" [expect [true]]
+                """)).isEqualTo("""
+                [["presses no key" "there is no key named shift-enter"] ["presses a key" ""] ["is right" ""]]""");
+    }
+
+    @Test
     @DisplayName("steps given while the code of earlier ones still waits are done, and the earlier code's error is not theirs")
     void startsAfreshWhileOldCodeWaits() {
         app.answerTo("""
