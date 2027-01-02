@@ -165,11 +165,10 @@ downloaded from GitHub before it goes to any system's store.
     for JEBOL's own.
   - **Done,** and decision 113 says how: `package --apt`, `--brew` and `--winget` for
     anybody's app, and JEBOL's own command with `packageJebolForApt`, `packageJebolForBrew`
-    and `packageJebolForWinget`. WinGet's install, upgrade and removal are a test on
-    Windows, and APT's are one in an Ubuntu with no network, in Docker. What is left of it:
-    Homebrew's, on the Mac, whose test is written and has never run (it is in
-    `spikes/held/` until it has); `ci release` makes the packages and publishes them; and
-    `winget install` from Microsoft's repository, which can be tried only once it is there.
+    and `packageJebolForWinget`. The install, upgrade and removal of each are a test:
+    WinGet's on Windows, Homebrew's on the Mac, and APT's in an Ubuntu with no network, in
+    Docker. What is left of it: `ci release` publishes them; and `winget install` from
+    Microsoft's repository, which can be tried only once it is there.
   - **Tried on each system:** a fresh install, a start, an upgrade from the release
     before, and removal, all through the package manager; and beside the dev tools'
     app of another version, as the two share one service. The install command goes in
