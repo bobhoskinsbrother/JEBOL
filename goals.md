@@ -114,7 +114,7 @@ downloaded from GitHub before it goes to any system's store.
 - **APT's repository is at `https://apt.jebol.dev/`,** the owner, 2027-01-02: a GitHub
   repository of its own, as each release brings a `.deb` of 40 MB. APT looks for upgrades
   where it found the last version, so the address cannot change after the first release.
-  The repository, `jebol-apt`, and the domain's record are made. `ci release` replaces
+  The repository, `apt-jebol`, and the domain's record are made. `ci release` replaces
   what it holds, its history too, so it never grows past one release. The
   address works over HTTPS. Left: letting the release token write to the repository.
 - **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
