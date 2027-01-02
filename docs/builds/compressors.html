@@ -13,13 +13,11 @@
 
 <h1>Optional compressors</h1>
 
-<p>Rebol 3 always has three compression methods: <code>deflate</code>, <code>zlib</code> and <code>gzip</code>. Six more are optional, as they are in Oldes' Rebol, whose Bulk build includes them and whose Core build does not. Each is a small jar of its own in JEBOL's <code>optional/</code> folder.</p>
-
-<p>They are in <a href="index.html#two">jebol-full</a> and in every packaged app, unless its <code>app.reb</code> says <a href="../apps/packaging.html"><code>product: core</code></a>.</p>
+<p>Rebol 3 always has three compression methods: <code>deflate</code>, <code>zlib</code> and <code>gzip</code>. Six more are in <a href="index.html#two">jebol-full</a> and in every packaged app, unless its <code>app.reb</code> says <a href="../apps/packaging.html"><code>product: core</code></a>.</p>
 
 <h2 id="use">Using one</h2>
 
-<p>There is nothing to import. When a compressor is present, <code>compress</code> and <code>decompress</code> accept its name:</p>
+<p>No import is needed. When a compressor is present, <code>compress</code> and <code>decompress</code> accept its name:</p>
 
 <pre class="language-rebol">packed: compress "hello hello hello hello" 'br
 to string! decompress packed 'br                  ; "hello hello hello hello"
@@ -53,7 +51,7 @@ find system/catalog/compressions 'br              ; none when Brotli is absent</
 
 <h2 id="extension">The brotli method and the brotli extension</h2>
 
-<p>They are two different things. The method compresses a whole value with <code>compress</code>. The <a href="../extensions/brotli.html">brotli extension</a> is imported, and can also compress a stream in pieces. An <a href="../extensions/index.html">extension</a> adds new functions; an optional compressor only adds a name that <code>compress</code> accepts.</p>
+<p>The method compresses a whole value with <code>compress</code>. The <a href="../extensions/brotli.html">brotli extension</a> is imported, and can also compress a stream in pieces. An <a href="../extensions/index.html">extension</a> adds new functions; an optional compressor only adds a name that <code>compress</code> accepts.</p>
 
 </main>
 

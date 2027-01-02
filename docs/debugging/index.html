@@ -13,9 +13,9 @@
 
 <h1>Debugging</h1>
 
-<p>Stop a script at a line, look at its values and change them, and step through it. This works in any editor that speaks the <a href="https://microsoft.github.io/debug-adapter-protocol/">Debug Adapter Protocol</a>. <a href="../apps/reloading.html">The app starts again when you save</a>, with your breakpoints kept.</p>
+<p>Set breakpoints, step through a script, and inspect and change its values, in any editor that supports the <a href="https://microsoft.github.io/debug-adapter-protocol/">Debug Adapter Protocol</a>. <a href="../apps/reloading.html">Saving a file restarts the app</a> and keeps your breakpoints.</p>
 
-<p>Setting up:</p>
+<p>Set up:</p>
 
 <ul>
 <li><a href="intellij.html">IntelliJ</a>, and the other JetBrains editors</li>
@@ -26,21 +26,21 @@
 <h2 id="ways">Two ways to start</h2>
 
 <table>
-<tr><td>The editor starts the script</td><td>Choose this for most scripts. What the script prints is shown in the editor.</td></tr>
-<tr><td>You start the app, and the editor connects to it</td><td>Choose this for a script that reads what is typed, or an app that is running already. The app keeps its terminal.</td></tr>
+<tr><td>The editor starts the script</td><td>For most scripts. Output appears in the editor.</td></tr>
+<tr><td>You start the app, and the editor connects to it</td><td>For a script that reads typed input, or an app that is already running. The app keeps its terminal.</td></tr>
 </table>
 
 <p>To connect to an app, start it with a port:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --debug-port 4711 my-app</pre>
 
-<p><code>0</code> takes any free port and prints it. Letting go of the app, or closing the editor, leaves it running, and you can connect again.</p>
+<p><code>0</code> chooses a free port and prints it. Disconnecting leaves the app running.</p>
 
-<p>The app starts straight away, before the editor connects. To stop at a line that runs at the start, connect and then restart the app from the editor, or save one of its files.</p>
+<p>The app starts before the editor connects. To stop in its startup code, connect, then save a file or restart the app from the editor.</p>
 
-<p>For a program that drives the debugger itself, add <code>--with-editor</code>. The app then starts when the program has set its breakpoints, prints to the program instead of the terminal, and ends when the program disconnects, or when the last does if several are connected.</p>
+<p>For a program that drives the debugger, add <code>--with-editor</code>. The app then starts once the program has set its breakpoints, sends its output to the program, and ends when the last program disconnects.</p>
 
-<p>For a script on its own, <a href="../apps/reloading.html#jebol-dev"><code>jebol-dev.jar</code></a> takes the port too. Give it before <a href="../start/running.html#switches">jebol's switches</a> and the script:</p>
+<p>For a single script, <a href="../apps/reloading.html#jebol-dev"><code>jebol-dev.jar</code></a> takes the port too. Give it before <a href="../start/running.html#switches">jebol's switches</a> and the script:</p>
 
 <pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --debug-port 4711 script.reb</pre>
 
@@ -50,26 +50,24 @@
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --web --debug-port 4711 my-app</pre>
 
-<p>You can open the page first or connect the editor first. Connect first to stop at a line that runs at the start. Everything else on this page works as it does for an app on your computer.</p>
+<p>To stop in the app's startup code, connect the editor before you open the page.</p>
 
 <ul>
-<li>When you save, or load the page again, the app starts from the beginning. The editor stays connected and your breakpoints are kept.</li>
-<li>If you open the app in two tabs, the one opened last is debugged, and the other runs on.</li>
-<li>While no page is open you can set breakpoints, and nothing else.</li>
-<li>If <code>jebol-dev.jar</code> is stopped, a page that was held at a breakpoint goes on.</li>
+<li>Saving, or reloading the page, restarts the app. The editor stays connected.</li>
+<li>With the app open in two tabs, the last one opened is debugged.</li>
 </ul>
 
 <h2 id="phone">On an Android phone</h2>
 
-<p>An app on a phone or an emulator is debugged from the editor on your computer. Set the phone up as for <a href="../apps/reloading.html#phone">reloading</a>, then start the app with a port and connect the editor to it:</p>
+<p>Set up the phone or emulator as for <a href="../apps/reloading.html#phone">reloading</a>, then start the app with a port and connect the editor:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --android --debug-port 4711 my-app</pre>
 
-<p>Wait for the line <code>Debugging at 127.0.0.1:4711.</code>, which is printed when the app has been put on the phone. An editor that connects at once can stop the app at its first line. Everything on this page works as it does for an app on your computer: breakpoints are set in the files of your app's folder, and a save starts the app again on the phone with your breakpoints kept.</p>
+<p>Connect when the terminal prints <code>Debugging at 127.0.0.1:4711.</code> Set breakpoints in the files of your app's folder.</p>
 
 <ul>
-<li>If the phone is unplugged, the app runs on. The editor stays connected, and debugs the app again when the phone is plugged in.</li>
-<li>Only the debug package has a debugger in it, and it listens only when it was started with <code>--debug-port</code>. Other apps on the phone cannot connect to it. A release package has none.</li>
+<li>Debugging resumes when an unplugged phone is reconnected.</li>
+<li>Only the debug package contains a debugger, and it is active only with <code>--debug-port</code>. Other apps on the phone cannot connect to it.</li>
 </ul>
 
 <h2 id="simulator">In the iOS simulator</h2>
@@ -79,9 +77,8 @@
 <pre class="language-bash">java -jar jebol-devtools.jar run --ios --debug-port 4711 my-app</pre>
 
 <ul>
-<li>When you save, the app starts again. The editor stays connected and your breakpoints are kept.</li>
-<li>If you close the app, the editor stays connected too. The next save opens the app again with your breakpoints.</li>
-<li>To stop at a line that runs at the start, connect the editor and then save a file.</li>
+<li>The editor stays connected when the app restarts or is closed. The next save opens it again.</li>
+<li>To stop in the app's startup code, connect the editor and then save a file.</li>
 </ul>
 
 <h2 id="breakpoints">Breakpoints</h2>
@@ -90,52 +87,52 @@
 <li>A breakpoint stops the script before the line runs. On a line with no code it moves to the next line that has some.</li>
 <li>With a condition, it stops only when the condition is true: <code>count &gt; 10</code>. A condition that raises an error stops the script, and the error is printed.</li>
 <li>With a message, it prints the message and does not stop. REBOL between braces is evaluated: <code>count is {count}</code>.</li>
-<li>The script can also stop at errors: at those nothing catches, or at every one. It stops before the error unwinds, so you can see how it got there. A layout that <code>view</code> cannot read stops it too, and the line in the layout is told.</li>
+<li>The script can also stop at errors: at those nothing catches, or at every one. It stops before the error unwinds, so you can see how it got there. A layout that <code>view</code> cannot read also stops it, at the line in the layout.</li>
 </ul>
 
-<p>For code made while running, which has no line to click on, write <code>breakpoint</code> in the script:</p>
+<p>For generated code, which has no source line, write <code>breakpoint</code> in the script:</p>
 
 <pre class="language-rebol">rule: compose [some digit (quote (breakpoint))]</pre>
 
-<p>It stops the script when an editor is connected, and does nothing when none is. Only an app started to be debugged has the word, so remove it before you package the app.</p>
+<p>It has no effect when no editor is connected. Remove it before you package the app, because the word exists only while debugging.</p>
 
-<h2 id="stopped">While it is stopped</h2>
+<h2 id="stopped">Inspecting a stopped script</h2>
 
 <ul>
-<li>Each function that is open is listed with the line it is on. Choose one to see its words.</li>
-<li>A block, object or map opens to show what is in it.</li>
-<li>Any value can be changed. A word you protected stays protected.</li>
-<li>Code typed in the editor's console runs in the function you chose, on the script's real values, and may do what the script may.</li>
+<li>The call stack lists each open function and its line. Choose one to see its words.</li>
+<li>Blocks, objects and maps expand to show their contents.</li>
+<li>You can change any value except a protected word.</li>
+<li>Code typed in the editor's console runs in the selected function, with the script's values and permissions.</li>
 </ul>
 
 <table>
 <tr><td>Step over</td><td>goes to the next line of this function</td></tr>
 <tr><td>Step into</td><td>goes to the next line, in whatever function it is</td></tr>
-<tr><td>Step out</td><td>goes on until this function has returned</td></tr>
+<tr><td>Step out</td><td>runs until this function returns</td></tr>
 </table>
 
-<p>JEBOL's own functions are not stepped into. A script that is in <code>wait</code>, as an app with a window nearly always is, pauses where it waits. In any other function of JEBOL's it pauses when the function returns.</p>
+<p>Stepping skips JEBOL's own functions.</p>
 
 <h2 id="trace">Tracing</h2>
 
-<p>To print each value and call as the script runs, stop it, choose a function, and type this in the editor's console:</p>
+<p>To print each value and call, stop the script, choose a function, and type this in the editor's console:</p>
 
 <pre class="language-rebol">trace on</pre>
 
-<p>Tracing starts in that function when the script goes on, and covers what it calls. <code>trace 1</code> leaves out what it calls, and <code>trace off</code> ends it. What you evaluate in the console is not traced.</p>
+<p>Tracing starts in that function when the script resumes, and includes the functions it calls. <code>trace 1</code> leaves those out, and <code>trace off</code> ends tracing.</p>
 
-<p>Without a debugger, write <code>trace on</code> in the script, or start it with <code>--trace</code>. That traces JEBOL's own start first, some 13,000 lines, so send it to a file: <code>jebol --trace app.reb 2&gt; trace.txt</code></p>
+<p>Without a debugger, write <code>trace on</code> in the script, or start it with <code>--trace</code>. <code>--trace</code> includes JEBOL's startup, about 13,000 lines, so send it to a file: <code>jebol --trace app.reb 2&gt; trace.txt</code></p>
 
-<h2 id="save">Saving while it is stopped</h2>
+<h2 id="save">Saving while stopped</h2>
 
-<p>A save starts the app again from the beginning, as it does when the app is running. Your breakpoints stay, and one whose line has no code any more moves to the next that has.</p>
+<p>Saving restarts the app and keeps your breakpoints. A breakpoint on a line with no code moves to the next line that has some.</p>
 
-<h2 id="limits">What to know</h2>
+<h2 id="limits">Limits</h2>
 
 <ul>
-<li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line, because the editor is using the script's input. Use <code>--debug-port</code> for a script that asks for something.</li>
-<li>Whoever connects to the port can run any code as you. It is open to this machine only, and only when you give <code>--debug-port</code>. Other people logged in to the same machine can connect to it.</li>
-<li>Several can be connected to the port at once, such as your editor and an LLM. Each has its own breakpoints. The app stops at anyone's, everyone is told, and anyone can let it go on. When one leaves, its breakpoints go with it.</li>
+<li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line. Use <code>--debug-port</code> for a script that reads input.</li>
+<li>Anyone who can connect to the debug port can run code as you. It accepts connections only from this machine, including from its other users.</li>
+<li>Several clients, such as an editor and an LLM, can connect at once. Each has its own breakpoints, the app stops at all of them, and any client can resume it. A client's breakpoints are removed when it disconnects.</li>
 </ul>
 
 </main>

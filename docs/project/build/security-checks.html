@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The security checks · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The security checks</h1>
+
+<p><a href="../../start/security.html">Security</a> says what JEBOL protects. This is how each part of it was checked.</p>
+
+<p>Each path was read for faults, tried with hostile input, and fixed with a test that
+fails without the fix.</p>
+
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Tests</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The http client</td>
+<td><code>TheHttpClientWithstandsAHostileServerTest</code>, <code>ARedirectNeverLeavesHttpsTest</code>, <code>AReplyOverHttpsIsWholeTest</code></td>
+</tr>
+<tr>
+<td>Certificates and TLS</td>
+<td><code>ACertificateAuthorityJudgesChains</code>, <code>ATlsServerLetsGoOfIdleClientsTest</code>, iOS's <code>run-tls-checks.sh</code></td>
+</tr>
+<tr>
+<td><code>serve-http</code></td>
+<td><code>HttpdWithstandsAHostileClientTest</code>, <code>NoRequestIsSmuggledPastNginxToHttpdEndToEndTest</code></td>
+</tr>
+<tr>
+<td>Websocket client</td>
+<td><code>TheWebsocketClientWithstandsAHostileServerTest</code></td>
+</tr>
+<tr>
+<td>Mail</td>
+<td><code>TheMailClientsWithstandAHostileServerTest</code>, <code>UpgradingAConnectionToTlsFromTheSourceTest</code></td>
+</tr>
+<tr>
+<td>Databases</td>
+<td><code>TheMysqlClientWithstandsAHostileServerTest</code>, <code>APasswordIsNotSentInTheClearTest</code></td>
+</tr>
+<tr>
+<td>Whois, rdap, daytime, Spotify, thru-cache</td>
+<td><code>TheWhoisSchemeFromTheSourceTest</code>, <code>ARegistryNamesOnlyItsOwnKindTest</code>, <code>TheDaytimeModuleFromTheSourceTest</code>, <code>TheSpotifySignInTest</code>, <code>TheThruCacheFunctionsFromTheSourceTest</code></td>
+</tr>
+<tr>
+<td>Decoders and the scanner</td>
+<td><code>scripts/fuzz-bytes.py</code>, <code>DeepNestingIsAnErrorTest</code>, <code>ACutZstdFrameEndsInAnErrorTest</code>, <code>APictureStatingAnImpossibleSizeTest</code>, <code>BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest</code></td>
+</tr>
+<tr>
+<td>SECURE and the grants</td>
+<td><code>APolicyCannotBeLiftedByWhatItConfinesTest</code>, <code>SecurityPoliciesFromTheSourceTest</code>, <code>ImageIsHeldToThePolicyTest</code>, <code>WhatAScriptMayTouchEndToEndTest</code></td>
+</tr>
+<tr>
+<td>Arguments of programs</td>
+<td><code>AnArgumentOnWindowsStaysOneArgumentTest</code>, <code>AnArgumentReachesTheChildWholeTest</code>, <code>ALongClassPathKeepsEachArgumentWholeTest</code>, <code>ABatchFileGivenTooMuchRunsNoneOfItTest</code></td>
+</tr>
+<tr>
+<td>What the system is given: notifications, timers, the app's socket</td>
+<td><code>TheLinuxNotificationsTest</code>, <code>AScriptKeepsRunningAndIsRunLaterTest</code>, <code>AFiringReachesTheRunningAppThroughItsSocketTest</code></td>
+</tr>
+<tr>
+<td>Randomness and passwords in errors</td>
+<td><code>RandomSecureCannotBePredictedTest</code>, <code>APasswordInAnAddressStaysOutOfErrorsTest</code></td>
+</tr>
+<tr>
+<td>The C on iOS</td>
+<td><code>nativeRuntimeTests</code>, which runs JEBOL's own C under the address and undefined-behaviour sanitizers on Linux</td>
+</tr>
+<tr>
+<td>Libraries that ship</td>
+<td><code>gradle/verification-metadata.xml</code>: a build stops if one is not the file Maven Central publishes</td>
+</tr>
+</tbody></table>
+<p><strong>The code ported from C</strong> was compared on 23 December 2026 with what its projects had
+changed since the version ported:</p>
+
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Ported</th>
+<th>Compared with</th>
+<th>Found</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Brotli</td>
+<td>1.2.0</td>
+<td>1.2.1</td>
+<td>CVE-2026-111497, which JEBOL already refused</td>
+</tr>
+<tr>
+<td>Zstandard</td>
+<td>1.5.7</td>
+<td>1.6.0</td>
+<td>a frame could show bytes of data unpacked before it, and two kinds of false frame were accepted; fixed (<code>AZstdFrameIsHeldToWhatItStatesTest</code>)</td>
+</tr>
+<tr>
+<td>zlib-ng</td>
+<td>2.3.2</td>
+<td>its <code>stable</code> branch</td>
+<td>nothing in the code ported</td>
+</tr>
+<tr>
+<td>libdeflate</td>
+<td>1.25</td>
+<td>its <code>master</code> branch, by the titles of its changes</td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>LZ4</td>
+<td>1.10.0</td>
+<td>its <code>dev</code> branch, by the titles of its changes</td>
+<td>bounds that Java checks</td>
+</tr>
+<tr>
+<td>bzip2</td>
+<td>1.0.8</td>
+<td>no later release was compared</td>
+<td>-</td>
+</tr>
+<tr>
+<td>LZMA</td>
+<td>the copy R3 has</td>
+<td>public advisories only</td>
+<td>none for this decoder</td>
+</tr>
+<tr>
+<td>R3's image codecs</td>
+<td>the copy R3 has</td>
+<td>R3's own changes to those files</td>
+<td>nothing</td>
+</tr>
+</tbody></table>
+<p><strong>Not covered.</strong></p>
+
+<ul>
+<li>The desktop's calls into the operating system trust the lengths that the system gives.</li>
+<li>Test tools and Gradle plugins are fetched over https with no checksum of ours. They
+never reach what is shipped, and the list would change with every update.</li>
+<li>Nobody outside the project has reviewed any of this.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

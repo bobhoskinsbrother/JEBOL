@@ -15,7 +15,7 @@
 
 <h2 id="get">Adding it to a build</h2>
 
-<p>JEBOL's libraries are on Maven Central, and need Java 25 or later:</p>
+<p>JEBOL's libraries are on Maven Central. They require Java 25 or later and have no dependencies:</p>
 
 <pre class="language-kotlin">// build.gradle.kts
 repositories {
@@ -25,7 +25,7 @@ dependencies {
     implementation("dev.jebol:jebol-full:3.22.5.1")
 }</pre>
 
-<p><code>jebol-core</code> in place of <code>jebol-full</code> is smaller, and has no windows: <a href="../builds/index.html#two">what each contains</a>. <code>jebol-debugger</code> beside either lets an editor debug the scripts your program runs.</p>
+<p><code>jebol-core</code> is smaller and has no GUI. See <a href="../builds/index.html#two">what each contains</a>. Add <code>jebol-debugger</code> to debug your program's scripts from an editor.</p>
 
 <h2 id="run">Running a script</h2>
 
@@ -36,8 +36,6 @@ outcome.asHostValue();   // 3</pre>
 <p>An embedded interpreter has a 5-second time limit and cannot access files, the network, the clock or other programs until the host grants them.</p>
 
 <p>An interpreter is not thread-safe: use it from one thread at a time. <code>cancel()</code> is safe to call from another thread. The first interpreter takes about 0.7 seconds to create; later ones about 25 ms.</p>
-
-<p><code>JavaHost</code> is in both of <a href="../builds/index.html">JEBOL's jars</a>, which have no dependencies.</p>
 
 <h2 id="outcomes">What a run returns</h2>
 
@@ -125,7 +123,7 @@ Interpreter interpreter = Interpreter.createOn(ports, OutputPort.discard(),
 
 <p>Using a service the bounds do not grant raises <code>no-service</code>: "files is not granted", or "this host does not allow files" after <code>markUnavailable</code>. Using a granted service whose port was not supplied raises <code>no-port</code>: "this interpreter was given no filesystem to reach". SECURE cannot enable a service the bounds do not grant.</p>
 
-<p><code>interpreter.servicesAskedFor()</code> returns every service that scripts have asked for, granted or not, in the order they first did. To learn what a script wants, run it with nothing granted and look there.</p>
+<p><code>interpreter.servicesAskedFor()</code> returns every service that scripts have asked for, granted or not, in the order they first did. To find out what a script needs, run it with nothing granted and read this list.</p>
 
 <h2 id="commands">Adding commands in Java</h2>
 

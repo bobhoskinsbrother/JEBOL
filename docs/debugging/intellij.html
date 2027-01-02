@@ -13,7 +13,7 @@
 
 <h1>Debugging in IntelliJ</h1>
 
-<p>IntelliJ debugs REBOL through <a href="https://plugins.jetbrains.com/plugin/23257-lsp4ij">LSP4IJ</a>, a free plugin. It works in PyCharm, WebStorm and the other JetBrains editors too.</p>
+<p>IntelliJ, PyCharm, WebStorm and the other JetBrains editors debug REBOL with the free plugin <a href="https://plugins.jetbrains.com/plugin/23257-lsp4ij">LSP4IJ</a>.</p>
 
 <h2 id="set-up">Setting up</h2>
 
@@ -25,7 +25,7 @@
 
 <pre class="language-bash">java -jar "/home/me/jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar" --debug</pre>
 
-<p>The <code>java</code> it names must be Java 25 or later. If yours is older, give the full path of one that is.</p>
+<p>This must be Java 25 or later. If your default is older, give a full path.</p>
 
 <p>For colours in REBOL files, open Settings → Editor → TextMate Bundles, click <strong>+</strong>, and choose <code>editors/Rebol.tmbundle</code>.</p>
 
@@ -63,11 +63,11 @@ and the returned port. You can also use a port you <a href="index.html#ways">cho
 
 <h2 id="llm">With an LLM</h2>
 
-<p>An LLM can work on an app <a href="llm.html">without an editor</a>. It can also drive this one's debugger, so that you see each step here. Set up the debugger as above, and turn on JetBrains' own server: Settings → Tools → MCP Server. Its tools whose names start with <code>xdebug_</code> drive the editor's debug sessions.</p>
+<p>An LLM can work <a href="llm.html">without an editor</a>, or drive this debugger. Set up the debugger as above, and turn on Settings → Tools → MCP Server. Its <code>xdebug_</code> tools control debug sessions.</p>
 
 <ul>
-<li>IntelliJ asks you before it starts a script for the LLM, and the LLM waits until you answer.</li>
-<li>In IntelliJ 2026.3 the tool that lists a stopped script's words returns an empty list for JEBOL. The LLM reads and sets a word by running code instead: <code>total</code> or <code>total: 500</code> with <code>xdebug_evaluate_expression</code>.</li>
+<li>IntelliJ asks for confirmation before it starts a script for the LLM.</li>
+<li>In IntelliJ 2026.3, the tool that lists variables returns none for JEBOL. The LLM can read and set them by running code: <code>total</code> or <code>total: 500</code> with <code>xdebug_evaluate_expression</code>.</li>
 </ul>
 
 </main>

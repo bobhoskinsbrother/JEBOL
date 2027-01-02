@@ -13,13 +13,13 @@
 
 <h1>The dev tools' window</h1>
 
-<p>The dev tools with buttons: make an app, run it, watch an LLM work on it, debug it and package it. Open the window, called the workbench, with <a href="../start/download.html">the app</a>, or with <a href="starting.html">the dev tools' jar</a>. It starts or joins the local service.</p>
+<p>The workbench is a graphical interface for creating, running, debugging and packaging apps. Open <a href="../start/download.html">the desktop app</a>, or start it with <a href="starting.html">the jar</a>:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar open</pre>
 
-<p>Give <code>open</code> an app folder to open it immediately. With no folder it shows <strong>Start</strong>.</p>
+<p><code>open my-app</code> opens that app. With no folder, it shows <strong>Start</strong>.</p>
 
-<p>The header is the same on every tab. It names the app, says how it is going and where it runs. The dot is green while the app runs, amber while it is paused and red when it has failed, with the reason beside it. On each tab, the filled button is the usual next step. The window is light or dark as your system is, and in a narrow window its parts go below each other.</p>
+<p>The header shows the app's name, where it runs and its status: green is running, amber is paused and red is failed.</p>
 
 <h2 id="app">Opening an app</h2>
 
@@ -39,15 +39,15 @@
 </tbody>
 </table>
 
-<p>Save one of the app's files in your editor and <a href="reloading.html">the app starts again</a>. The window shows the file as you saved it. It does not edit files itself.</p>
+<p>Edit the app's files in your own editor. <a href="reloading.html">The app restarts when you save one.</a></p>
 
-<p>What the app prints is at the bottom of <strong>Code &amp; debug</strong>, under <strong>Output</strong>, after the command you would type to do the same.</p>
+<p>The app's printed output is under <strong>Output</strong> in <strong>Code &amp; debug</strong>, after the equivalent command.</p>
 
-<p>If the app is already open with its debugger on, from a terminal or because an LLM started it, the window shows that one and its output from then on. <strong>Stop</strong> ends it. Closing the window leaves it open.</p>
+<p>If the app is already running with its debugger on, from a terminal or an LLM, the workbench attaches to it. <strong>Stop</strong> ends the app. Closing the workbench does not.</p>
 
 <h2 id="debugging">Debugging it</h2>
 
-<p><strong>Code &amp; debug</strong> shows read-only, syntax-coloured REBOL. Click a line to set a breakpoint there. Click it again to clear it. Breakpoints are shared with other clients of the service and are kept when the app starts again.</p>
+<p><strong>Code &amp; debug</strong> shows the app's source. Click a line to set or clear a breakpoint. Breakpoints are shared with the service's other clients and are kept when the app restarts.</p>
 
 <table>
 <tbody>
@@ -57,38 +57,32 @@
 </tbody>
 </table>
 
-<p>When the app pauses, the workbench opens <strong>Code &amp; debug</strong> at the paused line. The buttons above the source let you continue, step, or run to a line. The calls and variables are beside it. <strong>Hide files</strong> and <strong>Hide variables</strong> fold the parts at the sides away. Choose a call to see its line and variables. Choose a variable to expand it or enter another value and press <strong>Change</strong>. <strong>Evaluate</strong> runs what you type inside the call you chose.</p>
+<p>When the app pauses, the workbench opens <strong>Code &amp; debug</strong> at the paused line. The buttons above the source let you continue, step, or run to a line. The calls and variables are beside it. Choose a call to see its line and variables. Choose a variable to expand it or enter another value and press <strong>Change</strong>. <strong>Evaluate</strong> runs what you type inside the call you chose.</p>
 <p>While <strong>Code &amp; debug</strong> is paused, <kbd>F5</kbd> resumes, <kbd>F10</kbd> steps over, <kbd>F11</kbd> steps into, and <kbd>F9</kbd> steps out. Select a source line and press <kbd>F8</kbd> to run to it.</p>
 
-<p><strong>Open in my editor</strong> asks the service to open the selected file at the chosen line. In the browser, <strong>Copy file path</strong> copies the file's absolute path on the service machine.</p>
+<p><strong>Open in my editor</strong> opens the selected file at the chosen line. In a browser, <strong>Copy file path</strong> copies its absolute path on the service machine.</p>
 
 <p><strong>Stop at every error</strong> stops at an error the script handles too. An error it does not handle always stops it.</p>
 
-<p>The <a href="../debugging/index.html">debugging page</a> says more about conditions, messages and stepping.</p>
+<p>See <a href="../debugging/index.html">Debugging</a> for conditions, messages and stepping.</p>
 
 <h2 id="tests">Testing it</h2>
 
-<p>Ask the LLM to run the app's tests with <code>test_app</code>, or <a href="../debugging/testing.html">run them from the terminal</a>. The results include individual failures.</p>
+<p>Ask the LLM to run the app's tests with <code>test_app</code>, or <a href="../debugging/testing.html">run them from the terminal</a>.</p>
 
 <h2 id="ai">Working with an LLM</h2>
 
-<p>Open <strong>Build with AI</strong> and press <strong>Allow AI</strong>. The switch there turns it off again. Follow the connection steps, or copy the MCP settings and first request. Open <strong>What AI can do</strong> to choose the permissions for this app. A change counts at once.</p>
+<p>Open <strong>Build with AI</strong> and press <strong>Allow AI</strong>. Follow the connection steps, or copy the MCP settings and first request. <strong>What AI can do</strong> sets the permissions for this app. Changes take effect immediately.</p>
 
-<p>The list shows what the LLM does as it does it: the code it runs, the steps it takes in your app's windows, and how the tests went. When it stops the app at a line, the window shows that line, as it does for a breakpoint of your own.</p>
+<p>The list shows the LLM's activity: the code it runs, its actions in the app's windows and the test results. When it pauses the app, the workbench shows the line.</p>
 
-<p>After a file changes, choose <strong>View changes</strong> to see what changed since the session began. Choose a file to see its added and removed lines.</p>
+<p>After a file changes, choose <strong>View changes</strong> to see the lines added and removed since the session began.</p>
 
 <h2 id="packaging">Packaging it</h2>
 
-<p>Open <strong>Package</strong> to see which platforms the app declares and what still needs fixing in <code>app.reb</code>. The service checks the metadata when you open the tab and after a save to <code>app.reb</code>. As packages are made, their platforms and paths appear under <strong>Files made</strong>.</p>
+<p>Open <strong>Package</strong> to see the platforms the app declares and any problems in <code>app.reb</code>. Finished packages are listed under <strong>Files made</strong>.</p>
 
-<p>Tick the platforms and press <strong>Make packages</strong>. With none ticked, it makes every package this machine can. <strong>Service</strong> and <strong>Release</strong> are <a href="packaging.html">the dev tools' options</a> of those names.</p>
-
-<h2 id="installing">Installing it</h2>
-
-<p>From JEBOL's source, <code>./gradlew -p tools packageDevtoolsApp</code>, after <code>./gradlew publishJebol</code>, makes the window an app, with the dev tools inside it, for the system it runs on: a <code>.deb</code> on Linux, a <code>.app</code> on a Mac, and on Windows a folder to run it from and a setup program. It is in <code>tools/devtools-app/build/installable/build/jebol/</code>. It still needs a JDK.</p>
-
-<p>Open the installed app to start or join the same local service used by the terminal. Closing the workbench leaves the service and its apps running.</p>
+<p>Tick the platforms and press <strong>Make packages</strong>. With none ticked, it makes every package this machine supports. <strong>Service</strong> and <strong>Release</strong> are described in <a href="packaging.html">Packaging an app</a>.</p>
 
 <h2 id="browser-service">From a browser, or on another machine</h2>
 

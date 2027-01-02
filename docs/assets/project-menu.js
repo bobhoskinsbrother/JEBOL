@@ -9,7 +9,9 @@ const menu = [
     ['project/build/files.html', 'The build files'],
     ['project/build/scripts.html', 'The scripts'],
     ['project/build/rebols-suite.html', 'Rebol’s own test suite'],
-    ['project/build/on-a-mac.html', 'On a Mac']
+    ['project/build/on-a-mac.html', 'On a Mac'],
+    ['project/build/extensions.html', 'JEBOL’s own extensions'],
+    ['project/build/security-checks.html', 'The security checks']
   ]],
   ['Specifications', [
     ['project/specs/obligations.html', 'Test obligations'],

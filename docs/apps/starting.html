@@ -13,13 +13,13 @@
 
 <h1>Starting an app</h1>
 
-<p>One jar writes an app, runs it and packages it: <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>download jebol-devtools.jar</strong></a>. It needs a JDK, version 25 or later, and nothing else of JEBOL's. Put it anywhere. With the <a href="../start/download.html#command">command</a> instead, type <code>jebol</code> for <code>java -jar jebol-devtools.jar</code>.</p>
+<p>The dev tools create, run and package an app. Download <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a>, which requires JDK 25 or later. If you installed the <a href="../start/download.html#command"><code>jebol</code> command</a>, use it in place of <code>java -jar jebol-devtools.jar</code>.</p>
 
-<p>This page is for writing the app yourself. To have an LLM write it, see <a href="../debugging/llm.html">Starting with an LLM</a>. If you would rather have a window than a command line, <a href="window.html">there is one</a>, which debugs too, and <a href="../start/download.html">an app</a> that opens it.</p>
+<p>To have an LLM write the app, see <a href="../debugging/llm.html">Starting with an LLM</a>. To use a graphical interface, see <a href="window.html">The dev tools' window</a>.</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app --desktop --android</pre>
 
-<p>This writes an app that already runs, in a new or empty folder, for the platforms you name:</p>
+<p>This creates a working app in a new or empty folder, for the platforms you name:</p>
 
 <table>
 <tbody>
@@ -28,12 +28,12 @@
 <tr><td><code>--web</code></td><td>for the browser</td></tr>
 <tr><td><code>--android</code></td><td>for Android</td></tr>
 <tr><td><code>--ios</code></td><td>for iOS</td></tr>
-<tr><td><code>--title "My App"</code></td><td>the app's name. Without it, the name comes from the folder's</td></tr>
-<tr><td><code>--id com.example.myapp</code></td><td>the app's id. Without it, <code>com.example.</code> and the folder's name</td></tr>
+<tr><td><code>--title "My App"</code></td><td>the app's name. Default: the folder's name</td></tr>
+<tr><td><code>--id com.example.myapp</code></td><td>the app's id. Default: <code>com.example.</code> and the folder's name</td></tr>
 </tbody>
 </table>
 
-<p>With no platform named, the app is for all of them.</p>
+<p>The default is all platforms.</p>
 
 <h2 id="running">Running and packaging it</h2>
 
@@ -42,7 +42,7 @@ java -jar jebol-devtools.jar run --android my-app   # on a phone or an emulator
 java -jar jebol-devtools.jar test my-app            # its tests
 java -jar jebol-devtools.jar package my-app         # every package this machine can make</pre>
 
-<p>Leave the folder out when you are in it. <code>run</code> <a href="reloading.html">starts the app again when you save one of its files</a>, and <a href="packaging.html">the packages</a> go in <code>build/jebol/</code>.</p>
+<p>The folder defaults to the current one. <code>run</code> <a href="reloading.html">restarts the app when you save a file</a>. <a href="packaging.html">Packages</a> are written to <code>build/jebol/</code>.</p>
 
 <h2 id="files">What is in the folder</h2>
 
@@ -50,13 +50,13 @@ java -jar jebol-devtools.jar package my-app         # every package this machine
 <tbody>
 <tr><td><code>main.reb</code></td><td>the app: a window with a field and a button</td></tr>
 <tr><td><code>app.reb</code></td><td><a href="packaging.html#declaration">its name, id, version, icon and permissions</a></td></tr>
-<tr><td><code>tests/</code></td><td><a href="../debugging/testing.html">its tests</a>, with a first one in it. They are not packaged</td></tr>
-<tr><td><code>icon.png</code></td><td>an icon with the first letter of its name, to replace with your own</td></tr>
-<tr><td><code>android/</code>, <code>linux/</code> and so on</td><td>a project for each platform, yours to edit. To add a platform later, name it once: <code>package --web</code></td></tr>
+<tr><td><code>tests/</code></td><td><a href="../debugging/testing.html">its tests</a>, which are not packaged</td></tr>
+<tr><td><code>icon.png</code></td><td>a placeholder icon</td></tr>
+<tr><td><code>android/</code>, <code>linux/</code> and so on</td><td>a project for each platform. To add a platform later, name it when you package: <code>package --web</code></td></tr>
 </tbody>
 </table>
 
-<p>Before you give the app to anyone, set <code>id</code>, <code>publisher</code> and <code>contact</code> in <code>app.reb</code>. The id cannot change once the app is in a store.</p>
+<p>Before you distribute the app, set <code>id</code>, <code>publisher</code> and <code>contact</code> in <code>app.reb</code>. The id cannot change once the app is in a store.</p>
 
 </main>
 

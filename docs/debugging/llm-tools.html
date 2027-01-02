@@ -13,16 +13,16 @@
 
 <h1>The LLM's tools</h1>
 
-<p>What an LLM can do through <code>jebol-devtools.jar</code> once it is <a href="llm.html">connected</a>, and how to choose which of it. It changes files with its own tools.</p>
+<p>A <a href="llm.html">connected</a> LLM has these tools. It edits files with its own.</p>
 
-<h2 id="tools">The tools</h2>
+<h2 id="tools">Tools</h2>
 
 <h3 id="run">Running the app</h3>
 
 <table>
 <tr><td><code>run_app</code></td><td>Starts the app here, on a page, on an Android phone or in the iOS simulator, and starts it again each time a file is saved.</td></tr>
 <tr><td><code>check_app</code></td><td>Says what the last save did: whether the files load, what was printed, where the app stopped or how it ended.</td></tr>
-<tr><td><code>stop_app</code></td><td>Ends the app, if the LLM started it. An app you had open goes on.</td></tr>
+<tr><td><code>stop_app</code></td><td>Ends the app, if the LLM started it.</td></tr>
 </table>
 
 <h3 id="use">Using and testing it</h3>
@@ -46,7 +46,7 @@
 
 <table>
 <tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words. The code can do whatever you can.</td></tr>
-<tr><td><code>run_script</code></td><td>Runs a script nobody has vouched for, with only what the LLM names: <code>read</code> or <code>write</code> in one folder, <code>clock</code>, <code>network</code>, or nothing. It says which services the script asked for. It never gives a script other programs or the environment.</td></tr>
+<tr><td><code>run_script</code></td><td>Runs an untrusted script with only the access the LLM names: <code>read</code> or <code>write</code> in one folder, <code>clock</code>, <code>network</code>, or nothing. It reports the services the script asked for, and never allows other programs or the environment.</td></tr>
 <tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes. For a function of the language it also says whether Rebol 3 has it, and how JEBOL's differs. For an <a href="../extensions/index.html">extension</a>, such as <code>sqlite</code>, it says how an app uses it and on which platforms.</td></tr>
 <tr><td><code>dialect</code></td><td>Describes a dialect, <code>layout</code>, <code>draw</code>, <code>shape</code>, <code>text</code> or <code>effect</code>: each command, the types it takes, what it does and an example. For <code>layout</code> this computer needs a display.</td></tr>
 <tr><td><code>match</code></td><td>Reads a layout or a drawing without showing it, and says what each part was read as, or the line where it stops and why.</td></tr>
@@ -59,13 +59,13 @@
 <tr><td><code>package_app</code></td><td>Makes the app's packages and says where they are. It does not make a release: you do that yourself.</td></tr>
 </table>
 
-<h2 id="switches">Choosing what it may do</h2>
+<h2 id="switches">Permissions</h2>
 
-<p>Each app has its own switches. Turn on only some of the tools, or turn them all off:</p>
+<p>Permissions are set for each app:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar ai --on --only run,test my-app
 java -jar jebol-devtools.jar ai --off my-app
-java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
+java -jar jebol-devtools.jar ai my-app              # shows the current setting</pre>
 
 <table>
 <tr><th>Switch</th><th>Its tools</th></tr>
@@ -78,35 +78,33 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 </table>
 
 <ul>
-<li>A change counts at once. The LLM is not offered a tool that is off, and is told why if it asks for it.</li>
-<li>The switches are kept in <code>.jebol/ai.json</code> in the app's folder. Neither it nor <code>.mcp.json</code> is put in a package.</li>
-<li>If you have chosen nothing for an app, an LLM may not work on it while the dev tools' service runs. Without the service, every tool is on for an LLM that you connected yourself.</li>
-<li>They are a preference and not a lock. An LLM that can change your files can change this one too.</li>
+<li>Changes take effect immediately.</li>
+<li>The switches are kept in <code>.jebol/ai.json</code> in the app's folder. Neither it nor <code>.mcp.json</code> is packaged.</li>
+<li>With no setting, an LLM has no access while the dev tools' service runs, and full access without the service.</li>
+<li>Permissions are not a security boundary. An LLM that can edit your files can change them.</li>
 </ul>
 
-<h2 id="answers">What the answers are about</h2>
+<h2 id="answers">Behaviour</h2>
 
 <ul>
-<li>An answer is always about the files as they are now. <code>check_app</code> can be called as soon as a file is saved.</li>
-<li>An app that waits for its user is answered for at once. One that is busy is answered for after 3 seconds, unless the LLM asks for longer.</li>
-<li>An error that nothing catches stops the app where it happens, with its values still there to look at. So does a layout that <code>view</code> cannot read, and the line in the layout is told.</li>
-<li>What <code>use_app</code> and <code>evaluate</code> change in the app stays changed until it starts again. It does so when a file is saved, and for each file of tests that <code>test_app</code> runs. Breakpoints are kept.</li>
-<li>The tests that failed the last time run first. If the app stops at an error or a breakpoint in a test, it is left there for the LLM to look into.</li>
-<li>The tests have 2 minutes, unless the LLM asks for longer. When the time runs out, the answer says in which test, how the others went, and which were not run.</li>
-<li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
-<li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
+<li>Results always describe the files as they are now. <code>check_app</code> can be called as soon as a file is saved, and waits up to 3 seconds for a busy app by default.</li>
+<li>An uncaught error, or a layout that <code>view</code> cannot read, stops the app at that line with its values intact.</li>
+<li>Changes made with <code>use_app</code> and <code>evaluate</code> last until the app restarts, on a save or for each test file. Breakpoints are kept.</li>
+<li>Tests that failed last time run first. If a test stops the app at an error or a breakpoint, it stays there for the LLM to inspect.</li>
+<li>By default, tests are stopped after 2 minutes and evaluated code after 10 seconds.</li>
+<li>The app's output goes to the LLM. An app started on this computer by the LLM cannot read from a terminal.</li>
 </ul>
 
-<h2 id="manual">Reading this guide</h2>
+<h2 id="manual">This guide</h2>
 
-<p>The jar carries this guide. The LLM reads its pages as the server's resources, such as <code>jebol://manual/language/dialects</code>. An LLM with only a terminal can print them:</p>
+<p>The jar includes this guide. The LLM reads its pages as MCP resources, such as <code>jebol://manual/language/dialects</code>, or prints them from a terminal:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar manual                    # all of it, as Markdown
 java -jar jebol-devtools.jar manual language/dialects  # one page</pre>
 
 <h2 id="editors">Through your editor</h2>
 
-<p>An LLM can also drive the debugger of an editor you have open, so that you see each step there: <a href="intellij.html#llm">IntelliJ</a>, or VS Code with <a href="vscode.html">JEBOL's extension</a> and an extension that lets an LLM drive VS Code's debugger.</p>
+<p>An LLM can also drive your editor's debugger: <a href="intellij.html#llm">IntelliJ</a>, or VS Code with <a href="vscode.html">JEBOL's extension</a> and an extension that lets an LLM drive VS Code's debugger.</p>
 
 </main>
 

@@ -17,19 +17,19 @@
 
 <div class="tabs">
 <div data-tab="Linux">
-<p>It is a separate jar. Put its folder beside JEBOL's jar:</p>
+<p>Included with the <a href="../start/download.html"><code>jebol</code> command</a>. In an app, list it in <code>requires</code> in <code>app.reb</code>. To use it with a jar built from source:</p>
 <pre class="language-bash">./gradlew jar :extensions:vault:assembleExtension
 cp -r extensions/vault/build/jebol-extension build/libs/jebol-vault
 java -jar build/libs/jebol-core-3.22.5.jar script.r3</pre>
 </div>
 <div data-tab="Mac">
-<p>It is a separate jar. Put its folder beside JEBOL's jar:</p>
+<p>Included with the <a href="../start/download.html"><code>jebol</code> command</a>. In an app, list it in <code>requires</code> in <code>app.reb</code>. To use it with a jar built from source:</p>
 <pre class="language-bash">./gradlew jar :extensions:vault:assembleExtension
 cp -r extensions/vault/build/jebol-extension build/libs/jebol-vault
 java -jar build/libs/jebol-core-3.22.5.jar script.r3</pre>
 </div>
 <div data-tab="Windows">
-<p>It is a separate jar. Put its folder beside JEBOL's jar:</p>
+<p>Included with the <a href="../start/download.html"><code>jebol</code> command</a>. In an app, list it in <code>requires</code> in <code>app.reb</code>. To use it with a jar built from source:</p>
 <pre class="language-dos">gradlew jar :extensions:vault:assembleExtension
 xcopy /e /i extensions\vault\build\jebol-extension build\libs\jebol-vault
 java -jar build\libs\jebol-core-3.22.5.jar script.r3</pre>
@@ -44,8 +44,6 @@ java -jar build\libs\jebol-core-3.22.5.jar script.r3</pre>
 <p>Not available.</p>
 </div>
 </div>
-
-<p>A packaged desktop app includes it when <code>app.reb</code> lists it in <code>requires</code>.</p>
 
 <pre class="language-rebol">vault: import 'vault
 session: vault/open https://vault.example.com:8200 [role-id secret-id]

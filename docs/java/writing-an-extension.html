@@ -13,13 +13,8 @@
 
 <h1>Writing an extension</h1>
 
-<p>An extension is how a Java program adds its own words to JEBOL. A script calls
-them like any other REBOL function. This guide shows how to write one, a step
-at a time, with an example for each step. Every example here was run against
-JEBOL 3.22.5, and the output shown is what it printed.</p>
-
-<p>It follows the shape of R3's own hosted extensions. JEBOL loads yours with Rebol's <code>load-extension/dispatch</code> and <code>load-ext-module</code>, as
-R3 loads one. So the words behave the way an R3 extension's words behave.</p>
+<p>An extension adds words written in Java to JEBOL. Scripts call them like any other
+REBOL function. They behave as the words of a Rebol 3 hosted extension do.</p>
 
 <h2 id="1-the-smallest-extension">1. The smallest extension</h2>
 
@@ -41,9 +36,6 @@ Interpreter interpreter = new JavaHost().withBounds(Bounds.standard().add(greete
 
 <pre>&gt;&gt; greet {world}
 == "hello world"</pre>
-
-<p>That is the whole of it. The rest of this guide is what you can put inside a
-command, and what happens around it.</p>
 
 <h2 id="2-writing-a-command-s-spec">2. Writing a command's spec</h2>
 
@@ -94,8 +86,7 @@ argument and the type it got:</p>
 <pre>&gt;&gt; e: try [timer-elapsed 5] reduce [e/id e/arg1 e/arg2 e/arg3]
 == [expect-arg timer-elapsed timer #(integer!)]</pre>
 
-<p>So your Java can cast an argument to the type the spec allows without
-checking it again.</p>
+<p>Your Java can cast an argument to the type the spec allows without checking it.</p>
 
 <p>The script sees your spec, and <code>help</code> shows it:</p>
 
@@ -106,7 +97,7 @@ checking it again.</p>
 
 <p>A command's datatype is <code>command!</code>, as an R3 extension's words are.</p>
 
-<h2 id="3-what-your-java-gets-and-what-it-answers">3. What your Java gets, and what it answers</h2>
+<h2 id="3-what-your-java-gets-and-what-it-answers">3. Arguments and results</h2>
 
 <p>Your command's Java is a function from a <code>Command</code> to a REBOL value:</p>
 
@@ -198,12 +189,12 @@ checking it again.</p>
 long number = ((IntegerValue) call.arguments().get(1)).magnitude();
 boolean loud = call.refinements().contains("loud");</pre>
 
-<p><strong>Answer with a REBOL value.</strong> The common ones:</p>
+<p><strong>Return a REBOL value.</strong> The common ones:</p>
 
 <table>
 <thead>
 <tr>
-<th>To answer</th>
+<th>To return</th>
 <th>Write</th>
 </tr>
 </thead>
@@ -274,9 +265,7 @@ work.</p>
 
 <h2 id="4-when-a-command-fails">4. When a command fails</h2>
 
-<p>There are two ways to fail, and the script sees each one differently.</p>
-
-<p><strong>On purpose, with a REBOL error.</strong> Throw what <code>call.failure</code> makes. Give the
+<p><strong>To raise a REBOL error,</strong> throw what <code>call.failure</code> makes. Give the
 category, the error's id from Rebol's catalogue, and its arguments:</p>
 
 <pre class="language-java">if (delay &lt; 0) {
@@ -290,7 +279,7 @@ category, the error's id from Rebol's catalogue, and its arguments:</p>
 <code>ErrorCategory</code> holds Rebol's categories: <code>SCRIPT</code>, <code>MATH</code>, <code>ACCESS</code>,
 <code>COMMAND</code>, <code>USER</code> and the rest.</p>
 
-<p><strong>By accident.</strong> Anything else your Java throws becomes <code>command-fail</code>,
+<p><strong>Any other exception</strong> becomes <code>command-fail</code>,
 carrying the exception's message:</p>
 
 <pre>&gt;&gt; break-the-host
@@ -480,7 +469,7 @@ and <code>png</code>.</p>
             awake: func [event] [true]
         ]""")</pre>
 
-<h2 id="8-starting-and-refusing-to-start">8. Starting, and refusing to start</h2>
+<h2 id="8-starting-and-refusing-to-start">8. Starting</h2>
 
 <p><code>startWith</code> runs once, as the extension is installed in each interpreter.
 Use it to check that what the extension needs is there, and to keep the
@@ -493,7 +482,7 @@ postbox. If it throws, the extension is not installed:</p>
     kept.set(postbox);
 })</pre>
 
-<h2 id="9-adding-it-and-checking-it-went-in">9. Adding it, and checking it went in</h2>
+<h2 id="9-adding-it-and-checking-it-went-in">9. Installing</h2>
 
 <p>Add an extension to the bounds you build interpreters with:</p>
 
@@ -610,16 +599,6 @@ in a jar of its own. The command line and the desktop app take it from the
 classpath; a site takes it from the build.
 <code>extensions/sqlite/</code> is the worked example.</p>
 
-<p><strong>An extension is not an optional part.</strong> What only R3's Bulk product has lives
-under <code>optional/</code> and looks like an extension jar from
-outside, but an optional part has no descriptor and no commands. It names a
-provider in <code>META-INF/services</code>: an <code>OptionalCompression</code>, whose method is in
-<code>system/catalog/compressions</code> from boot, or an <code>OptionalLibraryFile</code>, one of
-Rebol's own files, loaded at boot as the core's are. Write an extension for
-anything else; an optional part is only ever something R3's Bulk product has.
-An extension that builds on one names it in <code>jvmLibraries</code>, as
-<code>extensions/brotli</code> names <code>optional/brotli</code>.</p>
-
 <p><strong>The project.</strong> Add <code>extensions/&lt;name&gt;/build.gradle.kts</code>, include it in
 <code>settings.gradle.kts</code>, and add the name to <code>extensionProjects</code> in the root
 build so <code>./gradlew allTests</code> runs its tests:</p>
@@ -681,28 +660,8 @@ to an extension installed before it, is <code>already-used</code>. For a site, b
 <p>A jar with no web setup fails that build and says so. Several jars are
 separated by commas.</p>
 
-<p><strong>Adding one to JEBOL's own.</strong> Name it in <code>EXTENSIONS</code> in <code>buildSrc</code>, which the
-two jars' manifests and <code>requires</code> in <code>app.reb</code> are made from, and in
-<code>jebol-extensions</code> in <code>sys-load.reb</code>, from which <code>import</code> says which jar to add.
-A test holds the two lists to each other. The nine R3 names are compiled into the
-site too (<code>EXTENSIONS_THE_SITE_CARRIES</code>), since a page has no way to add a jar, and
-the distribution carries those that need no library from outside JEBOL
-(<code>EXTENSIONS_WITH_NO_OUTSIDE_LIBRARY</code>).</p>
-
 <p>An extension can be written in REBOL alone: give it no commands, a header and a
 script. <code>extensions/vault/</code> is one.</p>
-
-<p><strong>Testing it.</strong> The plugin gives the project <code>src/unitTest</code>,
-<code>src/functionalTest</code> and <code>src/endToEndTest</code>, run by <code>unitTests</code>,
-<code>functionalTests</code> and <code>endToEndTests</code>, which <code>allTests</code> runs and archives with
-the rest, and a <code>src/testFixtures</code> that all three see. A test builds its
-interpreter with the extension added, <code>Bounds.standard().add(new MyExtension().provide())</code>, because the core's tests carry none. Its fixtures
-are listed for <code>CarriedFixtures</code> as the core's are. The end-to-end tests get
-<code>jebol.fullJar</code> and <code>jebol.extensionJar</code> to start the command line with and
-without the extension, and <code>jebol.webBuild</code> and <code>jebol.webBuildWithExtensions</code>
-for <code>ShippedRunner</code>, to drive a site with and without it; the browser
-fixtures are <code>web/</code>'s test fixtures, and the interpreters a test builds stand
-on the platform <code>PlatformUnderTest</code> finds, the desktop's on the JVM.</p>
 
 <h2 id="12-testing-an-extension">12. Testing an extension</h2>
 
@@ -738,12 +697,9 @@ REBOL, and look at the answer.</p>
     }
 }</pre>
 
-<p>Section 15 lists the tests that cover each part of this guide. They are
-good examples to copy from.</p>
+<h2 id="13-the-whole-worked-example">13. The complete example</h2>
 
-<h2 id="13-the-whole-worked-example">13. The whole worked example</h2>
-
-<p>This is the timers extension from the sections above, in one piece.</p>
+<p>The timers extension from the sections above:</p>
 
 <pre class="language-java">import dev.jebol.application.*;
 import dev.jebol.domain.eval.Postbox;
@@ -798,7 +754,7 @@ public class Timers {
     }
 }</pre>
 
-<p>And a session using it:</p>
+<p>A session using it:</p>
 
 <pre>&gt;&gt; t: timer-start
 == #(handle! timer)
@@ -858,158 +814,6 @@ public class Timers {
 <td>One extension's outcome: <code>installed()</code>, <code>refusal()</code>.</td>
 </tr>
 </tbody></table>
-<p>The rules behind all of this are in <code>spec/embed.allium</code>, under "Extensions:
-what a library adds", and <code>spec/natives.allium</code>, under "Extensions, from the
-script's side".</p>
-
-<h2 id="15-where-the-tests-are">15. Where the tests are</h2>
-
-<p>All of these are functional tests, in <code>src/functionalTest/java/dev/jebol/application/</code>
-unless the table says otherwise. Each test's <code>@DisplayName</code> says what it
-checks, so a failure reads as a sentence. Run one class with, for example:</p>
-
-<pre>./gradlew functionalTests --tests 'dev.jebol.application.ExtensionsFromTheSourceTest'</pre>
-
-<p><strong><code>CommandsThatReachTheNetworkFromTheSourceTest</code></strong>: <code>call.network</code>, <code>judge</code>,
-<code>call.waitUntil</code> and <code>call.wake</code> (section 3).</p>
-
-<p><strong><code>ExtensionsFromTheSourceTest</code></strong>: the host's side, through <code>Bounds</code> and
-<code>Interpreter</code>.</p>
-
-<table>
-<thead>
-<tr>
-<th>Group</th>
-<th>Covers</th>
-<th>Guide section</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>CallingACommand</code></td>
-<td>calling by name; the <code>command!</code> datatype; the spec and its help text; <code>expect-arg</code> for a wrong type; refinements; values arriving and going back as REBOL values; <code>call.failure</code>; <code>command-fail</code> from a Java exception; <code>call.evaluate</code>; fifteen arguments allowed and sixteen refused as <code>bad-command</code></td>
-<td>1, 2, 3, 4</td>
-</tr>
-<tr>
-<td><code>WhereItLives</code></td>
-<td>words in <code>lib</code>; the module in <code>system/modules</code> with its version; <code>import</code>; every interpreter with the same bounds getting it; none without it; <code>interpreter.extensions()</code></td>
-<td>9</td>
-</tr>
-<tr>
-<td><code>TheSeal</code></td>
-<td>a native's name refused; one of Rebol's own functions refused; all or nothing; the first of two extensions winning; a script still able to assign into <code>lib</code></td>
-<td>9</td>
-</tr>
-<tr>
-<td><code>Refusals</code></td>
-<td><code>bad-extension</code> for an unreadable spec, a version that is not a tuple, a blank name and two commands of one name; <code>extension-init</code>; <code>handle-exists</code>, and the same kind shared; an <code>Extension</code> missing a part refused when it is built</td>
-<td>8, 9</td>
-</tr>
-<tr>
-<td><code>ItsOwnRebol</code></td>
-<td>a scheme made in the extension's REBOL; a codec registered in it</td>
-<td>7</td>
-</tr>
-<tr>
-<td><code>Handles</code></td>
-<td>a handle going out to the script and back; a handle of another kind refused as <code>invalid-handle</code></td>
-<td>5</td>
-</tr>
-<tr>
-<td><code>Posting</code></td>
-<td>an event posted from another thread waking a <code>wait</code>; a callback running on the script's thread and answering; a callback that fails; <code>do-callback</code> of an ordinary event; a <code>wait</code> with nothing woken letting its time pass</td>
-<td>6</td>
-</tr>
-<tr>
-<td><code>WithAHeader</code></td>
-<td>commands kept out of <code>lib</code>, a native's name allowed; waiting in <code>system/modules</code> until <code>import</code>; the header the module carries; exports reaching <code>lib</code> on <code>import</code>, and one <code>lib</code> holds refused; a header that does not read; start and its failure; handle kinds checked</td>
-<td>10</td>
-</tr>
-<tr>
-<td><code>HandleFieldsByPath</code></td>
-<td>a field read and set through the held object; an unknown field, a refused set and a wrong type, each R3's error; rc4's handle refusing both; the held object's mold</td>
-<td>5</td>
-</tr>
-<tr>
-<td><code>HandleKinds</code></td>
-<td>any handle's kind answered without raising, and empty for anything else</td>
-<td>10</td>
-</tr>
-<tr>
-<td><code>ReachingFiles</code></td>
-<td><code>call.files()</code> writing and reading as READ does; a relative path from <code>what-dir</code>; what the port cannot reach; SECURE; the files grant</td>
-<td>10</td>
-</tr>
-</tbody></table>
-<p><strong><code>CommandsFromTheSourceTest</code></strong>: the script's side, the natives R3 has for
-extensions.</p>
-
-<table>
-<thead>
-<tr>
-<th>Group</th>
-<th>Covers</th>
-<th>Guide section</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>MakingACommand</code></td>
-<td><code>make command!</code> and <code>to command!</code> checking their definition as R3's C does: <code>bad-make-arg</code> for a block that does not open with a spec, <code>bad-func-def</code> for one that does but is not <code>[spec extension number]</code>, the largest command number 65535 and one past it, a negative number, a number with no command behind it, and a command made by hand calling the right one</td>
-<td>2</td>
-</tr>
-<tr>
-<td><code>LoadExtension</code></td>
-<td>a file of native code refused as <code>no-extension</code>; SECURE checked first; a string and a binary refused; <code>/dispatch</code> answering an extension object; a command made from it; any handle accepted, as in R3, and <code>bad-extension</code> when it carries no dispatcher</td>
-<td>7, 8</td>
-</tr>
-<tr>
-<td><code>DoCommands</code></td>
-<td><code>do-commands</code>: set-words, the last answer, word, path and paren arguments, a word that is not a command, a wrong type, a missing argument, a failing command answering unset</td>
-<td>3</td>
-</tr>
-</tbody></table>
-<p><strong>Elsewhere</strong></p>
-
-<table>
-<thead>
-<tr>
-<th>Test</th>
-<th>Covers</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>dev.jebol.adapter.host.ExtensionDescriptorsFromTheSourceTest</code></td>
-<td>a jar's jvm setup added from its descriptor; no jar; a jar with no jvm setup, a broken descriptor, a missing provider and a class that provides none, each <code>bad-extension</code></td>
-</tr>
-<tr>
-<td><code>extensions/sqlite/src/functionalTest</code> and <code>src/endToEndTest</code></td>
-<td>the worked example of section 11: its jar, its descriptor and manifest, the command line and a site with and without it</td>
-</tr>
-<tr>
-<td><code>InteropTest</code>, group <code>HostObjectMutability</code></td>
-<td>a Java object stays the host's to change, seen through a command</td>
-</tr>
-<tr>
-<td><code>AnIdOnlyJebolRaisesIsWordedByItsOwnSentenceTest</code>, <code>saysHowACommandFailed</code></td>
-<td>the console wording of <code>command-fail</code></td>
-</tr>
-<tr>
-<td><code>AWaitsTimeIsPassedByTheHostTest</code></td>
-<td><code>wait</code> counting its time in the host's own pause slices, which the postbox's waits rely on</td>
-</tr>
-<tr>
-<td><code>LoadExtensionSurfaceFromTheSourceTest</code> and <code>HostServiceGrantTest</code></td>
-<td><code>load-extension</code> on a file and a binary, whatever is granted</td>
-</tr>
-<tr>
-<td><code>dev.jebol.domain.eval.natives.WhatEachRemainingNativeDeclaresTest</code>, group <code>TheExtensionPoints</code></td>
-<td><code>load-extension</code>, <code>do-callback</code> and <code>do-commands</code> answering as r3 does, and checking their arguments first</td>
-</tr>
-<tr>
-<td><code>TheSchemesRebolDeclaresFromTheSourceTest</code>, <code>doCallbackOfAnOrdinaryEvent</code></td>
-<td>the <code>callback</code> scheme's <code>do-callback</code> answering none for an ordinary event</td>
-</tr>
-</tbody></table>
-
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

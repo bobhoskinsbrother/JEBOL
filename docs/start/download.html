@@ -13,98 +13,101 @@
 
 <h1>Downloads</h1>
 
-<p>JEBOL's dev tools make, run, test, debug and package apps, and let an LLM work on them. Choose the computer you work on, and then how you like to work:</p>
+<p>The JEBOL dev tools create, run, test, debug and package apps. Choose your system:</p>
 
 <div class="tabs">
 <div data-tab="Linux">
-<h3>The command, with APT</h3>
-<p><strong>When</strong> you work in a terminal, on Ubuntu. This is the one to choose if you are not sure: APT brings the JDK it needs, and keeps it up to date.</p>
+<h3>Command line (recommended)</h3>
+<p>For Ubuntu. Installs the <code>jebol</code> command and the JDK it needs.</p>
 <pre class="language-bash">sudo curl -fsSo /etc/apt/sources.list.d/jebol.sources https://apt.jebol.dev/jebol.sources
 sudo apt update
 sudo apt install jebol</pre>
-<p>Then type <code>jebol new my-app</code>. <code>sudo apt remove jebol</code> removes it.</p>
 
-<h3>The app, as a .deb</h3>
-<p><strong>When</strong> you would rather have a window than a terminal, on Ubuntu with an Intel or AMD processor. It has its own Java.</p>
-<p>Download <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-ubuntu-x64.deb"><strong>jebol-devtools-ubuntu-x64.deb</strong></a>, and install it from the folder it is in:</p>
+<h3>Desktop app</h3>
+<p>For Ubuntu on x64. Includes Java.</p>
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-ubuntu-x64.deb"><strong>jebol-devtools-ubuntu-x64.deb</strong></a></p>
 <pre class="language-bash">sudo apt install ./jebol-devtools-ubuntu-x64.deb</pre>
-<p>It is then in the applications menu, as <a href="../apps/window.html">JEBOL Devtools</a>. <code>sudo apt remove dev.jebol.devtools</code> removes it.</p>
-<p>It tells you when there is a newer version, and leads back to this page.</p>
 
-<h3>The jar</h3>
-<p><strong>When</strong> you have a JDK already, version 25 or later, or cannot install anything. It is one file, for every system.</p>
-<p>Download <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a>, put it anywhere, and run it:</p>
+<h3>Jar</h3>
+<p>A single file for any system with JDK 25 or later.</p>
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a></p>
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app</pre>
 
-<h3>In a build of your own</h3>
-<p><strong>When</strong> you have a Java program that is to run REBOL: <a href="../java/embedding.html#get">add a library from Maven Central</a>. When your app is part of a Gradle build, <a href="../apps/packaging.html#plugin">a plugin</a> runs and packages it.</p>
+<h3>Java and Gradle projects</h3>
+<p>To run REBOL from Java, add <a href="../java/embedding.html#get">a library from Maven Central</a>. To run and package an app from Gradle, add <a href="../apps/packaging.html#plugin">the plugin</a>.</p>
 </div>
 <div data-tab="Mac">
-<h3>The command, with Homebrew</h3>
-<p><strong>When</strong> you work in a terminal. This is the one to choose if you are not sure: <a href="https://brew.sh">Homebrew</a> brings the JDK it needs, and <code>brew upgrade</code> keeps it up to date.</p>
+<h3>Command line (recommended)</h3>
+<p>Installs the <code>jebol</code> command and the JDK it needs, with <a href="https://brew.sh">Homebrew</a>.</p>
 <pre class="language-bash">brew install bobhoskinsbrother/jebol/jebol</pre>
-<p>Then type <code>jebol new my-app</code>. <code>brew uninstall jebol</code> removes it.</p>
 
-<h3>The app</h3>
-<p><strong>When</strong> you would rather have <a href="../apps/window.html">a window</a> than a terminal. It has its own Java.</p>
+<h3>Desktop app</h3>
+<p>Includes Java. Unzip it and move JEBOL Devtools to Applications.</p>
 <ul>
-<li><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-mac-arm64.zip"><strong>jebol-devtools-mac-arm64.zip</strong></a>, for a Mac with an M processor</li>
-<li><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-mac-x64.zip"><strong>jebol-devtools-mac-x64.zip</strong></a>, for a Mac with an Intel processor. It has been tried only on an M Mac, which runs Intel apps too</li>
+<li>Apple silicon: <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-mac-arm64.zip"><strong>jebol-devtools-mac-arm64.zip</strong></a></li>
+<li>Intel: <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-mac-x64.zip"><strong>jebol-devtools-mac-x64.zip</strong></a></li>
 </ul>
-<p>Open the zip, and drag JEBOL Devtools to Applications.</p>
-<p>The app is not signed with Apple, which charges for it, so macOS refuses to open it the first time. Try to open it once. Then open System Settings, choose <strong>Privacy &amp; Security</strong>, scroll down and press <strong>Open Anyway</strong>. <a href="https://support.apple.com/102445">Apple's page</a> says what that means. <a href="#checking">Check the file</a> first if you are not sure of it.</p>
-<p>It tells you when there is a newer version, and leads back to this page.</p>
+<p>If macOS blocks the first launch, choose <strong>Open Anyway</strong> in System Settings, <strong>Privacy &amp; Security</strong>.</p>
 
-<h3>The jar</h3>
-<p><strong>When</strong> you have a JDK already, version 25 or later, or cannot install anything. It is one file, for every system.</p>
-<p>Download <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a>, put it anywhere, and run it:</p>
+<h3>Jar</h3>
+<p>A single file for any system with JDK 25 or later.</p>
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a></p>
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app</pre>
 
-<h3>In a build of your own</h3>
-<p><strong>When</strong> you have a Java program that is to run REBOL: <a href="../java/embedding.html#get">add a library from Maven Central</a>. When your app is part of a Gradle build, <a href="../apps/packaging.html#plugin">a plugin</a> runs and packages it.</p>
+<h3>Java and Gradle projects</h3>
+<p>To run REBOL from Java, add <a href="../java/embedding.html#get">a library from Maven Central</a>. To run and package an app from Gradle, add <a href="../apps/packaging.html#plugin">the plugin</a>.</p>
 </div>
 <div data-tab="Windows">
-<h3>The app</h3>
-<p><strong>When</strong> you want <a href="../apps/window.html">a window</a>. This is the one to choose if you are not sure: it has its own Java.</p>
+<h3>Desktop app (recommended)</h3>
+<p>For x64. Includes Java.</p>
 <ul>
-<li><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-windows-x64-setup.exe"><strong>jebol-devtools-windows-x64-setup.exe</strong></a> installs it and adds it to the Start menu</li>
-<li><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-windows-x64.zip"><strong>jebol-devtools-windows-x64.zip</strong></a> needs no installing: unpack it and start the program inside</li>
+<li>Installer: <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-windows-x64-setup.exe"><strong>jebol-devtools-windows-x64-setup.exe</strong></a></li>
+<li>Portable: <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools-windows-x64.zip"><strong>jebol-devtools-windows-x64.zip</strong></a></li>
 </ul>
-<p>Neither is signed, so Windows may say that it protected your PC. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. <a href="#checking">Check the file</a> first if you are not sure of it.</p>
-<p>It tells you when there is a newer version, and leads back to this page.</p>
+<p>If Windows SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
 
-<h3>The command</h3>
-<p><strong>When</strong> you work in a terminal. It needs a JDK, version 25:</p>
+<h3>Command line</h3>
+<p>Installs the <code>jebol</code> command. Requires JDK 25:</p>
 <pre class="language-dos">winget install EclipseAdoptium.Temurin.25.JDK</pre>
-<p>Then download and open <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-3.22.5.1-x64.msi"><strong>jebol-3.22.5.1-x64.msi</strong></a>, which needs no administrator. It is not signed either, so Windows may give the same warning. In a new terminal, type <code>jebol new my-app</code>. To remove it, or to replace it with a newer one, use Windows' Settings, Apps, or open the newer file.</p>
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-3.22.5.1-x64.msi"><strong>jebol-3.22.5.1-x64.msi</strong></a></p>
 
-<h3>The jar</h3>
-<p><strong>When</strong> you have a JDK already, version 25 or later, or cannot install anything. It is one file, for every system.</p>
-<p>Download <a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a>, put it anywhere, and run it:</p>
+<h3>Jar</h3>
+<p>A single file for any system with JDK 25 or later.</p>
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>jebol-devtools.jar</strong></a></p>
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app</pre>
 
-<h3>In a build of your own</h3>
-<p><strong>When</strong> you have a Java program that is to run REBOL: <a href="../java/embedding.html#get">add a library from Maven Central</a>. When your app is part of a Gradle build, <a href="../apps/packaging.html#plugin">a plugin</a> runs and packages it.</p>
+<h3>Java and Gradle projects</h3>
+<p>To run REBOL from Java, add <a href="../java/embedding.html#get">a library from Maven Central</a>. To run and package an app from Gradle, add <a href="../apps/packaging.html#plugin">the plugin</a>.</p>
 </div>
 </div>
 
-<h2 id="platforms">What you can make on each</h2>
+<h2 id="command">The <code>jebol</code> command</h2>
 
-<p>The download does not depend on what your app is for. Each system makes web and Android apps, the second with the Android SDK. A package for Linux, a Mac or Windows is made on that system, and one for iOS on a Mac with Xcode. See <a href="../apps/packaging.html#packages">Packaging an app</a>.</p>
+<p><code>jebol</code> takes the same commands as the jar. Where this guide shows <code>java -jar jebol-devtools.jar</code>, you can type <code>jebol</code>:</p>
 
-<h2 id="command">The command and the jar</h2>
+<pre class="language-bash">jebol new my-app</pre>
 
-<p>The command <code>jebol</code> does all that the jar does. Where this guide says <code>java -jar jebol-devtools.jar</code>, type <code>jebol</code>.</p>
+<p>It also <a href="running.html">runs scripts</a>, and opens a console when given no arguments. A file or app folder with the same name as a command takes precedence over the command.</p>
 
-<p>It also <a href="running.html">runs scripts</a>, and is a console when you give it nothing. A file or an app's folder that has the name of one of the dev tools' commands is what runs: with a file called <code>test</code> in the folder you are in, <code>jebol test</code> runs that.</p>
+<h2 id="platforms">Supported targets</h2>
 
-<h2 id="checking">Checking a download</h2>
+<table>
+<thead><tr><th>To package for</th><th>Build on</th></tr></thead>
+<tbody>
+<tr><td>Web</td><td>any system</td></tr>
+<tr><td>Android</td><td>any system, with the Android SDK</td></tr>
+<tr><td>Linux, macOS or Windows</td><td>the same system</td></tr>
+<tr><td>iOS (experimental)</td><td>a Mac with Xcode</td></tr>
+</tbody>
+</table>
 
-<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/checksums.txt.asc"><strong>checksums.txt.asc</strong></a> has the SHA-256 checksum of every file, signed with JEBOL's key. The key's fingerprint is:</p>
+<p>See <a href="../apps/packaging.html#packages">Packaging an app</a>.</p>
+
+<h2 id="checking">Verifying a download</h2>
+
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/checksums.txt.asc"><strong>checksums.txt.asc</strong></a> lists the SHA-256 checksum of each file, signed with this key:</p>
 
 <pre>779D 8E4B 224F 7FF2 3A9D  CDAA CF9A 488C CB71 F66B</pre>
-
-<p>With <code>gpg</code>, fetch the key once. Then, in the folder with your download and <code>checksums.txt.asc</code>, check the signature and the file:</p>
 
 <div class="tabs">
 <div data-tab="Linux">
@@ -119,11 +122,11 @@ gpg --decrypt checksums.txt.asc | shasum -a 256 --check --ignore-missing</pre>
 <pre class="language-dos">gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 779D8E4B224F7FF23A9DCDAACF9A488CCB71F66B
 gpg --decrypt checksums.txt.asc
 certutil -hashfile jebol-devtools-windows-x64-setup.exe SHA256</pre>
-<p>Compare the last line with the one for that file above it.</p>
+<p>Compare the result with the checksum listed for that file.</p>
 </div>
 </div>
 
-<p>It should say <strong>Good signature from "JEBOL &lt;hello@jebol.dev&gt;"</strong>, with the fingerprint above. It also warns that the key is not certified, as nobody you know has vouched for it. APT and Homebrew check what they install by themselves.</p>
+<p>A valid file reports <strong>Good signature from "JEBOL &lt;hello@jebol.dev&gt;"</strong>. APT and Homebrew verify packages automatically.</p>
 
 <h2 id="next">Next</h2>
 

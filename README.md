@@ -109,9 +109,9 @@ So any Java library is a few lines away.
 ## Getting started
 
 [Download jebol-devtools.jar](https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar).
-It needs a JDK, version 25 or later. Without one, or to have a window or a command instead,
-see [Downloads](https://jebol.dev/start/download.html). Make an app, let an LLM work on it,
-and start the LLM in its folder, here Claude Code:
+It requires JDK 25 or later. [Downloads](https://jebol.dev/start/download.html) has
+installers that include Java. Create an app, allow an LLM to work on it, and start the LLM
+in its folder. This example uses Claude Code:
 
 ```
 java -jar jebol-devtools.jar new my-app
@@ -120,11 +120,11 @@ cd my-app
 claude
 ```
 
-Then say what you want: "Run the app. Then add a list of everyone it has said hello to,
+Then ask for a change: "Run the app. Then add a list of everyone it has said hello to,
 with a test for it."
 
-[Starting with an LLM](https://jebol.dev/debugging/llm.html) has the rest: other LLM
-programs, what you see, and what the LLM is allowed.
+[Starting with an LLM](https://jebol.dev/debugging/llm.html) covers other LLM
+programs and permissions.
 
 ## Where to go next
 

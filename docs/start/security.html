@@ -11,10 +11,9 @@
 
 <main>
 
-<h1>Security: what JEBOL protects, and what it does not</h1>
+<h1>Security</h1>
 
-<p>This page says who is trusted, what JEBOL does about the rest, and what stays
-your job. A hole is a case where JEBOL does not do what this page says.</p>
+<p>What JEBOL trusts, what it protects against, and what your app must handle itself.</p>
 
 <h2 id="who-is-trusted">Who is trusted</h2>
 
@@ -31,13 +30,11 @@ withheld a grant or by a SECURE rule that you locked.</p>
 
 <h2 id="confining-a-script">Confining a script</h2>
 
-<p>There are two tools, and they are not equal.</p>
-
-<p><strong>A host's grants</strong> are the strong one. A service that is not granted, such as
-files, the network or programs, cannot be used by anything the script does.
+<p><strong>A host's grants</strong> are the stronger control. A script cannot use a service that is not
+granted, such as files, the network or programs.
 <code>--root folder</code> keeps every file name inside that folder, links included.</p>
 
-<p><strong>SECURE</strong> works inside what was granted.</p>
+<p><strong><a href="access.html#secure">SECURE</a></strong> sets policies within those grants.</p>
 
 <ul>
 <li><strong>The default policy guards against mistakes, not against a hostile script.</strong> It
@@ -62,7 +59,7 @@ the access it was opened with.</li>
 <li><strong>In a browser</strong> the page cannot see a redirect, so SECURE judges only the first
 address of a request.</li>
 </ul>
-<h2 id="data-from-somebody-else">Data from somebody else</h2>
+<h2 id="data-from-somebody-else">Untrusted data</h2>
 
 <ul>
 <li><strong>LOAD runs nothing,</strong> nor do TRANSCODE, CONSTRUCT and DECODE. But LOAD can return
@@ -77,7 +74,7 @@ give one. PREBOL runs <code>#do</code> in its input.</li>
 error for zlib, gzip and deflate, and data cut at that size for <code>br</code> and <code>lzma</code>.
 <code>codecs/png/size?</code> reads a picture's size without decoding it.</li>
 <li><strong>DER and certificates that are damaged</strong> return what could be read of them.</li>
-<li><strong>An address from somebody else</strong> can lead to <code>localhost</code>, to a private network or
+<li><strong>An untrusted address</strong> can lead to <code>localhost</code>, to a private network or
 to a cloud's metadata service. The http client refuses none of these. Check the
 host yourself, or allow only the hosts you need with SECURE.</li>
 </ul>
@@ -181,144 +178,9 @@ encrypted or fetch it again.</li>
 <li>Another Android app can start yours, and can imitate a tap on one of its
 notifications. It cannot hand over a script, a file or an address.</li>
 </ul>
-<h2 id="what-was-checked-and-by-which-test">What was checked, and by which test</h2>
+<h2 id="reporting">Assurance</h2>
 
-<p>Each path was read for faults, tried with hostile input, and fixed with a test that
-fails without the fix.</p>
-
-<table>
-<thead>
-<tr>
-<th>Path</th>
-<th>Tests</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>The http client</td>
-<td><code>TheHttpClientWithstandsAHostileServerTest</code>, <code>ARedirectNeverLeavesHttpsTest</code>, <code>AReplyOverHttpsIsWholeTest</code></td>
-</tr>
-<tr>
-<td>Certificates and TLS</td>
-<td><code>ACertificateAuthorityJudgesChains</code>, <code>ATlsServerLetsGoOfIdleClientsTest</code>, iOS's <code>run-tls-checks.sh</code></td>
-</tr>
-<tr>
-<td><code>serve-http</code></td>
-<td><code>HttpdWithstandsAHostileClientTest</code>, <code>NoRequestIsSmuggledPastNginxToHttpdEndToEndTest</code></td>
-</tr>
-<tr>
-<td>Websocket client</td>
-<td><code>TheWebsocketClientWithstandsAHostileServerTest</code></td>
-</tr>
-<tr>
-<td>Mail</td>
-<td><code>TheMailClientsWithstandAHostileServerTest</code>, <code>UpgradingAConnectionToTlsFromTheSourceTest</code></td>
-</tr>
-<tr>
-<td>Databases</td>
-<td><code>TheMysqlClientWithstandsAHostileServerTest</code>, <code>APasswordIsNotSentInTheClearTest</code></td>
-</tr>
-<tr>
-<td>Whois, rdap, daytime, Spotify, thru-cache</td>
-<td><code>TheWhoisSchemeFromTheSourceTest</code>, <code>ARegistryNamesOnlyItsOwnKindTest</code>, <code>TheDaytimeModuleFromTheSourceTest</code>, <code>TheSpotifySignInTest</code>, <code>TheThruCacheFunctionsFromTheSourceTest</code></td>
-</tr>
-<tr>
-<td>Decoders and the scanner</td>
-<td><code>scripts/fuzz-bytes.py</code>, <code>DeepNestingIsAnErrorTest</code>, <code>ACutZstdFrameEndsInAnErrorTest</code>, <code>APictureStatingAnImpossibleSizeTest</code>, <code>BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest</code></td>
-</tr>
-<tr>
-<td>SECURE and the grants</td>
-<td><code>APolicyCannotBeLiftedByWhatItConfinesTest</code>, <code>SecurityPoliciesFromTheSourceTest</code>, <code>ImageIsHeldToThePolicyTest</code>, <code>WhatAScriptMayTouchEndToEndTest</code></td>
-</tr>
-<tr>
-<td>Arguments of programs</td>
-<td><code>AnArgumentOnWindowsStaysOneArgumentTest</code>, <code>AnArgumentReachesTheChildWholeTest</code>, <code>ALongClassPathKeepsEachArgumentWholeTest</code>, <code>ABatchFileGivenTooMuchRunsNoneOfItTest</code></td>
-</tr>
-<tr>
-<td>What the system is given: notifications, timers, the app's socket</td>
-<td><code>TheLinuxNotificationsTest</code>, <code>AScriptKeepsRunningAndIsRunLaterTest</code>, <code>AFiringReachesTheRunningAppThroughItsSocketTest</code></td>
-</tr>
-<tr>
-<td>Randomness and passwords in errors</td>
-<td><code>RandomSecureCannotBePredictedTest</code>, <code>APasswordInAnAddressStaysOutOfErrorsTest</code></td>
-</tr>
-<tr>
-<td>The C on iOS</td>
-<td><code>nativeRuntimeTests</code>, which runs JEBOL's own C under the address and undefined-behaviour sanitizers on Linux</td>
-</tr>
-<tr>
-<td>Libraries that ship</td>
-<td><code>gradle/verification-metadata.xml</code>: a build stops if one is not the file Maven Central publishes</td>
-</tr>
-</tbody></table>
-<p><strong>The code ported from C</strong> was compared on 23 December 2026 with what its projects had
-changed since the version ported:</p>
-
-<table>
-<thead>
-<tr>
-<th>Project</th>
-<th>Ported</th>
-<th>Compared with</th>
-<th>Found</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Brotli</td>
-<td>1.2.0</td>
-<td>1.2.1</td>
-<td>CVE-2026-111497, which JEBOL already refused</td>
-</tr>
-<tr>
-<td>Zstandard</td>
-<td>1.5.7</td>
-<td>1.6.0</td>
-<td>a frame could show bytes of data unpacked before it, and two kinds of false frame were accepted; fixed (<code>AZstdFrameIsHeldToWhatItStatesTest</code>)</td>
-</tr>
-<tr>
-<td>zlib-ng</td>
-<td>2.3.2</td>
-<td>its <code>stable</code> branch</td>
-<td>nothing in the code ported</td>
-</tr>
-<tr>
-<td>libdeflate</td>
-<td>1.25</td>
-<td>its <code>master</code> branch, by the titles of its changes</td>
-<td>nothing</td>
-</tr>
-<tr>
-<td>LZ4</td>
-<td>1.10.0</td>
-<td>its <code>dev</code> branch, by the titles of its changes</td>
-<td>bounds that Java checks</td>
-</tr>
-<tr>
-<td>bzip2</td>
-<td>1.0.8</td>
-<td>no later release was compared</td>
-<td>-</td>
-</tr>
-<tr>
-<td>LZMA</td>
-<td>the copy R3 has</td>
-<td>public advisories only</td>
-<td>none for this decoder</td>
-</tr>
-<tr>
-<td>R3's image codecs</td>
-<td>the copy R3 has</td>
-<td>R3's own changes to those files</td>
-<td>nothing</td>
-</tr>
-</tbody></table>
-<p><strong>Not covered.</strong></p>
-
-<ul>
-<li>The desktop's calls into the operating system trust the lengths that the system gives.</li>
-<li>Test tools and Gradle plugins are fetched over https with no checksum of ours. They
-never reach what is shipped, and the list would change with every update.</li>
-<li>Nobody outside the project has reviewed any of this.</li>
-</ul>
+<p>JEBOL is tested against hostile servers, clients and files. It has had no independent security review.</p>
 
 </main>
 

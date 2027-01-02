@@ -15,21 +15,21 @@
 
 <h2 id="set-up">Setting up</h2>
 
-<p>Install JEBOL's extension, which is in the <code>editors</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>. It has the debugger and the colours for REBOL files:</p>
+<p>Install JEBOL's extension, which provides debugging and syntax colouring. It is in the <code>editors</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>:</p>
 
 <pre class="language-bash">code --install-extension jebol-tools-3.22.5/editors/jebol-vscode-3.22.5.vsix</pre>
 
-<p>Then say where <code>jebol-dev.jar</code> is, in VS Code's settings:</p>
+<p>Set the path of <code>jebol-dev.jar</code> in VS Code's settings:</p>
 
 <pre class="language-json">"jebol.devTools": "/home/me/jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar"</pre>
 
-<p>If the <code>java</code> on your path is older than Java 25, set <code>jebol.java</code> to the full path of one that is not.</p>
+<p>If your default <code>java</code> is older than Java 25, set <code>jebol.java</code> to the full path of a newer one.</p>
 
 <h2 id="script">Debugging a script</h2>
 
 <p>Click beside a line to set a breakpoint, and press F5.</p>
 
-<p>For anything more, choose <strong>create a launch.json file</strong> in the Run and Debug view, or add to the one you have:</p>
+<p>For other options, choose <strong>create a launch.json file</strong> in the Run and Debug view, or edit your existing one:</p>
 
 <pre class="language-json">{
   "version": "0.2.0",

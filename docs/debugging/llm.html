@@ -13,36 +13,36 @@
 
 <h1>Starting with an LLM</h1>
 
-<p>You say what the app should do. The LLM changes its files, runs it, tests it and debugs it, in the app you have in front of you.</p>
+<p>Describe what the app should do. The LLM edits, runs, tests and debugs it while you watch.</p>
 
 <h2 id="connecting">Your first change</h2>
 
-<p>You need an LLM program that speaks the <a href="https://modelcontextprotocol.io">Model Context Protocol</a>, MCP, as most do. These steps use Claude Code. <a href="#others">Other programs</a> differ in the third.</p>
+<p>You need an LLM program that supports the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP). These steps use Claude Code. For another program, see <a href="#others">Other LLM programs</a>.</p>
 
 <ol>
-<li><p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>Download jebol-devtools.jar</strong></a>, which needs JDK 25 or later. With the <a href="../start/download.html#command">command</a> instead, type <code>jebol</code> for <code>java -jar jebol-devtools.jar</code>.</p></li>
-<li><p>Make an app, and let an LLM work on it:</p>
+<li><p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>Download jebol-devtools.jar</strong></a>, which requires JDK 25 or later. If you installed the <a href="../start/download.html#command"><code>jebol</code> command</a>, use it in place of <code>java -jar jebol-devtools.jar</code>.</p></li>
+<li><p>Create an app, and allow an LLM to work on it:</p>
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app
 java -jar jebol-devtools.jar ai --on my-app</pre></li>
-<li><p>Start Claude Code in the app's folder, and agree to use JEBOL's tools when it asks:</p>
+<li><p>Start Claude Code in the app's folder, and approve JEBOL's tools when prompted:</p>
 <pre class="language-bash">cd my-app
 claude</pre></li>
-<li><p>Ask for something you can see:</p>
+<li><p>Ask for a change:</p>
 <pre>Run the app. Then add a list of everyone it has said hello to, with a test for it.</pre></li>
 </ol>
 
-<p>If you would rather use a window than a terminal, <a href="../apps/window.html#ai">the dev tools' window</a> does the first steps with buttons.</p>
+<p>You can also do this from <a href="../apps/window.html#ai">the dev tools' window</a>.</p>
 
 <h2 id="watching">What you see</h2>
 
 <ul>
-<li>The app opens in its window. Each time the LLM saves a file, the app starts again with the change.</li>
-<li>The LLM uses that same window, so you see it click and type. You can use it too.</li>
-<li>If a saved file does not load, the app you see carries on as it was, and the LLM is told the file, the line and why.</li>
-<li>The app paints the picture the LLM sees of it, so nothing else on your screen is in that picture.</li>
+<li>The app opens in its window, and restarts each time the LLM saves a file.</li>
+<li>The LLM clicks and types in that same window. You can use it too.</li>
+<li>If a saved file does not load, the previous version keeps running, and the LLM gets the file, the line and the error.</li>
+<li>The LLM's screenshots contain only the app, never the rest of your screen.</li>
 </ul>
 
-<p>Ask for a test with each change. Without one, <a href="feedback.html">a mistake can go unseen</a>, by the LLM and by you.</p>
+<p>Ask for a test with each change. Without one, <a href="feedback.html">a mistake can go unnoticed</a>.</p>
 
 <h2 id="places">Where the app runs</h2>
 
@@ -51,29 +51,28 @@ claude</pre></li>
 <table>
 <tr><th>Place</th><th>What you need</th></tr>
 <tr><td>this computer</td><td>Nothing. The app opens in its window.</td></tr>
-<tr><td>a page</td><td>A browser. The LLM gives you the address and you open it. Leave the page open: each saved change shows in it.</td></tr>
+<tr><td>a page</td><td>A browser. Open the address the LLM gives you. The page updates with each saved change.</td></tr>
 <tr><td>an Android phone</td><td>The phone attached, or an open emulator, and the Android SDK. See <a href="../apps/reloading.html#phone">On an Android phone</a>.</td></tr>
 <tr><td>the iOS simulator</td><td>A Mac with Xcode, and a simulator that is open. See <a href="../apps/reloading.html#ios">In the iOS simulator</a>.</td></tr>
 </table>
 
-<p>If more than one phone or simulator is there, the LLM is told their names and has to choose one. An app that is open in one place is not opened in another. Close it first.</p>
+<p>With several phones or simulators connected, say which to use. An app runs in one place at a time.</p>
 
-<h2 id="together">On the app you have open</h2>
+<h2 id="together">Sharing a running app</h2>
 
-<p>If you have the app open with its debugger on, the LLM works on that one, and does not open a second. Run it from <a href="../apps/window.html">the dev tools' window</a>, which also lists what the LLM does, or from a terminal with a debug port:</p>
+<p>If the app is already running with its debugger on, the LLM attaches to it. Run it from <a href="../apps/window.html">the dev tools' window</a>, or from a terminal with a debug port:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --debug-port 0 my-app</pre>
 
 <ul>
-<li>You and the LLM each have your own breakpoints. The app stops at either's, and either can let it go on. See <a href="index.html#limits">what to expect</a> when several are connected.</li>
-<li>The LLM is told what the app prints from when it joins. It also goes to your terminal, as before.</li>
-<li>When the LLM is done, the app goes on, without the LLM's breakpoints.</li>
-<li>The LLM finds the app through the local dev tools service, which tracks the running debugger for each app folder.</li>
+<li>You and the LLM each have your own breakpoints. Either of you can resume the app. See <a href="index.html#limits">the limits</a> with several connections.</li>
+<li>The LLM sees output printed after it connects. Your terminal shows all of it.</li>
+<li>When the LLM disconnects, the app keeps running and the LLM's breakpoints are removed.</li>
 </ul>
 
 <h2 id="others">Other LLM programs</h2>
 
-<p><code>ai --on</code> writes <code>.mcp.json</code> in the app's folder, where Claude Code looks for a project's tools. Other programs keep their settings elsewhere, but most take the same text:</p>
+<p><code>ai --on</code> writes <code>.mcp.json</code> in the app's folder, which Claude Code reads. Most other programs accept the same configuration in their own settings:</p>
 
 <pre class="language-json">{
   "mcpServers": {
@@ -84,13 +83,13 @@ claude</pre></li>
   }
 }</pre>
 
-<p>The program starts the jar itself and ends it when it closes. Everything the jar has started ends with it. The LLM works on the app in the folder it was started in, unless it names another.</p>
+<p>The program starts and stops the jar. The LLM works on the app in the current folder unless it names another.</p>
 
-<h2 id="safety">What it is allowed</h2>
+<h2 id="safety">Permissions</h2>
 
-<p>The app, and code the LLM runs, may do what a script started with <code>jebol</code> may. They read and change files in the app's folder, and <a href="../start/security.html"><code>SECURE</code></a> refuses the files outside it. They can use the network and start programs, and a program they start runs as you, with access to all your files. So this does not hold back an LLM you do not trust.</p>
+<p>The app, and code the LLM runs, can read and change files in the app's folder, use the network and start programs. <a href="../start/security.html"><code>SECURE</code></a> blocks files outside the folder, but a program they start runs with your full access. Do not use this to contain an LLM you do not trust.</p>
 
-<p>You can <a href="llm-tools.html#switches">turn off the tools you do not want it to use</a>, for each app.</p>
+<p>You can <a href="llm-tools.html#switches">turn off individual tools</a> for each app.</p>
 
 </main>
 

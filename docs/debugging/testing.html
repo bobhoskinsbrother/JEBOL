@@ -13,13 +13,11 @@
 
 <h1>Testing an app</h1>
 
-<p>A test says whether the app does what you wanted. <a href="feedback.html">Nothing else does</a>: a file can load, and a button can be pressed, with the wrong result. So whoever makes a change, you or an LLM, adds a test for it.</p>
+<p>Tests are REBOL scripts in the app's <code>tests</code> folder. They click buttons, type in fields and check what the windows show. They run in the app itself, on the desktop, in a browser, on an Android phone or in the iOS simulator. Add one for <a href="feedback.html">each change</a>.</p>
 
-<p>Tests are REBOL scripts in a folder named <code>tests</code>, beside the app's <code>app.reb</code>. They use the app the way a person does: they click its buttons, type in its fields, and look at what its windows show. They run in the app itself, on this computer, on a page, on an Android phone or in the iOS simulator.</p>
+<h2 id="writing">Writing a test</h2>
 
-<h2 id="writing">Writing one</h2>
-
-<p><code>new</code> writes a first one. This is <code>tests/first.reb</code>:</p>
+<p>A new app includes <code>tests/first.reb</code>:</p>
 
 <pre class="language-rebol">Rebol [title: "The app's first test"]
 
@@ -31,11 +29,11 @@ test "it says hello by name" [
     expect [not sees "Hello, Ada"]
 ]</pre>
 
-<p>An LLM writes them the same way, and runs them with its tool <code>test_app</code> in the app you are looking at. To run them yourself, from the app's folder:</p>
+<p>An LLM runs the tests with its <code>test_app</code> tool. To run them yourself, from the app's folder:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar test</pre>
 
-<p>A test that fails is shown with its line, what went wrong, and what was in the windows at that moment:</p>
+<p>A failure shows the line, the reason and the contents of the windows at that moment:</p>
 
 <pre>0 passed, 1 failed, in 2.2 s
 
@@ -60,37 +58,37 @@ Window 1, "Hello", 248x216:
 <tr><td><code>--device name</code></td><td>which phone or simulator, when there are more than one</td></tr>
 <tr><td><code>--file first</code></td><td>only the tests of <code>tests/first.reb</code></td></tr>
 <tr><td><code>--name "it says hello by name"</code></td><td>only that test</td></tr>
-<tr><td><code>--within 300</code></td><td>stop after 300 seconds, and say which tests were not run. Opening the app counts too. It is 30 minutes if left out</td></tr>
-<tr><td><code>--results results.json</code></td><td>also write how each test went to that file, for a program to read</td></tr>
+<tr><td><code>--within 300</code></td><td>stop after 300 seconds, including opening the app, and list the tests not run. Default: 30 minutes</td></tr>
+<tr><td><code>--results results.json</code></td><td>also write the results to a file as JSON</td></tr>
 </tbody>
 </table>
 
-<p>If you have the app open with a <a href="index.html#ways">debug port</a>, the tests run in that one, and it stays open afterwards. Otherwise the command opens the app and closes it again.</p>
+<p>If you have the app open with a <a href="index.html#ways">debug port</a>, the tests run in it and leave it open. Otherwise the command opens the app and closes it afterwards.</p>
 
-<p>The app starts afresh for each file, so its words have the values its scripts give them. The tests of one file run in order in the same app, so a test starts where the one before it ended. Files the app wrote stay, and so do programs it did not start itself, such as a server. Two tests in a file cannot have the same name.</p>
+<p>The app restarts for each test file. Tests in one file run in order without a restart, so each starts where the last one ended. Files the app wrote are kept. Test names must be unique within a file.</p>
 
-<h2 id="steps">The steps</h2>
+<h2 id="steps">Steps</h2>
 
 <table>
 <tr><th>Step</th><th>What it does</th></tr>
-<tr><td><code>click "Add"</code></td><td>presses the mouse on it and lets go</td></tr>
-<tr><td><code>fill entry "Ada"</code></td><td>clicks a field and types in place of what it has</td></tr>
-<tr><td><code>type "Ada"</code></td><td>types where the keys go now</td></tr>
+<tr><td><code>click "Add"</code></td><td>clicks it</td></tr>
+<tr><td><code>fill entry "Ada"</code></td><td>clicks a field and replaces its text</td></tr>
+<tr><td><code>type "Ada"</code></td><td>types into the focused field</td></tr>
 <tr><td><code>press 'enter</code></td><td>presses one key: a character such as <code>#"a"</code>, or <code>enter</code>, <code>tab</code>, <code>backspace</code>, <code>escape</code>, <code>left</code>, <code>f1</code> and so on</td></tr>
-<tr><td><code>drag volume 200x40</code></td><td>presses on the first, moves to the second and lets go there</td></tr>
-<tr><td><code>expect [notes = ["Ada"]]</code></td><td>runs the code again and again until it is true, and fails if it is not true within 3 seconds</td></tr>
+<tr><td><code>drag volume 200x40</code></td><td>drags from the first to the second</td></tr>
+<tr><td><code>expect [notes = ["Ada"]]</code></td><td>repeats the code until it is true, and fails after 3 seconds</td></tr>
 <tr><td><code>expect/within [sees "Done"] 20</code></td><td>the same, for up to 20 seconds</td></tr>
 </table>
 
-<p>What a step acts on is one of these:</p>
+<p>A step's target is one of these:</p>
 
 <ul>
 <li>the name the layout gives it: <code>click add</code>, for <code>add: button "Add"</code></li>
-<li>its words, or the row of a list: <code>click "Say hello"</code></li>
+<li>its text, or the row of a list: <code>click "Say hello"</code></li>
 <li>a place in the front window: <code>click 40x20</code></li>
 </ul>
 
-<p>A click waits up to a second for what it names to appear.</p>
+<p>A click waits up to a second for its target to appear.</p>
 
 <p>The code in <code>expect</code> runs in the app, so it can use the app's own words. It can also use these:</p>
 
@@ -102,22 +100,22 @@ Window 1, "Hello", 248x216:
 </tbody>
 </table>
 
-<p>Only look at things in <code>expect</code>. Code in it that changes or sends something does so each time it runs. When an <code>expect</code> fails, it says how many times its code ran.</p>
+<p>The code in <code>expect</code> can run many times, so it should not change or send anything.</p>
 
-<p>Any other REBOL code can stand between the steps. It runs once, in its turn, after the steps above it are done:</p>
+<p>Any other REBOL code between the steps runs once, in order:</p>
 
 <pre class="language-rebol">test "a note is kept" [
     append notes "Ada"
     expect [notes = ["Ada"]]
 ]</pre>
 
-<h2 id="packages">They stay with you</h2>
+<h2 id="packages">Shared code</h2>
 
-<p>The folder <code>tests</code> is not put in <a href="../apps/packaging.html">the app's packages</a>, and saving a file in it does not start the app again.</p>
-
-<p>Code that several test files share can go in a folder inside it. A test loads it by its path from the app's folder, on the desktop and on a page alike:</p>
+<p>Put code that several test files share in a folder inside <code>tests</code>, and load it by its path from the app's folder:</p>
 
 <pre class="language-rebol">do %tests/helpers/accounts.reb</pre>
+
+<p>The <code>tests</code> folder is not <a href="../apps/packaging.html">packaged</a>, and saving a file in it does not restart the app.</p>
 
 </main>
 

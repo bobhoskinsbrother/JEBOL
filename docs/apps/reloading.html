@@ -13,7 +13,7 @@
 
 <h1>Reloading as you write</h1>
 
-<p>The <a href="starting.html">dev tools</a> run an app and start it again each time you, or an LLM, save one of its files.</p>
+<p>The <a href="starting.html">dev tools</a> run an app and restart it each time one of its files is saved.</p>
 
 <h2 id="run">Running an app</h2>
 
@@ -22,7 +22,7 @@ java -jar jebol-devtools.jar run --web my-app       # in the browser
 java -jar jebol-devtools.jar run --android my-app   # on a phone
 java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac</pre>
 
-<p>The app runs with the product and extensions its <a href="packaging.html"><code>app.reb</code></a> names. An extension is there once <code>requires</code> lists it, with no jar to add: after a change to <code>requires</code>, <code>product</code> or <code>icon</code>, stop the app and run it again. What it writes goes in <code>build/jebol/run/files</code>, not among its own files.</p>
+<p>The app runs with the product and extensions its <a href="packaging.html"><code>app.reb</code></a> names. Files the app writes go in <code>build/jebol/run/files</code>. After changing <code>requires</code>, <code>product</code> or <code>icon</code>, stop the app and run it again.</p>
 
 <table>
 <tr><td><code>--screen=web</code></td><td>runs the app here, and shows its windows on a page</td></tr>
@@ -31,34 +31,29 @@ java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac
 <tr><td><code>--debug-port number</code></td><td>lets an editor connect and <a href="../debugging/index.html">debug the app</a></td></tr>
 </table>
 
-<h2 id="reload">What a save does</h2>
+<h2 id="reload">What happens on save</h2>
 
 <ul>
-<li>The app starts from the beginning. Nothing it held in memory is kept. Its files, sockets, tasks and database connections are closed first.</li>
-<li>A program the app started with <code>call</code> that is still running is ended, before the app starts again and when the session ends. Run with <code>jebol</code>, or packaged, the app leaves such a program running.</li>
-<li>Its windows stay where they are, and the new run shows in them. With <code>--screen=web</code> the page stays open.</li>
-<li>A script that does not load changes nothing. Its error is printed, and the app you were running carries on until you save a version that loads.</li>
-<li>Every file the app has used is watched: its scripts, and the images, data and other files it read. A file it has not used is not, and neither is one it wrote.</li>
+<li>The app restarts. Values in memory are lost, and its files, sockets, tasks and database connections are closed.</li>
+<li>Programs the app started with <code>call</code> are ended. This happens only in the dev tools: a packaged app leaves them running.</li>
+<li>Its windows, or its page with <code>--screen=web</code>, stay open and show the new version.</li>
+<li>If a script does not load, its error is printed and the previous version keeps running.</li>
+<li>Every script, image and data file the app has read is watched. Files it has not read, or has written, are not.</li>
 </ul>
 
-<p>An app that stops at an error, or ends without showing a window, is started again by the next save. Closing the app's last window ends the session, and so does Ctrl-C.</p>
-
-<p>On Linux and Windows a save is noticed at once. On a Mac it takes about two seconds. Linux limits how many folders one person's programs can watch, and an editor with a large project open can use them all: a save is then noticed within about a second.</p>
-
-<p>A run waiting for <code>call/wait</code> ends when that program does, so a save has to wait for it too.</p>
+<p>After an error, the next save restarts the app. Closing its last window, or Ctrl-C, ends the session. On a Mac, a save takes about two seconds to be noticed. A restart waits for any <code>call/wait</code> to finish.</p>
 
 <h2 id="web">In the browser</h2>
 
 <p><code>run --web</code> runs the app in the browser itself, as its website does. Open the address it prints. To debug it there, add <a href="../debugging/index.html#web"><code>--debug-port</code></a>.</p>
 
-<p>The page is the site's and the files are the ones in the app's folder. On each save the page loads again and the app starts from the beginning.</p>
+<p>Each save reloads the page.</p>
 
 <ul>
-<li>A script that does not load is shown in the browser's console as well as the terminal, and the page carries on.</li>
-<li>A new file in the app's folder loads the page again too.</li>
-<li>A page with unsaved work loads again without asking.</li>
-<li>Files the app wrote are kept in the browser, and are read instead of the app's own files of the same name. The browser keeps them by address, so give <code>--port</code> to have them the next time you run the command.</li>
-<li>After a change to <code>app.reb</code>, stop and use <code>run --web</code> again.</li>
+<li>If a script does not load, its error appears in the terminal and the browser's console, and the page keeps running.</li>
+<li>The page reloads without asking, even with unsaved work in it.</li>
+<li>Files the app writes are stored in the browser for that address. To keep them between runs, use the same <code>--port</code>.</li>
+<li>After changing <code>app.reb</code>, stop and run again.</li>
 </ul>
 
 <h2 id="phone">On an Android phone</h2>
@@ -67,21 +62,16 @@ java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --android my-app</pre>
 
-<p>This makes the app's debug package, installs it and opens it. An emulator works the same way. With more than one attached, name one with <code>--device</code> and the serial number <code>adb devices</code> lists.</p>
+<p>This installs and opens a debug package. Emulators work the same way. With several devices attached, choose one with <code>--device</code> and its serial number from <code>adb devices</code>.</p>
 
 <ul>
-<li>On each save the phone fetches the files that changed and starts the app again, over the copy that is running. What the app has saved on the phone is kept.</li>
-<li>What the app prints is shown in the terminal, and so are its errors.</li>
-<li>A script that does not load is shown on the phone too, and the app carries on.</li>
-<li>The app comes to the front on each save, and is opened if you had closed it.</li>
-<li>Alarms and scheduled jobs that fire while the app is closed run the files it last fetched.</li>
-<li>If the phone is unplugged the app runs on. When it is plugged in again, saves made in between are fetched.</li>
-<li>After a change to <code>app.reb</code>, stop and use <code>run --android</code> again.</li>
+<li>Each save updates and restarts the app on the phone, and brings it to the front. Files it saved there are kept.</li>
+<li>Output and errors appear in the terminal. If a script does not load, the error also appears on the phone.</li>
+<li>Saves made while the phone is unplugged are applied when it is reconnected.</li>
+<li>After changing <code>app.reb</code>, stop and run again.</li>
 </ul>
 
-<p>The app stays installed when you stop. Opened from its icon, it runs the files its package was made with.</p>
-
-<p>If the app on the phone was signed with another key, Android refuses the new package. Uninstalling the app lets it in, and deletes what the app has saved.</p>
+<p>The app stays installed when you stop. If Android refuses the package because an installed copy has another signature, uninstall that copy first. This deletes its data.</p>
 
 <p>To debug it there, add <a href="../debugging/index.html#phone"><code>--debug-port</code></a>.</p>
 
@@ -91,52 +81,42 @@ java -jar jebol-devtools.jar run --ios my-app       # in the simulator, on a Mac
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --ios my-app</pre>
 
-<p>This makes the app for the simulator, installs it and opens it. With more than one simulator open, name one with <code>--device</code> and its name, such as <code>"iPhone 17"</code>.</p>
+<p>This installs and opens the app. With several simulators open, choose one with <code>--device "iPhone 17"</code>.</p>
 
 <ul>
-<li>On each save the simulator fetches the files that changed and starts the app again, over the copy that is running. What the app has saved is kept.</li>
-<li>What the app prints is shown in the terminal, and so are its errors.</li>
-<li>A script that does not load is shown in the simulator too, and the app carries on.</li>
-<li>The app comes to the front on each save, and is opened if you had closed it.</li>
-<li>After a change to <code>app.reb</code>, stop and use <code>run --ios</code> again.</li>
+<li>Each save updates and restarts the app, and brings it to the front. Files it saved are kept.</li>
+<li>Output and errors appear in the terminal. If a script does not load, the error also appears in the simulator.</li>
+<li>After changing <code>app.reb</code>, stop and run again.</li>
 </ul>
-
-<p>The app closes when you stop, and stays installed. Opened from its icon or a notification, it runs the files it was made with.</p>
 
 <p>To debug it there, add <a href="../debugging/index.html#simulator"><code>--debug-port</code></a>.</p>
 
 <h2 id="another-computer">From another computer</h2>
 
-<p>The dev tools and the app can run on one computer and be used from the browser of another, over SSH. On the computer that has the app's files:</p>
+<p>You can run the app on one computer and use it from a browser on another, over SSH. On the computer with the app's files:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar open --screen=web --port 8460 my-app       # the dev tools' window
 java -jar jebol-devtools.jar run --screen=web --page-port 8461 my-app   # or the app alone</pre>
 
-<p>Each prints the address of its page. On the computer with the browser, forward both ports, and leave this running:</p>
+<p>Each prints the address of its page. On the computer with the browser, forward both ports:</p>
 
 <pre class="language-bash">ssh -L 8460:127.0.0.1:8460 -L 8461:127.0.0.1:8461 you@the-other-computer</pre>
 
-<p>Then open the address. To run the app from the dev tools' window, choose Page in <em>Run in</em> and 8461 as its port. The app's address is under <em>Output</em>, and is a new one each time you press Run.</p>
+<p>Then open the address. To run the app from the dev tools' window, set <em>Run in</em> to Page and its port to 8461. The app's address is under <em>Output</em>, and changes on each run.</p>
 
-<p>A page can be loaded again, or lose its connection for a while, and its windows are still there. When you close the page, they close five seconds later.</p>
+<h2 id="served">Security</h2>
 
-<h2 id="served">What is served</h2>
-
-<p>The app is served over http on <code>127.0.0.1</code>, so other machines cannot read it. Other people logged in to the same machine can, while it runs. Hidden files, <code>.env</code> and signing keys are not served.</p>
-
-<p>A phone reads it through <code>adb</code>, so nothing is opened on your network. Other apps on that phone can read it too while it runs, as they can read any app's package.</p>
-
-<p>The app runs from that address, so it finds its files as <a href="../start/running.html#urls">a script from a url</a> does.</p>
+<p>While the app runs, its files are served over http on <code>127.0.0.1</code>. Other machines cannot read them, but other users of the same machine can. A phone reads them through <code>adb</code>, and other apps on the phone can too. Hidden files, <code>.env</code> and signing keys are not served.</p>
 
 <h2 id="jebol-dev">With jebol-dev.jar</h2>
 
-<p><code>jebol-dev.jar</code> does the same for a script on its own, or a folder with no <code>app.reb</code>. It is in the <code>lib</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>, and needs the <code>jebol-full.jar</code> that is beside it there.</p>
+<p><code>jebol-dev.jar</code> does the same for a single script, or a folder with no <code>app.reb</code>. It is in the <code>lib</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>, and needs the <code>jebol-full.jar</code> that is beside it there.</p>
 
 <pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar script.reb
 java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --screen=window my-app/
 java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --screen=web my-app/</pre>
 
-<p>It takes <code>--port</code> and <code>--debug-port</code> as above, and <code>--serve</code>, which serves the app and runs nothing: run it with <code>jebol</code> and the address printed. After those come any of <a href="../start/running.html#switches">jebol's switches</a>, then the folder or script, and then what is passed to the script. What the app writes is saved in the folder you ran the command from.</p>
+<p>It takes <code>--port</code> and <code>--debug-port</code> as above, and <code>--serve</code>, which serves the app without running it. Then give any of <a href="../start/running.html#switches">jebol's switches</a>, the folder or script, and the script's arguments. Files the app writes are saved in the current folder.</p>
 
 <p>To run a site or a package that <a href="packaging.html"><code>package</code></a> made, name it:</p>
 
