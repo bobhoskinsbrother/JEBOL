@@ -31,6 +31,12 @@ control at once, 39 of them with no app open, when only New and Open lead anywhe
    finds more than trying each platform by hand, which is no longer asked for. The
    app is a chat between devices, all in REBOL. Add a test that repeats each fault it
    finds, and fix it. The goal is done when the owner says so.
+2. **What the chat has asked for since,** which waits until JEBOL is released. The owner,
+   2027-01-02: the build and the release come first.
+   - **SQLite takes the values that Postgres takes.** `sqlite/eval` refuses `ref!`,
+     `email!`, `file!`, `date!`, `time!`, `url!` and `word!` with "bad parameter or other
+     API misuse", and takes `string!` and `logic!`. `postgres/eval` takes a `ref!` and an
+     `email!` as they are. The chat turns them into text itself meanwhile.
 
 #### How to deliver each feature
 
