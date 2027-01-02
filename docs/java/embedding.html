@@ -13,6 +13,20 @@
 
 <h1>Embedding JEBOL in Java</h1>
 
+<h2 id="get">Adding it to a build</h2>
+
+<p>JEBOL's libraries are on Maven Central, and need Java 25 or later:</p>
+
+<pre class="language-kotlin">// build.gradle.kts
+repositories {
+    mavenCentral()
+}
+dependencies {
+    implementation("dev.jebol:jebol-full:3.22.5.1")
+}</pre>
+
+<p><code>jebol-core</code> in place of <code>jebol-full</code> is smaller, and has no windows: <a href="../builds/index.html#two">what each contains</a>. <code>jebol-debugger</code> beside either lets an editor debug the scripts your program runs.</p>
+
 <h2 id="run">Running a script</h2>
 
 <pre class="language-java">Interpreter interpreter = new JavaHost().create();

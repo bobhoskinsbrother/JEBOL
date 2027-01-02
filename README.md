@@ -109,8 +109,9 @@ So any Java library is a few lines away.
 ## Getting started
 
 [Download jebol-devtools.jar](https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar).
-It needs a JDK, version 25 or later. Make an app, let an LLM work on it, and start the LLM
-in its folder, here Claude Code:
+It needs a JDK, version 25 or later. Without one, or to have a window or a command instead,
+see [Downloads](https://jebol.dev/start/download.html). Make an app, let an LLM work on it,
+and start the LLM in its folder, here Claude Code:
 
 ```
 java -jar jebol-devtools.jar new my-app

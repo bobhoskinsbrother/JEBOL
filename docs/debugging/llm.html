@@ -17,10 +17,10 @@
 
 <h2 id="connecting">Your first change</h2>
 
-<p>You need JDK 25 or later, and an LLM program that speaks the <a href="https://modelcontextprotocol.io">Model Context Protocol</a>, MCP, as most do. These steps use Claude Code. <a href="#others">Other programs</a> differ in the third.</p>
+<p>You need an LLM program that speaks the <a href="https://modelcontextprotocol.io">Model Context Protocol</a>, MCP, as most do. These steps use Claude Code. <a href="#others">Other programs</a> differ in the third.</p>
 
 <ol>
-<li><p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>Download jebol-devtools.jar</strong></a>.</p></li>
+<li><p><a href="https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar"><strong>Download jebol-devtools.jar</strong></a>, which needs JDK 25 or later. With the <a href="../start/download.html#command">command</a> instead, type <code>jebol</code> for <code>java -jar jebol-devtools.jar</code>.</p></li>
 <li><p>Make an app, and let an LLM work on it:</p>
 <pre class="language-bash">java -jar jebol-devtools.jar new my-app
 java -jar jebol-devtools.jar ai --on my-app</pre></li>

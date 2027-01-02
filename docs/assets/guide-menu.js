@@ -1,6 +1,7 @@
 const menu = [
   ['JEBOL', [
-    ['index.html', 'Overview']
+    ['index.html', 'Overview'],
+    ['start/download.html', 'Downloads']
   ]],
   ['Building with an LLM', [
     ['debugging/llm.html', 'Starting with an LLM'],

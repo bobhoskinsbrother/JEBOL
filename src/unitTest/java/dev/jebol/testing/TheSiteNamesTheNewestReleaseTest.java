@@ -2,6 +2,8 @@ package dev.jebol.testing;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,12 +26,28 @@ class TheSiteNamesTheNewestReleaseTest {
         return declared.group(1);
     }
 
+    private static String release() throws IOException {
+        String source = Files.readString(VERSIONS);
+        return constantIn(source, "JEBOL_RELEASE").replace("$JEBOL_VERSION", constantIn(source, "JEBOL_VERSION"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            docs/java/embedding.html | implementation\\("dev\\.jebol:jebol-full:(.+)"\\)
+            docs/apps/packaging.html | id\\("dev\\.jebol\\.devtools"\\) version "(.+)"
+            docs/start/download.html | /jebol-(.+)-x64\\.msi"
+            """)
+    @DisplayName("a page that names a version names the release")
+    void aPageNamesTheRelease(String page, String written) throws IOException {
+        Matcher named = Pattern.compile(written).matcher(Files.readString(Paths.get(page)));
+
+        assertThat(named.find()).isTrue();
+        assertThat(named.group(1)).isEqualTo(release());
+    }
+
     @Test
     @DisplayName("the version the site gives an installed app, which asks whether there is a newer one, is the release's")
     void namesTheRelease() throws IOException {
-        String source = Files.readString(VERSIONS);
-        String release = constantIn(source, "JEBOL_RELEASE").replace("$JEBOL_VERSION", constantIn(source, "JEBOL_VERSION"));
-
-        assertThat(Files.readString(ON_THE_SITE)).isEqualTo(release + "\n");
+        assertThat(Files.readString(ON_THE_SITE)).isEqualTo(release() + "\n");
     }
 }

@@ -101,9 +101,9 @@ downloaded from GitHub before it goes to any system's store.
 - **The window says when there is a newer version,** from
   `jebol.dev/assets/newest-version.txt`, and its button opens
   `jebol.dev/start/download.html`. The first is there, and a test holds it to
-  `JEBOL_RELEASE`. Left: the page, with the files, their signed checksums, and what to
-  press when Windows or macOS warns. It is written with the docs, as its links lead
-  nowhere before the first release.
+  `JEBOL_RELEASE`. The page is written, and is pushed just before the first `ci release`,
+  as its links lead nowhere until then. It opens at the reader's own system, the owner,
+  2027-01-02, and gives each way to have JEBOL there and when to choose it.
 - **`ci release` makes a release,** and only when it is asked for: the owner,
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar and the five
@@ -187,7 +187,7 @@ downloaded from GitHub before it goes to any system's store.
     | All three | the app's own files, its running service, the web server the try started, and the signing key made for it, which is never one of the maker's |
 - **The download page gives each file's checksum,** signed with JEBOL's key, as the apps
   may not be signed. Agreed, 2026-12-31. `ci release` publishes them as
-  `checksums.txt.asc` once there is a key. Left: the page.
+  `checksums.txt.asc`, and the page says how to check a file against it.
 - **The app says when there is a newer one.** A package manager upgrades the command, and
   nothing upgrades an app that was downloaded. Agreed, 2026-12-31.
 - **The Intel Mac's app is built by CI.** `jpackage` builds for the system and processor of
