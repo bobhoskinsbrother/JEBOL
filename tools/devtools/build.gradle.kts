@@ -329,6 +329,9 @@ release.runtimeClasspath += sourceSets.main.get().output
 configurations.named(release.implementationConfigurationName) {
     extendsFrom(configurations["implementation"])
 }
+dependencies {
+    "releaseImplementation"(jebol("jebol-interpreter"))
+}
 sourceSets["endToEndTest"].compileClasspath += release.output
 sourceSets["endToEndTest"].runtimeClasspath += release.output
 
