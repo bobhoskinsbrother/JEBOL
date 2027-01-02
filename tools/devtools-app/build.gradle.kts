@@ -12,6 +12,7 @@ val releasePrograms = project(":devtools").extensions.getByType<SourceSetContain
 dependencies {
     implementation(project(":devtools"))
     "endToEndTestImplementation"(testFixtures(project(":devtools")))
+    "endToEndTestRuntimeOnly"(releasePrograms)
     "endToEndTestImplementation"(jebol("jebol-debugger"))
     "endToEndTestImplementation"(jebol("jebol-web-test-fixtures"))
     implementation(jebol("jebol-interpreter"))
@@ -116,14 +117,15 @@ fun packagesOfThisSystem(): File {
     return layout.buildDirectory.dir("installable/build/jebol/$made/package").get().asFile
 }
 
-fun JavaExec.runsOnReleaseJava() {
-    val releaseJava = providers.gradleProperty("releaseJava")
-    if (releaseJava.isPresent) {
-        val isWindows = providers.systemProperty("os.name").get().startsWith("Windows")
-        executable(releaseJava.map { if (isWindows) "$it/bin/java.exe" else "$it/bin/java" }.get())
-    } else {
-        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
+val releaseJavaProgram: Provider<String> = providers.gradleProperty("releaseJava")
+    .zip(providers.systemProperty("os.name")) { java, system ->
+        if (system.startsWith("Windows")) "$java/bin/java.exe" else "$java/bin/java"
     }
+    .orElse(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
+        .map { it.executablePath.asFile.path })
+
+fun JavaExec.runsOnReleaseJava() {
+    executable(releaseJavaProgram.get())
 }
 
 val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
@@ -196,4 +198,5 @@ tasks.register<Test>("windowTests") {
     runsTheJars()
     dependsOn(packageDevtoolsApp)
     systemProperty("jebol.devtoolsPackages", packagesOfThisSystem().path)
+    systemProperty("jebol.releaseJava", releaseJavaProgram.get())
 }

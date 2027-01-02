@@ -546,6 +546,27 @@ rule TheWindowsPackage {
     ensures: the_shortcut_carries(made.declaration.identity)
 }
 
+-- The setup program installs the app for its user alone, so Windows asks for no
+-- administrator. A newer version's takes the place of the one before, and JEBOL's own
+-- releases may differ in the fourth number alone.
+rule ASetupProgramReplacesTheVersionBefore {
+    when: a_setup_program_is_run(installer, user)
+
+    ensures: installed_apps(user, identity_of(installer)) = {app_in(installer)}
+    ensures: starts_from_the_start_menu(app_in(installer), user)
+    ensures: no_file_is_left_of_the_version_before(identity_of(installer))
+}
+
+-- What the app wrote is its user's, and stays.
+rule RemovingAnInstalledWindowsAppLeavesWindowsAsItWas {
+    when: an_installed_windows_app_is_removed(app)
+
+    ensures: no_file_was_left_in(the_folder_of(app))
+    ensures: not is_in_the_start_menu(app)
+    ensures: nothing_is_registered_with_windows(app.identity)
+    ensures: the_apps_own_files_are_kept(app)
+}
+
 -- The app's folder runs from wherever it is put, and it is zipped to be given to
 -- somebody. The installer is made with the WiX toolset, which JEBOL does not
 -- carry. A computer without WiX still makes the folder and its zip, and is told
