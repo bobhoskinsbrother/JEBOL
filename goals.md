@@ -108,14 +108,13 @@ downloaded from GitHub before it goes to any system's store.
   2026-12-26. It releases what is on GitHub's main, under the number
   `JEBOL_RELEASE` gives, having built and tried it. It makes the jar and the five
   downloads below, the `jebol` command's files for Homebrew and WinGet, and the libraries
-  once there is a signing key. Left: APT's package, which needs the key and an address,
-  and sending the formula and the manifests to repositories there are not yet.
-- **For the owner to answer: where APT's repository is.** `tools/jebol-command/app.reb`
-  says `https://jebol.dev/apt/`, which GitHub Pages would serve from `docs/` here, so each
-  release would put a `.deb` of 40 MB into this repository for ever. A GitHub repository
-  of its own, served at `https://apt.jebol.dev/`, costs nothing and keeps them out, and
-  needs one line in the domain's records. APT looks for upgrades where it found the last
-  version, so the address cannot change after the first release.
+  once there is a signing key. Left: APT's package, which needs the key and its
+  repository, and sending the formula and the manifests to repositories there are not yet.
+- **APT's repository is at `https://apt.jebol.dev/`,** the owner, 2027-01-02: a GitHub
+  repository of its own, as each release adds a `.deb` of 40 MB. APT looks for upgrades
+  where it found the last version, so the address cannot change after the first release.
+  Left: the repository and the domain's record, which are the owner's to make, and
+  `ci release` putting the package there.
 - **The download link works,** the owner, 2027-01-01. The README, the guide's front page,
   `apps/starting.html` and `debugging/llm.html` link to `jebol-devtools.jar` in GitHub's
   latest release, and there is no release, so each answers 404. The first release puts

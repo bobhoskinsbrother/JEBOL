@@ -11,6 +11,6 @@ category:   developer
 files:      machine
 command:    jebol
 downloads:  https://github.com/bobhoskinsbrother/JEBOL/releases/download/:version/
-repository: https://jebol.dev/apt/
+repository: https://apt.jebol.dev/
 licence:    "Apache-2.0"
 entry:      %app.reb
