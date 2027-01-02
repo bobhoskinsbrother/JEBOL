@@ -69,6 +69,22 @@ class TheWindowsPackageTest {
     }
 
     @Test
+    @DisplayName("an app whose entry has a space in its name is started with that name whole")
+    void startsAnEntryWithASpaceInItsName() throws Exception {
+        Files.writeString(app.resolve("app.reb"), Files.readString(app.resolve("app.reb")) + """
+
+                entry: %"my main.reb"
+                """);
+        Files.writeString(app.resolve("my main.reb"), "Rebol [] print 1");
+
+        Ended ended = packageWith("--windows", false);
+
+        assertThat(ended.status()).as(ended.output()).isZero();
+        assertThat(app.resolve("build/jebol/windows/package/Notes/app/Notes.cfg")).content()
+                .contains("java-options=-Djebol.entry=my main.reb");
+    }
+
+    @Test
     @DisplayName("without WiX the app's folder is made and zipped, and the person is told what the installer needs")
     void needsNoWixForItsFolder() throws Exception {
         Ended ended = packageWith("--windows", false);

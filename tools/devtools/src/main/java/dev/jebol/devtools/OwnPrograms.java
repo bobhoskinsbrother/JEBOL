@@ -12,7 +12,7 @@ final class OwnPrograms implements Programs {
 
     @Override
     public Outcome run(List<String> command, Path in, Map<String, String> added) {
-        ProcessBuilder starting = new ProcessBuilder(command).directory(in.toFile()).redirectErrorStream(true);
+        ProcessBuilder starting = new ProcessBuilder(asThisSystemTakes(command)).directory(in.toFile()).redirectErrorStream(true);
         starting.environment().putAll(added);
         try {
             Process started = starting.start();
@@ -27,7 +27,7 @@ final class OwnPrograms implements Programs {
     @Override
     public int runAttached(List<String> command, Path in) {
         try {
-            Process started = new ProcessBuilder(command).directory(in.toFile()).inheritIO().start();
+            Process started = new ProcessBuilder(asThisSystemTakes(command)).directory(in.toFile()).inheritIO().start();
             AtomicBoolean stopping = new AtomicBoolean();
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 stopping.set(true);
@@ -39,6 +39,13 @@ final class OwnPrograms implements Programs {
         } catch (IOException unstarted) {
             throw new UncheckedIOException(unstarted);
         }
+    }
+
+    private static List<String> asThisSystemTakes(List<String> command) {
+        if (Platform.runningHere() != Platform.WINDOWS) {
+            return command;
+        }
+        return command.stream().map(each -> new WindowsArgument(each).write()).toList();
     }
 
     private static int waitFor(Process started) {
