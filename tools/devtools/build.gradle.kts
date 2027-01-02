@@ -382,7 +382,10 @@ fun Test.runsTheDevtoolsJar() {
 tasks.named<Test>("endToEndTests") {
     dependsOn(publishDevtools, jebolCommand)
     runsTheDevtoolsJar()
+    dependsOn(":gradle-plugin:writePlugin")
     systemProperty("jebol.pluginRepository", devtoolsRepository.get().asFile.path)
+    systemProperty("jebol.pluginRelease", tools.layout.buildDirectory.dir("plugin-release").get().asFile.path)
+    systemProperty("jebol.release", JEBOL_RELEASE)
     systemProperty("jebol.commandFolder", jebolCommand.get().destinationDir.path)
     systemProperty("jebol.commandDeclaration", jebolDeclaration.path)
     if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {

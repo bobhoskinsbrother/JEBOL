@@ -36,4 +36,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("dev", "devtools", "devtools-app")
+include("dev", "devtools", "devtools-app", "gradle-plugin")

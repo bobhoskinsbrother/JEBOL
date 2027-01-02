@@ -622,6 +622,15 @@ rule TheGradlePluginNeedsNothingElse {
     ensures: names_no_other_library(folder, "jebol-devtools")
 }
 
+-- What the Portal is given has the release's number, as a version there can never be
+-- replaced, and is made of the very jar that is released, so that it packages for iOS
+-- though no Mac publishes it.
+rule ThePluginIsGivenOutWithTheRelease {
+    when: the_plugin_is_written_to_give_out(folder, release, released_jar)
+
+    ensures: holds(folder, "jebol-devtools", release, {everything_in(released_jar), its_sources})
+}
+
 -- The dev tools' own app is given out under a name that no release changes, so an
 -- address of the newest release's file is the same for each. Beside each file is its
 -- checksum, as `sha256sum --check` reads it. The app carries the jar that the release
