@@ -21,7 +21,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -138,6 +140,26 @@ class AnAppOnAPhoneIsDebuggedFromTheComputerTest {
         assertThat(said).isEmpty();
     }
 
+    private void awaitComputerHearsRunEnded() throws Exception {
+        CompletableFuture<String> heard = new CompletableFuture<>();
+        here.describeRun(new RunFollower() {
+
+            @Override
+            public void began(int run) {
+            }
+
+            @Override
+            public void ended(int run, String how) {
+                heard.complete(how);
+            }
+
+            @Override
+            public void appPrinted(String text) {
+            }
+        }, List.of()).ending().ifPresent(heard::complete);
+        assertThat(heard.get(AT_MOST.toSeconds(), TimeUnit.SECONDS)).isEqualTo("The app has ended.");
+    }
+
     private Thread runOnPhone(int start) {
         Thread running = new Thread(() -> {
             try (Interpreter interpreter = Interpreter.createOn(PlatformUnderTest.current().ports(),
@@ -237,6 +259,7 @@ class AnAppOnAPhoneIsDebuggedFromTheComputerTest {
         editor.awaitStop();
         editor.leave(false);
         running.join();
+        awaitComputerHearsRunEnded();
 
         editor = connectEditor();
         assertThat(editor.checkFiles()).isEqualTo("run 1: The app has ended.");
